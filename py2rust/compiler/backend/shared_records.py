@@ -33,13 +33,21 @@ def prepare_shared_records(compiler: ServiceCompiler) -> None:
             storage += "_"
         used.add(storage)
         compiler.shared_records[name] = storage
+    for name in compiler.requested_shared_records:
+        if name not in compiler.records:
+            continue
+        storage = name.rsplit("__", 1)[-1] + "Storage"
+        while storage in used:
+            storage += "_"
+        used.add(storage)
+        compiler.shared_records[name] = storage
     return
 
 
 def record_definition(compiler: ServiceCompiler, name: str) -> str:
     fields = compiler.records[name]
     storage = compiler.shared_records.get(name, name)
-    body = "\n".join(field + ": " + typ.rust() + "," for field, (typ, _) in fields.items())
+    body = "\n".join("pub " + field + ": " + typ.rust() + "," for field, (typ, _) in fields.items())
     from .values import Type
 
     def dynamic(typ: Type) -> bool:
@@ -71,9 +79,9 @@ def record_definition(compiler: ServiceCompiler, name: str) -> str:
 
         initializers = ",\n".join(f"{field}: {cloned(typ, 'self.' + field)}" for field, (typ, _) in fields.items())
         definition = (
-            f"#[derive(Clone)]\nstruct {storage} {{\n{body}\n}}\n"
+            f"#[derive(Clone)]\npub struct {storage} {{\n{body}\n}}\n"
             if storage != name
-            else f"struct {storage} {{\n{body}\n}}\n"
+            else f"pub struct {storage} {{\n{body}\n}}\n"
         )
         definition += f"impl Clone for {storage} {{ fn clone(&self) -> Self {{ Self {{ {initializers} }} }} }}"
 
@@ -120,14 +128,14 @@ def record_definition(compiler: ServiceCompiler, name: str) -> str:
         if storage == name:
             return definition
     else:
-        definition = f"#[derive(Clone, PartialEq{traits})]\nstruct {storage} {{\n{body}\n}}"
+        definition = f"#[derive(Clone, PartialEq{traits})]\npub struct {storage} {{\n{body}\n}}"
     if storage == name:
         return definition
     # Arc preserves Send/Sync for records passed to native parallel consumers.
     # make_mut detaches only this node; recursive children retain shared storage.
     return definition + f"""
 #[derive(Clone, PartialEq{traits})]
-struct {name}(std::sync::Arc<{storage}>);
+pub struct {name}(pub std::sync::Arc<{storage}>);
 impl std::ops::Deref for {name} {{
     type Target = {storage};
     fn deref(&self) -> &Self::Target {{ &self.0 }}

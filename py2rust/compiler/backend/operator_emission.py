@@ -387,7 +387,8 @@ def emit_boolean(compiler: ServiceCompiler, node: ast.BoolOp) -> Expr:
             }.get(value.type.name)
             if truth is None:
                 compiler.error(f"short-circuit operand does not support truthiness: {value.type}", node)
-            temporary = f"__boolean_{id(operand)}"
+            compiler.call_counter += 1
+            temporary = f"__boolean_{compiler.call_counter}"
             truth = truth.replace(value.code, temporary)
             if isinstance(node.op, ast.Or):
                 code = f"if {truth} {{ {temporary} }} else {{ {right.code} }}"

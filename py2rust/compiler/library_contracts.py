@@ -123,6 +123,8 @@ LIBRARY = {
     "random_default": ("Random", (), True),
     "random_random": ("float", ("Random",), False),
     "random_randrange": ("int", ("Random", "int", "int"), True),
+    "random_getstate": ("tuple[int, tuple[int, ...], float | None]", ("Random",), False),
+    "random_setstate": ("None", ("Random", "tuple[int, tuple[int, ...], float | None]"), True),
     "constant_time_equal": ("bool", ("bytes", "bytes"), False),
     "ceil": ("int", ("float",), True),
     "floor": ("int", ("float",), True),

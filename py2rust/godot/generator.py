@@ -7,6 +7,10 @@ from dataclasses import dataclass
 from pathlib import Path
 import subprocess
 
+from ..compiler.pipeline import compile_loaded_project
+from ..compiler.project import Project
+from ..compiler.project_output import cargo_files
+
 NATIVE_FILES = (
     "godot_runtime.rs",
     "game_node.rs",
@@ -73,7 +77,11 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 godot = {{ version = "{project.godot_version}", default-features = true }}
-"""
+""" + (
+        'openciv3_engine = { path = "engine" }\npy2rust_service_runtime = { path = "engine/runtime", package = "py2rust-service-runtime" }\nflate2 = "1"\nserde_json = "1"\nindexmap = "2"\n'
+        if project.root.joinpath("civ3_console/native_api.py").is_file()
+        else ""
+    )
 
 
 def _gdextension(project: GodotProject) -> str:
@@ -82,11 +90,11 @@ entry_symbol = "gdext_rust_init"
 compatibility_minimum = "4.2"
 
 [libraries]
-linux.debug.x86_64 = "res://native/target/debug/lib{project.crate_name}.so"
+linux.debug.x86_64 = "res://native/target/release/lib{project.crate_name}.so"
 linux.release.x86_64 = "res://native/target/release/lib{project.crate_name}.so"
-windows.debug.x86_64 = "res://native/target/debug/{project.crate_name}.dll"
+windows.debug.x86_64 = "res://native/target/release/{project.crate_name}.dll"
 windows.release.x86_64 = "res://native/target/release/{project.crate_name}.dll"
-macos.debug = "res://native/target/debug/lib{project.crate_name}.dylib"
+macos.debug = "res://native/target/release/lib{project.crate_name}.dylib"
 macos.release = "res://native/target/release/lib{project.crate_name}.dylib"
 """
 
@@ -211,67 +219,529 @@ impl INode for AudioManager {
 
 
 def _game_source() -> str:
-    return GENERATED + r"""use godot::prelude::*;
+    return GENERATED + r"""use godot::classes::ProjectSettings;
+use godot::prelude::*;
+use openciv3_engine::{
+    py__civ3_console__native_api__advance, py__civ3_console__native_api__create_biq_session,
+    py__civ3_console__native_api__create_session,
+    py__civ3_console__native_api__debug_advance_phase, py__civ3_console__native_api__debug_autoplay_human,
+    py__civ3_console__native_api__debug_establish_contact, py__civ3_console__native_api__debug_expire_passage,
+    py__civ3_console__native_api__debug_finish_anarchy,
+    py__civ3_console__native_api__debug_move_barbarian, py__civ3_console__native_api__debug_open_sites,
+    py__civ3_console__native_api__debug_recurring_deal, py__civ3_console__native_api__debug_spawn,
+    py__civ3_console__native_api__debug_units, py__civ3_console__native_api__debug_unlock_government,
+    py__civ3_console__native_api__debug_unlock_passage, py__civ3_console__native_api__debug_war_refusal,
+    py__civ3_console__native_api__execute, py__civ3_console__native_api__map_data,
+    py__civ3_console__native_api__status,
+};
+use crate::binary::{biq_map_dimensions, decode_biq_map, load_biq_bytes};
+use crate::map_nodes::{PythonMapView, PythonMiniMap};
+use crate::savegame::{inspect_python_save, load_python_session, SaveEnvelope, SAVE_VERSION};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum GameCommand {
-    SelectUnit(i64),
-    FoundCity(String),
-    SelectResearch(i64),
-    SetSpending { science: i64, luxury: i64 },
-    AutoPlay(i64),
-}
+type ConsoleSession = openciv3_engine::py__civ3_console__session__ConsoleSession;
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct GameSnapshot {
-    pub turn: i64,
-    pub cities: i64,
-    pub units: i64,
-    pub population: i64,
-    pub known_technologies: i64,
+fn execute(session: ConsoleSession, command: &str) -> Result<(ConsoleSession, String), String> {
+    let mut session = session;
+    py__civ3_console__native_api__execute(&mut session, command).map_err(|error| error.to_string())
 }
 
 #[derive(GodotClass)]
 #[class(base=Node)]
 pub struct PythonGame {
     base: Base<Node>,
-    snapshot: GameSnapshot,
+    session: Option<ConsoleSession>,
+    map: Option<Gd<PythonMapView>>,
+    minimap: Option<Gd<PythonMiniMap>>,
+    history: Vec<String>,
+    message: String,
+    civilization: String,
+    difficulty: String,
+    scenario_path: String,
 }
 
 #[godot_api]
 impl INode for PythonGame {
     fn init(base: Base<Node>) -> Self {
-        Self { base, snapshot: GameSnapshot::default() }
+        Self { base, session: None, map: None, minimap: None, history: vec![], message: String::new(), civilization: "Rome".into(), difficulty: "Chieftain".into(), scenario_path: String::new() }
     }
 
     fn ready(&mut self) {
+        let mut map = PythonMapView::new_alloc();
+        map.set_name("Map");
+        self.base_mut().add_child(&map);
+        self.map = Some(map);
+        let mut minimap = PythonMiniMap::new_alloc();
+        minimap.set_position(Vector2::new(960.0, 420.0));
+        self.base_mut().add_child(&minimap);
+        self.minimap = Some(minimap);
         godot_print!("OpenCiv3 native game host ready");
-    }
-
-    fn process(&mut self, _delta: f64) {
-        // Turn advancement is attached after the generated engine exposes its session ABI.
     }
 }
 
 #[godot_api]
 impl PythonGame {
+    fn show_message(&mut self, message: GString) {
+        self.message = message.to_string();
+    }
+
+    fn remember(&mut self, message: String) -> String {
+        self.message = message.clone();
+        message
+    }
+
+    fn refresh_map(&mut self) -> Result<(), String> {
+        let Some(session) = self.session.as_ref() else {
+            return Ok(());
+        };
+        let (width, height, terrain, cities, units, known, _) = py__civ3_console__native_api__map_data(&mut session.clone())
+            .map_err(|error| error.to_string())?;
+        self.map.as_mut().expect("map initialized").bind_mut().set_map_data(
+            width,
+            height,
+            terrain.iter().copied().collect(),
+            cities.iter().copied().collect(),
+            units.iter().copied().collect(),
+            known.iter().copied().collect(),
+        );
+        self.minimap.as_mut().expect("minimap initialized").bind_mut().set_map_data(
+            width,
+            height,
+            terrain.iter().copied().collect(),
+            cities.iter().copied().collect(),
+            known.iter().copied().collect(),
+        );
+        Ok(())
+    }
+
+    #[func]
+    pub fn start_campaign(&mut self) -> GString {
+        self.start_civilization("Rome".into())
+    }
+
+    #[func]
+    pub fn start_civilization(&mut self, civilization: GString) -> GString {
+        self.start_with_options(civilization, "Chieftain".into())
+    }
+
+    #[func]
+    pub fn start_with_options(&mut self, civilization: GString, difficulty: GString) -> GString {
+        let result: Result<String, String> = (|| {
+            let session = py__civ3_console__native_api__create_session(&civilization.to_string(), &difficulty.to_string()).map_err(|error| error.to_string())?;
+            let (session, _) = py__civ3_console__native_api__advance(&mut session.clone()).map_err(|error| error.to_string())?;
+            let (session, _) = execute(session, "select 0")?;
+            let (session, founded) = execute(session, &format!("found {civilization}"))?;
+            let (session, research) = execute(session, "research Pottery")?;
+            let (session, _) = execute(session, "economy 10 0")?;
+            let (session, status) = execute(session, "status")?;
+            self.session = Some(session);
+            self.civilization = civilization.to_string();
+            self.difficulty = difficulty.to_string();
+            self.scenario_path.clear();
+            self.history.clear();
+            self.map.as_mut().expect("map initialized").bind_mut().reset_camera();
+            self.refresh_map()?;
+            let message = format!("{founded}\n{research}\n{status}");
+            Ok(self.remember(message))
+        })();
+        match result {
+            Ok(status) => status.into(),
+            Err(error) => format!("Native session error: {error}").into(),
+        }
+    }
+
+    #[func]
+    pub fn command(&mut self, command: GString) -> GString {
+        let Some(session) = self.session.take() else {
+            return "Start a campaign first".into();
+        };
+        let backup = session.clone();
+        let result: Result<String, String> = (|| {
+            let command = command.to_string();
+            let (session, output) = execute(session, &command)?;
+            let (session, status) = execute(session, "status")?;
+            let (session, cities) = execute(session, "cities")?;
+            self.session = Some(session);
+            self.history.push(command);
+            self.refresh_map()?;
+            let message = format!("{output}\n{status}\n{cities}");
+            Ok(self.remember(message))
+        })();
+        match result {
+            Ok(status) => status.into(),
+            Err(error) => {
+                self.session = Some(backup);
+                format!("Native command error: {error}").into()
+            }
+        }
+    }
+
+    #[func]
+    pub fn map_clicked(&mut self, x: i64, y: i64, button: i64) {
+        if button == 1 {
+            let Some(session) = self.session.as_ref() else {
+                return;
+            };
+            let (_, _, _, _, units, _, human) = match py__civ3_console__native_api__map_data(&mut session.clone()) {
+                Ok(data) => data,
+                Err(_) => return,
+            };
+            if let Some(unit) = units.chunks_exact(4).find(|unit| unit[1] == human && unit[2] == x && unit[3] == y) {
+                let identifier = unit[0];
+                let message = self.command(format!("select {identifier}").into());
+                self.show_message(message);
+                self.map.as_mut().expect("map initialized").bind_mut().set_selected(identifier);
+            }
+        } else if button == 2 {
+            let message = self.command(format!("move {x} {y}").into());
+            self.show_message(message);
+        }
+    }
+
+    #[func]
+    pub fn auto_play(&mut self, turns: i64) -> GString {
+        let Some(session) = self.session.take() else {
+            return "Start a campaign first".into();
+        };
+        let backup = session.clone();
+        let result: Result<String, String> = (|| {
+            let mut session = session;
+            let mut output = String::new();
+            for _ in 0..turns {
+                let (next, report) = execute(session, "auto 1")?;
+                session = next;
+                godot_print!("{report}");
+                output = report;
+                self.history.push("auto 1".into());
+                if output.contains(" proposed a trade; respond") {
+                    break;
+                }
+            }
+            let (session, status) = execute(session, "status")?;
+            let (session, cities) = execute(session, "cities")?;
+            self.session = Some(session);
+            self.refresh_map()?;
+            let message = format!("{output}\n{status}\n{cities}");
+            Ok(self.remember(message))
+        })();
+        match result {
+            Ok(status) => status.into(),
+            Err(error) => {
+                self.session = Some(backup);
+                format!("Native turn error: {error}").into()
+            }
+        }
+    }
+
+    #[func]
+    pub fn inspect_biq(&self, path: GString) -> GString {
+        let result: Result<String, String> = (|| {
+            let path = ProjectSettings::singleton().globalize_path(&path).to_string();
+            let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
+            let document = load_biq_bytes(&bytes).map_err(|error| error.to_string())?;
+            let names = document.sections.keys().map(String::as_str).collect::<Vec<_>>().join(", ");
+            let map = biq_map_dimensions(&document)
+                .map(|(width, height)| format!("; map={width}x{height}"))
+                .unwrap_or_default();
+            Ok(format!("BIQ sections: {names}; embedded={}; version={}{map}", document.embedded, document.version))
+        })();
+        match result {
+            Ok(status) => status.into(),
+            Err(error) => format!("BIQ load error: {error}").into(),
+        }
+    }
+
+    #[func]
+    pub fn load_biq(&mut self, path: GString) -> GString {
+        let result: Result<String, String> = (|| {
+            let path = ProjectSettings::singleton().globalize_path(&path).to_string();
+            let bytes = std::fs::read(&path).map_err(|error| error.to_string())?;
+            let document = load_biq_bytes(&bytes).map_err(|error| error.to_string())?;
+            let map = decode_biq_map(&document).map_err(|error| error.to_string())?;
+            let session = py__civ3_console__native_api__create_biq_session(
+                &self.civilization, &self.difficulty, map.width, map.height,
+                map.wrap_x, map.wrap_y, map.polar_ice, map.seed, map.civilization_count, map.civilization_distance,
+                &map.resources, &map.tiles, &map.starts, &map.cities, &map.units,
+                &map.civilization_names, &map.civilization_rules, &map.civilization_city_names,
+                &map.difficulty_names, &map.difficulty_rules,
+                &map.government_names, &map.government_rules, &map.government_relations, &map.government_titles,
+                &map.experience_names, &map.experience_rules,
+                &map.citizen_names, &map.citizen_rules, &map.prototype_names, &map.prototype_rules, &map.prototype_advanced,
+                &map.building_names, &map.building_rules,
+                &map.terrain_names, &map.terrain_rules, &map.resource_names, &map.resource_rules, &map.global_rules,
+                &map.technology_names, &map.technology_rules, &map.slots, &map.options,
+            ).map_err(|error| error.to_string())?;
+            let (session, _) = py__civ3_console__native_api__advance(&mut session.clone()).map_err(|error| error.to_string())?;
+            let (session, research) = execute(session, "research Pottery")?;
+            let (session, status) = execute(session, "status")?;
+            self.session = Some(session);
+            self.scenario_path = path;
+            self.history.clear();
+            self.map.as_mut().expect("map initialized").bind_mut().reset_camera();
+            self.refresh_map()?;
+            Ok(self.remember(format!("Loaded BIQ map {}x{}\n{research}\n{status}", map.width, map.height)))
+        })();
+        match result {
+            Ok(status) => status.into(),
+            Err(error) => format!("BIQ load error: {error}").into(),
+        }
+    }
+
+    #[func]
+    pub fn inspect_python_save(&self, path: GString) -> GString {
+        let result: Result<String, String> = (|| {
+            let path = ProjectSettings::singleton().globalize_path(&path).to_string();
+            let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
+            inspect_python_save(&bytes).map_err(|error| error.to_string())
+        })();
+        match result {
+            Ok(status) => status.into(),
+            Err(error) => format!("Python save inspection error: {error}").into(),
+        }
+    }
+
+    #[func]
+    pub fn save_game(&mut self, path: GString) -> GString {
+        let result: Result<String, String> = (|| {
+            if self.session.is_none() {
+                return Err("Start a campaign first".into());
+            }
+            if self.history.iter().any(|command| command.contains(['\n', '\r'])) || self.scenario_path.contains(['\n', '\r']) {
+                return Err("Commands and scenario paths containing newlines cannot be checkpointed".into());
+            }
+            let source = if self.scenario_path.is_empty() { String::new() } else { format!("@biq:{}\n", self.scenario_path) };
+            let payload = format!("{source}{}\n{}\n{}", self.civilization, self.difficulty, self.history.join("\n"));
+            let bytes = SaveEnvelope::encode(SAVE_VERSION, payload.as_bytes())
+                .map_err(|error| error.to_string())?;
+            let path = ProjectSettings::singleton().globalize_path(&path).to_string();
+            std::fs::write(path, bytes).map_err(|error| error.to_string())?;
+            let message = format!(
+                "Saved native checkpoint with {} command{}",
+                self.history.len(),
+                if self.history.len() == 1 { "" } else { "s" },
+            );
+            Ok(self.remember(message))
+        })();
+        match result {
+            Ok(status) => status.into(),
+            Err(error) => format!("Native save error: {error}").into(),
+        }
+    }
+
+    #[func]
+    pub fn load_game(&mut self, path: GString) -> GString {
+        if path.to_string().to_ascii_lowercase().ends_with(".biq") {
+            return self.load_biq(path);
+        }
+        let result: Result<String, String> = (|| {
+            let path = ProjectSettings::singleton().globalize_path(&path).to_string();
+            let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
+            if bytes.starts_with(&[0x1f, 0x8b]) {
+                let session = load_python_session(&bytes).map_err(|error| error.to_string())?;
+                self.civilization = session.controller.game.scenario.selected_civilization.clone();
+                self.difficulty = session.controller.game.scenario.selected_difficulty.clone();
+                self.scenario_path.clear();
+                self.history.clear();
+                let (session, status) = execute(session, "status")?;
+                self.session = Some(session);
+                self.refresh_map()?;
+                return Ok(self.remember(format!("Loaded Python .c7py save\n{status}")));
+            }
+            let envelope = SaveEnvelope::decode(&bytes).map_err(|error| error.to_string())?;
+            let payload = String::from_utf8(envelope.payload).map_err(|error| error.to_string())?;
+            let mut lines = payload.lines();
+            let mut first = lines.next().unwrap_or("Rome");
+            let scenario = first.strip_prefix("@biq:").map(str::to_owned);
+            if scenario.is_some() {
+                first = lines.next().unwrap_or("Rome");
+            }
+            let civilization = match first {
+                "Rome" | "China" | "Carthage" | "Korea" => first,
+                _ => "Rome",
+            };
+            let second = lines.next().unwrap_or("");
+            let difficulty = match second {
+                "Chieftain" | "Warlord" | "Regent" | "Monarch" | "Emperor" | "Deity" => second,
+                _ => "Chieftain",
+            };
+            let mut commands: Vec<String> = Vec::new();
+            if civilization != first {
+                commands.push(first.to_string());
+            }
+            if difficulty != second {
+                commands.push(second.to_string());
+            }
+            commands.extend(lines.map(str::to_owned));
+            commands.retain(|command| !command.is_empty());
+            if let Some(scenario) = scenario {
+                self.civilization = civilization.into();
+                self.difficulty = difficulty.into();
+                let loaded = self.load_biq(scenario.into()).to_string();
+                if loaded.starts_with("BIQ load error:") {
+                    return Err(loaded);
+                }
+            } else {
+                self.start_with_options(civilization.into(), difficulty.into());
+            }
+            let mut session = self.session.take().ok_or("Could not initialize campaign")?;
+            let mut trade_pending = false;
+            for command in &commands {
+                if trade_pending && (command == "auto" || command.starts_with("auto ")) {
+                    continue;
+                }
+                let (next, output) = execute(session, command)?;
+                trade_pending = output.contains(" proposed a trade; respond");
+                session = next;
+            }
+            let (session, status) = execute(session, "status")?;
+            let (session, cities) = execute(session, "cities")?;
+            self.session = Some(session);
+            self.history = commands;
+            self.refresh_map()?;
+            let message = format!("Loaded native checkpoint\n{status}\n{cities}");
+            Ok(self.remember(message))
+        })();
+        match result {
+            Ok(status) => status.into(),
+            Err(error) => format!("Native load error: {error}").into(),
+        }
+    }
+
+    #[func]
+    pub fn debug_recurring_deal(&mut self) -> GString {
+        match &mut self.session {
+            Some(session) => py__civ3_console__native_api__debug_recurring_deal(session)
+                .unwrap_or_else(|error| error.to_string()).into(),
+            None => "No native campaign".into(),
+        }
+    }
+
+    #[func]
+    pub fn debug_autoplay_human(&mut self) -> GString {
+        match &mut self.session {
+            Some(session) => py__civ3_console__native_api__debug_autoplay_human(session)
+                .unwrap_or_else(|error| error.to_string()).into(),
+            None => "No native campaign".into(),
+        }
+    }
+
+    #[func]
+    pub fn debug_advance_phase(&mut self) -> GString {
+        match &mut self.session {
+            Some(session) => py__civ3_console__native_api__debug_advance_phase(session)
+                .unwrap_or_else(|error| error.to_string()).into(),
+            None => "No native campaign".into(),
+        }
+    }
+
+    #[func]
+    pub fn debug_war_refusal(&mut self) -> GString {
+        match &mut self.session {
+            Some(session) => py__civ3_console__native_api__debug_war_refusal(session)
+                .unwrap_or_else(|error| error.to_string()).into(),
+            None => "No native campaign".into(),
+        }
+    }
+
+    #[func]
+    pub fn debug_unlock_passage(&mut self) -> GString {
+        match &mut self.session {
+            Some(session) => py__civ3_console__native_api__debug_unlock_passage(session)
+                .unwrap_or_else(|error| error.to_string()).into(),
+            None => "No native campaign".into(),
+        }
+    }
+
+    #[func]
+    pub fn debug_unlock_government(&mut self) -> GString {
+        match &mut self.session {
+            Some(session) => py__civ3_console__native_api__debug_unlock_government(session)
+                .unwrap_or_else(|error| error.to_string()).into(),
+            None => "No native campaign".into(),
+        }
+    }
+
+    #[func]
+    pub fn debug_finish_anarchy(&mut self) -> GString {
+        match &mut self.session {
+            Some(session) => py__civ3_console__native_api__debug_finish_anarchy(session)
+                .unwrap_or_else(|error| error.to_string()).into(),
+            None => "No native campaign".into(),
+        }
+    }
+
+    #[func]
+    pub fn debug_expire_passage(&mut self) -> GString {
+        match &mut self.session {
+            Some(session) => py__civ3_console__native_api__debug_expire_passage(session)
+                .unwrap_or_else(|error| error.to_string()).into(),
+            None => "No native campaign".into(),
+        }
+    }
+
+    #[func]
+    pub fn debug_establish_contact(&mut self) -> GString {
+        match &mut self.session {
+            Some(session) => py__civ3_console__native_api__debug_establish_contact(session)
+                .unwrap_or_else(|error| error.to_string()).into(),
+            None => "No native campaign".into(),
+        }
+    }
+
+    #[func]
+    pub fn debug_move_barbarian(&mut self, x: i64, y: i64) -> GString {
+        match &mut self.session {
+            Some(session) => py__civ3_console__native_api__debug_move_barbarian(session, x, y)
+                .unwrap_or_else(|error| error.to_string()).into(),
+            None => "No native campaign".into(),
+        }
+    }
+
+    #[func]
+    pub fn debug_open_sites(&self) -> GString {
+        match &self.session {
+            Some(session) => py__civ3_console__native_api__debug_open_sites(&mut session.clone())
+                .unwrap_or_else(|error| error.to_string()).into(),
+            None => "No native campaign".into(),
+        }
+    }
+
+    #[func]
+    pub fn debug_spawn(&self) -> GString {
+        match &self.session {
+            Some(session) => py__civ3_console__native_api__debug_spawn(&mut session.clone())
+                .unwrap_or_else(|error| error.to_string()).into(),
+            None => "No native campaign".into(),
+        }
+    }
+
+    #[func]
+    pub fn debug_units(&self) -> GString {
+        match &self.session {
+            Some(session) => py__civ3_console__native_api__debug_units(&mut session.clone())
+                .unwrap_or_else(|error| error.to_string()).into(),
+            None => "No native campaign".into(),
+        }
+    }
+
     #[func]
     pub fn native_status(&self) -> GString {
-        format!(
-            "Turn {} | {} cities | {} units | population {} | {} technologies",
-            self.snapshot.turn,
-            self.snapshot.cities,
-            self.snapshot.units,
-            self.snapshot.population,
-            self.snapshot.known_technologies,
-        ).into()
+        if !self.message.is_empty() {
+            return self.message.clone().into();
+        }
+        match &self.session {
+            Some(session) => py__civ3_console__native_api__status(&mut session.clone()).unwrap_or_else(|error| error.to_string()).into(),
+            None => "No native campaign".into(),
+        }
     }
 }
 """
 
 
 def _map_source() -> str:
-    return GENERATED + r"""use godot::classes::{Control, IControl};
+    return (
+        GENERATED
+        + r"""use godot::classes::{Control, IControl, Image, ImageTexture, InputEvent, InputEventKey, InputEventMouseButton, Texture2D};
+use godot::global::{Key, MouseButton};
 use godot::prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -295,16 +765,204 @@ impl MapCamera {
 #[class(base=Node2D)]
 pub struct PythonMapView {
     base: Base<Node2D>,
+    width: i64,
+    height: i64,
+    terrain: Vec<i64>,
+    cities: Vec<i64>,
+    units: Vec<i64>,
+    known: std::collections::BTreeSet<(i64, i64)>,
+    zoom: f32,
+    selected: i64,
+    textures: std::collections::BTreeMap<i64, Gd<Texture2D>>,
+}
+
+fn terrain_color(terrain: i64) -> Color {
+    match terrain {
+        0 => Color::from_rgb(0.20, 0.55, 0.20),
+        1 => Color::from_rgb(0.55, 0.48, 0.22),
+        2 => Color::from_rgb(0.72, 0.62, 0.32),
+        3 => Color::from_rgb(0.68, 0.72, 0.68),
+        4 => Color::from_rgb(0.30, 0.60, 0.30),
+        5 => Color::from_rgb(0.42, 0.34, 0.22),
+        6 => Color::from_rgb(0.42, 0.42, 0.46),
+        7 => Color::from_rgb(0.08, 0.30, 0.10),
+        8 => Color::from_rgb(0.05, 0.22, 0.08),
+        9 => Color::from_rgb(0.20, 0.34, 0.28),
+        11 => Color::from_rgb(0.10, 0.28, 0.48),
+        12 => Color::from_rgb(0.06, 0.18, 0.38),
+        13 => Color::from_rgb(0.03, 0.10, 0.26),
+        _ => Color::from_rgb(0.25, 0.25, 0.25),
+    }
 }
 
 #[godot_api]
 impl INode2D for PythonMapView {
     fn init(base: Base<Node2D>) -> Self {
-        Self { base }
+        Self { base, width: 0, height: 0, terrain: vec![], cities: vec![], units: vec![], known: std::collections::BTreeSet::new(), zoom: 4.0, selected: -1, textures: std::collections::BTreeMap::new() }
     }
 
     fn ready(&mut self) {
+        for (terrain, path) in [
+            (0, "res://Assets/Art/Terrain/xggc.png"),
+            (1, "res://Assets/Art/Terrain/xpgc.png"),
+            (2, "res://Assets/Art/Terrain/xdgc.png"),
+            (3, "res://Assets/Art/Terrain/xtgc.png"),
+            (4, "res://Assets/Art/Terrain/irrigation.png"),
+            (5, "res://Assets/Art/Terrain/xhills.png"),
+            (6, "res://Assets/Art/Terrain/Mountains.png"),
+            (7, "res://Assets/Art/Terrain/grassland forests.png"),
+            (8, "res://Assets/Art/Terrain/hill jungle.png"),
+            (9, "res://Assets/Art/Terrain/marsh.png"),
+            (11, "res://Assets/Art/Terrain/wOOO.png"),
+            (12, "res://Assets/Art/Terrain/wSSS.png"),
+            (13, "res://Assets/Art/Terrain/wSSS.png"),
+        ] {
+            if let Some(texture) = Image::load_from_file(path)
+                .and_then(|image| ImageTexture::create_from_image(&image))
+                .map(|texture| texture.upcast::<Texture2D>())
+            {
+                self.textures.insert(terrain, texture);
+            }
+        }
         godot_print!("Native map view ready");
+    }
+
+    fn input(&mut self, event: Gd<InputEvent>) {
+        if let Ok(mouse) = event.clone().try_cast::<InputEventMouseButton>() {
+            if !mouse.is_pressed() {
+                return;
+            }
+            let point = self.base().to_local(mouse.get_position());
+            let tile_size = 8.0 * self.zoom;
+            let x = (point.x / tile_size).floor() as i64;
+            let y = (point.y / tile_size).floor() as i64;
+            let button = match mouse.get_button_index() {
+                MouseButton::LEFT => 1i64,
+                MouseButton::RIGHT => 2i64,
+                _ => return,
+            };
+            if let Some(mut parent) = self.base().get_parent() {
+                parent.call_deferred("map_clicked", &[x.to_variant(), y.to_variant(), button.to_variant()]);
+            }
+            return;
+        }
+        let Ok(key) = event.try_cast::<InputEventKey>() else {
+            return;
+        };
+        if !key.is_pressed() || key.is_echo() {
+            return;
+        }
+        match key.get_keycode() {
+            Key::LEFT => self.pan_by(Vector2::new(64.0, 0.0)),
+            Key::RIGHT => self.pan_by(Vector2::new(-64.0, 0.0)),
+            Key::UP => self.pan_by(Vector2::new(0.0, 64.0)),
+            Key::DOWN => self.pan_by(Vector2::new(0.0, -64.0)),
+            Key::PLUS | Key::EQUAL => self.zoom_by(1.25),
+            Key::MINUS => self.zoom_by(0.8),
+            _ => {}
+        }
+    }
+
+    fn draw(&mut self) {
+        if self.width <= 0 || self.height <= 0 {
+            return;
+        }
+        let tile_size = 8.0 * self.zoom;
+        let terrain_values = self.terrain.clone();
+        let cities = self.cities.clone();
+        let units = self.units.clone();
+        let known = self.known.clone();
+        for (index, terrain) in terrain_values.iter().enumerate() {
+            let row = index as i64 / (self.width / 2);
+            let column = index as i64 % (self.width / 2);
+            let x = column * 2 + row % 2;
+            if !known.contains(&(x, row)) {
+                continue;
+            }
+            let overlay = *terrain / 1000;
+            let texture_index = *terrain % 1000;
+            let destination = Rect2::new(
+                Vector2::new(x as f32 * tile_size, row as f32 * tile_size),
+                Vector2::new(tile_size, tile_size),
+            );
+            if let Some(texture) = self.textures.get(&overlay).cloned() {
+                self.base_mut().draw_texture_rect_region(
+                    &texture,
+                    destination,
+                    Rect2::new(
+                        Vector2::new((texture_index % 9 * 128) as f32, (texture_index / 9 * 64) as f32),
+                        Vector2::new(128.0, 64.0),
+                    ),
+                );
+            } else {
+                self.base_mut().draw_rect(destination, terrain_color(overlay));
+            }
+        }
+        for city in cities.chunks_exact(3) {
+            let rect = Rect2::new(
+                Vector2::new(city[1] as f32 * tile_size - 2.0, city[2] as f32 * tile_size - 2.0),
+                Vector2::new(tile_size + 4.0, tile_size + 4.0),
+            );
+            self.base_mut().draw_rect(rect, Color::from_rgb(0.95, 0.90, 0.65));
+        }
+        for unit in units.chunks_exact(4) {
+            let rect = Rect2::new(
+                Vector2::new(unit[2] as f32 * tile_size + 1.0, unit[3] as f32 * tile_size + 1.0),
+                Vector2::new(tile_size - 2.0, tile_size - 2.0),
+            );
+            let color = if unit[0] == self.selected {
+                Color::from_rgb(1.0, 0.85, 0.20)
+            } else {
+                Color::from_rgb(0.85, 0.90, 1.0)
+            };
+            self.base_mut().draw_rect(rect, color);
+        }
+    }
+}
+
+#[godot_api]
+impl PythonMapView {
+    #[func]
+    pub fn reset_camera(&mut self) {
+        self.width = 0;
+        self.selected = -1;
+        self.zoom = 4.0;
+    }
+
+    #[func]
+    pub fn set_selected(&mut self, identifier: i64) {
+        self.selected = identifier;
+        self.base_mut().queue_redraw();
+    }
+
+    #[func]
+    pub fn zoom_by(&mut self, factor: f32) {
+        self.zoom = (self.zoom * factor).clamp(0.5, 4.0);
+        self.base_mut().queue_redraw();
+    }
+
+    #[func]
+    pub fn pan_by(&mut self, delta: Vector2) {
+        let position = self.base().get_position() + delta;
+        self.base_mut().set_position(position);
+    }
+
+    #[func]
+    pub fn set_map_data(&mut self, width: i64, height: i64, terrain: PackedInt64Array, cities: PackedInt64Array, units: PackedInt64Array, known: PackedInt64Array) {
+        let initialize_camera = self.width == 0;
+        self.width = width;
+        self.height = height;
+        self.terrain = terrain.to_vec();
+        self.cities = cities.to_vec();
+        self.units = units.to_vec();
+        self.known = known.as_slice().chunks_exact(2).map(|point| (point[0], point[1])).collect();
+        if initialize_camera {
+            if let Some(city) = self.cities.first_chunk::<3>() {
+                let center = Vector2::new(576.0 - city[1] as f32 * 8.0 * self.zoom, 420.0 - city[2] as f32 * 8.0 * self.zoom);
+                self.base_mut().set_position(center);
+            }
+        }
+        self.base_mut().queue_redraw();
     }
 }
 
@@ -312,16 +970,68 @@ impl INode2D for PythonMapView {
 #[class(base=Control)]
 pub struct PythonMiniMap {
     base: Base<Control>,
+    width: i64,
+    height: i64,
+    terrain: Vec<i64>,
+    cities: Vec<i64>,
+    known: std::collections::BTreeSet<(i64, i64)>,
 }
 
 #[godot_api]
 impl IControl for PythonMiniMap {
     fn init(base: Base<Control>) -> Self {
-        Self { base }
+        Self { base, width: 0, height: 0, terrain: vec![], cities: vec![], known: std::collections::BTreeSet::new() }
     }
 
     fn ready(&mut self) {
         godot_print!("Native minimap ready");
+    }
+
+    fn draw(&mut self) {
+        if self.width <= 0 || self.height <= 0 {
+            return;
+        }
+        let scale = (180.0 / self.width as f32).min(140.0 / self.height as f32);
+        self.base_mut().draw_rect(Rect2::new(Vector2::new(0.0, 0.0), Vector2::new(180.0, 140.0)), Color::from_rgb(0.02, 0.03, 0.05));
+        let terrain_values = self.terrain.clone();
+        let known = self.known.clone();
+        let cities = self.cities.clone();
+        for (index, terrain) in terrain_values.iter().enumerate() {
+            let row = index as i64 / (self.width / 2);
+            let column = index as i64 % (self.width / 2);
+            let x = column * 2 + row % 2;
+            if !known.contains(&(x, row)) {
+                continue;
+            }
+            self.base_mut().draw_circle(
+                Vector2::new(x as f32 * scale, row as f32 * scale),
+                scale.max(1.0),
+                terrain_color(*terrain / 1000),
+            );
+        }
+        for city in cities.chunks_exact(3) {
+            self.base_mut().draw_rect(
+                Rect2::new(
+                    Vector2::new(city[1] as f32 * scale - 1.0, city[2] as f32 * scale - 1.0),
+                    Vector2::new(scale + 2.0, scale + 2.0),
+                ),
+                Color::from_rgb(0.95, 0.90, 0.65),
+            );
+        }
+    }
+}
+
+#[godot_api]
+impl PythonMiniMap {
+    #[func]
+    pub fn set_map_data(&mut self, width: i64, height: i64, terrain: PackedInt64Array, cities: PackedInt64Array, known: PackedInt64Array) {
+        self.width = width;
+        self.height = height;
+        self.terrain = terrain.to_vec();
+        self.cities = cities.to_vec();
+        self.known = known.as_slice().chunks_exact(2).map(|point| (point[0], point[1])).collect();
+        self.base_mut().set_size(Vector2::new(180.0, 140.0));
+        self.base_mut().queue_redraw();
     }
 }
 
@@ -342,6 +1052,7 @@ impl INode for SpriteAtlas {
     }
 }
 """
+    )
 
 
 def _media_source() -> str:
@@ -489,6 +1200,487 @@ impl Display for BinaryError {
 
 impl std::error::Error for BinaryError {}
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BiqHeader {
+    pub embedded: bool,
+    pub version: i32,
+}
+
+pub fn parse_biq_header(bytes: &[u8]) -> Result<BiqHeader, BinaryError> {
+    if bytes.len() < 736 {
+        return Err(BinaryError("BIQ header is truncated".into()));
+    }
+    let embedded = match &bytes[..8] {
+        b"BICXVER#" => false,
+        b"BICQVER#" => true,
+        _ => return Err(BinaryError("Invalid BIQ signature".into())),
+    };
+    let version = i32::from_le_bytes(bytes[24..28].try_into().unwrap());
+    if version != 12 {
+        return Err(BinaryError("Unsupported BIQ version".into()));
+    }
+    Ok(BiqHeader { embedded, version })
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BiqDocument {
+    pub embedded: bool,
+    pub version: i32,
+    pub sections: std::collections::BTreeMap<String, Vec<Vec<u8>>>,
+}
+
+pub fn parse_biq_sections(bytes: &[u8]) -> Result<BiqDocument, BinaryError> {
+    let header = parse_biq_header(bytes)?;
+    let mut sections: std::collections::BTreeMap<String, Vec<Vec<u8>>> = std::collections::BTreeMap::new();
+    let mut offset = 736usize;
+    while offset < bytes.len() {
+        if offset + 8 > bytes.len() {
+            return Err(BinaryError("Truncated BIQ section header".into()));
+        }
+        let name = std::str::from_utf8(&bytes[offset..offset + 4]).map_err(|_| BinaryError("Invalid BIQ section name".into()))?;
+        let mut count = i32::from_le_bytes(bytes[offset + 4..offset + 8].try_into().unwrap());
+        offset += 8;
+        if name == "FLAV" {
+            if count != 1 {
+                return Err(BinaryError("Invalid FLAV group count".into()));
+            }
+            if offset + 4 > bytes.len() {
+                return Err(BinaryError("Truncated FLAV count".into()));
+            }
+            count = i32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap());
+            offset += 4;
+        }
+        let minimum = if name == "FLAV" { 264 } else if name == "BLDG" { 272 } else { 4 };
+        if count < 0 || count as usize > (bytes.len() - offset) / minimum {
+            return Err(BinaryError("Invalid BIQ record count".into()));
+        }
+        let records = sections.entry(name.to_string()).or_default();
+        for _ in 0..count {
+            let size = if name == "FLAV" {
+                let relationships = i32::from_le_bytes(bytes[offset + 260..offset + 264].try_into().unwrap());
+                if relationships < 0 {
+                    return Err(BinaryError("Invalid FLAV relationship count".into()));
+                }
+                minimum + relationships as usize * 4
+            } else {
+                let declared = i32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap());
+                if declared < 0 || declared as usize + 4 < minimum {
+                    return Err(BinaryError("Invalid BIQ record size".into()));
+                }
+                declared as usize + 4
+            };
+            if offset + size > bytes.len() {
+                return Err(BinaryError("Truncated BIQ record".into()));
+            }
+            records.push(bytes[offset..offset + size].to_vec());
+            offset += size;
+        }
+    }
+    Ok(BiqDocument { embedded: header.embedded, version: header.version, sections })
+}
+
+pub fn biq_map_dimensions(document: &BiqDocument) -> Option<(i32, i32)> {
+    let record = document.sections.get("WMAP")?.first()?;
+    if record.len() < 36 {
+        return None;
+    }
+    let count = i32::from_le_bytes(record[4..8].try_into().ok()?);
+    if count < 0 {
+        return None;
+    }
+    let offset = count as usize * 4;
+    let width_offset = 32 + offset;
+    let height_offset = 12 + offset;
+    if width_offset + 4 > record.len() || height_offset + 4 > record.len() {
+        return None;
+    }
+    let width = i32::from_le_bytes(record[width_offset..width_offset + 4].try_into().ok()?);
+    let height = i32::from_le_bytes(record[height_offset..height_offset + 4].try_into().ok()?);
+    if width <= 0 || width % 2 != 0 || height <= 0 {
+        return None;
+    }
+    Some((width, height))
+}
+
+pub fn load_biq_bytes(data: &[u8]) -> Result<BiqDocument, BinaryError> {
+    if data.len() >= 2 && data[0] <= 1 && [4, 5, 6].contains(&data[1]) {
+        return parse_biq_sections(&decompress_dcl(data)?);
+    }
+    parse_biq_sections(data)
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BiqMap {
+    pub width: i64,
+    pub height: i64,
+    pub wrap_x: bool,
+    pub wrap_y: bool,
+    pub polar_ice: bool,
+    pub seed: i64,
+    pub civilization_count: i64,
+    pub civilization_distance: i64,
+    pub resources: Vec<i64>,
+    pub tiles: Vec<i64>,
+    pub starts: Vec<i64>,
+    pub cities: Vec<i64>,
+    pub units: Vec<i64>,
+    pub civilization_names: Vec<String>,
+    pub civilization_rules: Vec<i64>,
+    pub civilization_city_names: Vec<String>,
+    pub difficulty_names: Vec<String>,
+    pub difficulty_rules: Vec<i64>,
+    pub government_names: Vec<String>,
+    pub government_rules: Vec<i64>,
+    pub government_relations: Vec<i64>,
+    pub government_titles: Vec<String>,
+    pub experience_names: Vec<String>,
+    pub experience_rules: Vec<i64>,
+    pub citizen_names: Vec<String>,
+    pub citizen_rules: Vec<i64>,
+    pub prototype_names: Vec<String>,
+    pub prototype_rules: Vec<i64>,
+    pub prototype_advanced: Vec<f64>,
+    pub building_names: Vec<String>,
+    pub building_rules: Vec<i64>,
+    pub terrain_names: Vec<String>,
+    pub terrain_rules: Vec<i64>,
+    pub resource_names: Vec<String>,
+    pub resource_rules: Vec<i64>,
+    pub global_rules: Vec<i64>,
+    pub technology_names: Vec<String>,
+    pub technology_rules: Vec<i64>,
+    pub slots: Vec<i64>,
+    pub options: Vec<i64>,
+}
+
+fn biq_i32(record: &[u8], offset: usize) -> Result<i32, BinaryError> {
+    let bytes = record.get(offset..offset + 4).ok_or_else(|| BinaryError(format!("Truncated BIQ record field at {offset} of {}", record.len())))?;
+    Ok(i32::from_le_bytes(bytes.try_into().unwrap()))
+}
+
+fn biq_i16(record: &[u8], offset: usize) -> Result<i16, BinaryError> {
+    let bytes = record.get(offset..offset + 2).ok_or_else(|| BinaryError("Truncated BIQ record field".into()))?;
+    Ok(i16::from_le_bytes(bytes.try_into().unwrap()))
+}
+
+fn biq_text(record: &[u8], offset: usize, length: usize) -> Result<String, BinaryError> {
+    let bytes = record.get(offset..offset + length).ok_or_else(|| BinaryError("Truncated BIQ text field".into()))?;
+    let end = bytes.iter().position(|value| *value == 0).unwrap_or(bytes.len());
+    Ok(String::from_utf8_lossy(&bytes[..end]).into_owned())
+}
+
+pub fn decode_biq_map(document: &BiqDocument) -> Result<BiqMap, BinaryError> {
+    let (width, height) = biq_map_dimensions(document).ok_or_else(|| BinaryError("BIQ has no valid WMAP".into()))?;
+    let record = &document.sections["WMAP"][0];
+    let count = biq_i32(record, 4)? as usize;
+    let offset = count * 4;
+    let flags = *record.get(168 + offset).ok_or_else(|| BinaryError("Truncated WMAP flags".into()))?;
+    let seed = biq_i32(record, 164 + offset)? as i64;
+    let civilization_count = biq_i32(record, 20 + offset)? as i64;
+    let civilization_distance = biq_i32(record, 16 + offset)? as i64;
+    let mut resources = Vec::with_capacity(count);
+    for index in 0..count {
+        resources.push(biq_i32(record, 8 + index * 4)? as i64);
+    }
+    let records = document.sections.get("TILE").ok_or_else(|| BinaryError("BIQ has no TILE section".into()))?;
+    if records.len() != (width / 2 * height) as usize {
+        return Err(BinaryError("TILE record count does not match WMAP dimensions".into()));
+    }
+    let mut tiles = Vec::with_capacity(records.len() * 16);
+    for tile in records {
+        if tile.len() < 49 {
+            return Err(BinaryError("Truncated TILE record".into()));
+        }
+        let values = [
+            biq_i32(tile, 6)? as i64, tile[10] as i64, tile[11] as i64,
+            (tile[38] & 15) as i64, (tile[38] >> 4) as i64, biq_i16(tile, 24)? as i64,
+            tile[4] as i64, i32::from_le_bytes(tile[33..37].try_into().unwrap()) as i64,
+            i32::from_le_bytes(tile[43..47].try_into().unwrap()) as i64,
+            biq_i16(tile, 41)? as i64, biq_i16(tile, 20)? as i64, biq_i16(tile, 22)? as i64,
+            biq_i16(tile, 18)? as i64, (biq_i16(tile, 27)? == 0) as i64,
+            biq_i32(tile, 29)? as i64, tile[5] as i64,
+        ];
+        tiles.extend(values);
+    }
+    let mut starts = Vec::new();
+    for start in document.sections.get("SLOC").into_iter().flatten() {
+        let kind = biq_i32(start, 4)?;
+        if !(0..=3).contains(&kind) {
+            return Err(BinaryError("Invalid SLOC owner kind".into()));
+        }
+        starts.extend([kind as i64, biq_i32(start, 8)? as i64, biq_i32(start, 12)? as i64, biq_i32(start, 16)? as i64]);
+    }
+    let mut cities = Vec::new();
+    for city in document.sections.get("CITY").into_iter().flatten() {
+        let count = biq_i32(city, 34)?;
+        if count < 0 {
+            return Err(BinaryError("Invalid CITY building count".into()));
+        }
+        let tail = 38 + count as usize * 4;
+        let kind = biq_i32(city, 30)?;
+        if !(0..=3).contains(&kind) {
+            return Err(BinaryError("Invalid CITY owner kind".into()));
+        }
+        cities.extend([city[4] as i64, city[5] as i64, kind as i64, biq_i32(city, tail + 4)? as i64,
+            biq_i32(city, tail)? as i64, biq_i32(city, tail + 8)? as i64, biq_i32(city, tail + 12)? as i64,
+            biq_i32(city, tail + 16)? as i64, biq_i32(city, tail + 20)? as i64,
+            biq_i32(city, tail + 24)? as i64, (biq_i32(city, tail + 28)? == 1) as i64]);
+        cities.extend(city.get(6..30).ok_or_else(|| BinaryError("Truncated CITY name".into()))?.iter().map(|value| *value as i64));
+        cities.push(count as i64);
+        for index in 0..count as usize {
+            cities.push(biq_i32(city, 38 + index * 4)? as i64);
+        }
+    }
+    let mut units = Vec::new();
+    for unit in document.sections.get("UNIT").into_iter().flatten() {
+        let kind = biq_i32(unit, 36)?;
+        if !(0..=3).contains(&kind) {
+            return Err(BinaryError("Invalid UNIT owner kind".into()));
+        }
+        units.extend([kind as i64, biq_i32(unit, 40)? as i64, biq_i32(unit, 44)? as i64,
+            biq_i32(unit, 48)? as i64, biq_i32(unit, 52)? as i64, biq_i32(unit, 56)? as i64,
+            biq_i32(unit, 60)? as i64, (biq_i32(unit, 121)? == 1) as i64]);
+        units.extend(unit.get(64..121).ok_or_else(|| BinaryError("Truncated UNIT name".into()))?.iter().map(|value| *value as i64));
+    }
+    let era_count = document.sections.get("ERAS").map(|records| records.len()).unwrap_or(4);
+    let mut civilization_names = Vec::new();
+    let mut civilization_rules = Vec::new();
+    let mut civilization_city_names = Vec::new();
+    for civilization in document.sections.get("RACE").into_iter().flatten() {
+        let city_count = biq_i32(civilization, 4)?;
+        if city_count < 0 {
+            return Err(BinaryError("Invalid RACE city-name count".into()));
+        }
+        civilization_city_names.push(city_count.to_string());
+        for index in 0..city_count as usize {
+            civilization_city_names.push(biq_text(civilization, 8 + index * 24, 24)?);
+        }
+        let leaders = 8 + city_count as usize * 24;
+        let leader_count = biq_i32(civilization, leaders)?;
+        if leader_count < 0 {
+            return Err(BinaryError("Invalid RACE leader-name count".into()));
+        }
+        let text = leaders + 4 + leader_count as usize * 32;
+        civilization_names.push(biq_text(civilization, text + 128, 40)?);
+        let attributes = text + 208 + era_count * 520;
+        civilization_rules.push(biq_i32(civilization, attributes + 12)? as i64);
+        civilization_rules.push(*civilization.get(attributes + 52).ok_or_else(|| BinaryError("Truncated RACE traits".into()))? as i64);
+        for offset in [36, 40, 44, 48, 72] {
+            civilization_rules.push(biq_i32(civilization, attributes + offset)? as i64);
+        }
+    }
+    let mut difficulty_names = Vec::new();
+    let mut difficulty_rules = Vec::new();
+    for difficulty in document.sections.get("DIFF").into_iter().flatten() {
+        difficulty_names.push(biq_text(difficulty, 4, 64)?);
+        for offset in (68..124).step_by(4) {
+            difficulty_rules.push(biq_i32(difficulty, offset)? as i64);
+        }
+    }
+    let mut government_names = Vec::new();
+    let mut government_rules = Vec::new();
+    let mut government_relations = Vec::new();
+    let mut government_titles = Vec::new();
+    for government in document.sections.get("GOVT").into_iter().flatten() {
+        government_names.push(biq_text(government, 28, 64)?);
+        for offset in [4, 8, 12, 16, 20, 24, 380, 384, 388, 392] {
+            government_rules.push(biq_i32(government, offset)? as i64);
+        }
+        let count = biq_i32(government, 396)?;
+        if count < 0 {
+            return Err(BinaryError("Invalid GOVT relation count".into()));
+        }
+        for index in 0..4 {
+            government_titles.push(biq_text(government, 124 + index * 64, 32)?);
+            government_titles.push(biq_text(government, 156 + index * 64, 32)?);
+        }
+        government_relations.push(count as i64);
+        for index in 0..count as usize {
+            government_relations.extend([biq_i32(government, 400 + index * 12)? as i64,
+                biq_i32(government, 404 + index * 12)? as i64, biq_i32(government, 408 + index * 12)? as i64]);
+        }
+        let tail = 400 + count as usize * 12;
+        for offset in [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 44, 48, 52, 56, 60, 64, 68, 72] {
+            government_rules.push(biq_i32(government, tail + offset)? as i64);
+        }
+    }
+    let mut experience_names = Vec::new();
+    let mut experience_rules = Vec::new();
+    for experience in document.sections.get("EXPR").into_iter().flatten() {
+        experience_names.push(biq_text(experience, 4, 32)?);
+        experience_rules.extend([biq_i32(experience, 36)? as i64, biq_i32(experience, 40)? as i64]);
+    }
+    let mut citizen_names = Vec::new();
+    let mut citizen_rules = Vec::new();
+    for citizen in document.sections.get("CTZN").into_iter().flatten() {
+        citizen_names.push(biq_text(citizen, 8, 32)?);
+        for offset in [4, 104, 108, 112, 116, 120, 124] {
+            citizen_rules.push(biq_i32(citizen, offset)? as i64);
+        }
+    }
+    let mut prototype_names = Vec::new();
+    let mut prototype_rules = Vec::new();
+    let mut prototype_advanced = Vec::new();
+    for prototype in document.sections.get("PRTO").into_iter().flatten() {
+        prototype_names.push(biq_text(prototype, 8, 32)?);
+        for offset in [84, 88, 96, 112, 116, 120, 164, 72, 76, 136, 140, 156, 124, 128, 132,
+                       4, 80, 104, 100, 108, 160] {
+            prototype_rules.push(biq_i32(prototype, offset)? as i64);
+        }
+        let order_bytes = prototype.get(168..176).ok_or_else(|| BinaryError("Truncated PRTO orders".into()))?;
+        prototype_rules.push(u64::from_le_bytes(order_bytes.try_into().unwrap()) as i64);
+        let count = biq_i32(prototype, 234)?;
+        if count < 0 {
+            return Err(BinaryError("Invalid PRTO stealth-target count".into()));
+        }
+        let tail = 238 + count as usize * 4;
+        prototype_advanced.extend([biq_i32(prototype, 206)? as f64, biq_i32(prototype, 226)? as f64,
+            (*prototype.get(tail + 8).ok_or_else(|| BinaryError("Truncated PRTO crater flag".into()))? != 0) as i64 as f64]);
+        let worker = f32::from_le_bytes(prototype.get(tail + 9..tail + 13)
+            .ok_or_else(|| BinaryError("Truncated PRTO worker strength".into()))?.try_into().unwrap());
+        prototype_advanced.push(worker as f64);
+        prototype_advanced.push(biq_i32(prototype, tail + 17)? as f64);
+        prototype_advanced.push(count as f64);
+        for index in 0..count as usize {
+            prototype_advanced.push(biq_i32(prototype, 238 + index * 4)? as f64);
+        }
+    }
+    let mut building_names = Vec::new();
+    let mut building_rules = Vec::new();
+    for building in document.sections.get("BLDG").into_iter().flatten() {
+        building_names.push(biq_text(building, 68, 32)?);
+        for offset in [144, 148, 152, 156, 160, 164, 168, 172, 220, 224, 212, 228, 232] {
+            building_rules.push(biq_i32(building, offset)? as i64);
+        }
+        let effects = building.get(236..244).ok_or_else(|| BinaryError("Truncated BLDG effects".into()))?;
+        building_rules.push(u64::from_le_bytes(effects.try_into().unwrap()) as i64);
+        for offset in [132, 136, 140, 176, 180, 184, 188, 192, 196, 200, 204, 208, 216, 252, 256, 264, 268] {
+            building_rules.push(biq_i32(building, offset)? as i64);
+        }
+    }
+    let mut terrain_names = Vec::new();
+    let mut terrain_rules = Vec::new();
+    for terrain in document.sections.get("TERR").into_iter().flatten() {
+        let count = biq_i32(terrain, 4)?;
+        if count < 0 {
+            return Err(BinaryError("Invalid TERR resource count".into()));
+        }
+        let data = 8 + (count as usize + 7) / 8;
+        terrain_names.push(biq_text(terrain, data, 32)?);
+        for offset in [64, 68, 72, 76, 80, 84, 88, 92] {
+            terrain_rules.push(biq_i32(terrain, data + offset)? as i64);
+        }
+        terrain_rules.extend(terrain.get(data + 104..data + 112).ok_or_else(|| BinaryError("Truncated TERR permissions".into()))?
+            .iter().map(|value| *value as i64));
+        terrain_rules.push(*terrain.get(data + 116).ok_or_else(|| BinaryError("Truncated TERR landmark flag".into()))? as i64);
+        for offset in [117, 121, 125, 129, 133, 137, 141, 145, 217, 221] {
+            terrain_rules.push(biq_i32(terrain, data + offset)? as i64);
+        }
+    }
+    let mut resource_names = Vec::new();
+    let mut resource_rules = Vec::new();
+    for resource in document.sections.get("GOOD").into_iter().flatten() {
+        resource_names.push(biq_text(resource, 4, 24)?);
+        for offset in [60, 76, 80, 84, 88] {
+            resource_rules.push(biq_i32(resource, offset)? as i64);
+        }
+    }
+    let mut global_rules = Vec::new();
+    if let Some(rule) = document.sections.get("RULE").and_then(|records| records.first()) {
+        let parts = biq_i32(rule, 100)?;
+        if parts < 0 {
+            return Err(BinaryError("Invalid RULE spaceship-part count".into()));
+        }
+        let middle = 104 + parts as usize * 4;
+        let levels = biq_i32(rule, middle + 160)?;
+        if levels < 0 {
+            return Err(BinaryError("Invalid RULE culture-level count".into()));
+        }
+        let tail = middle + 164 + levels as usize * 64;
+        for offset in [0, 4, 8, 12, 16, 20, 24, 28, 32, 44, 48, 52, 56, 60, 64, 68, 72, 76, 80, 84,
+                       88, 96, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144, 148, 156] {
+            global_rules.push(biq_i32(rule, middle + offset)? as i64);
+        }
+        for offset in [0, 4, 8, 12, 16, 20, 24, 28] {
+            global_rules.push(biq_i32(rule, tail + offset)? as i64);
+        }
+    }
+    let mut technology_names = Vec::new();
+    let mut technology_rules = Vec::new();
+    for technology in document.sections.get("TECH").into_iter().flatten() {
+        technology_names.push(biq_text(technology, 4, 32)?);
+        for offset in [68, 72, 76, 80, 84, 88, 92, 96, 100, 104, 108] {
+            technology_rules.push(biq_i32(technology, offset)? as i64);
+        }
+    }
+    let mut slots = Vec::new();
+    for slot in document.sections.get("LEAD").into_iter().flatten() {
+        let unit_count = biq_i32(slot, 52)?;
+        if unit_count < 0 {
+            return Err(BinaryError("Invalid LEAD starting-unit count".into()));
+        }
+        let offset = 56 + unit_count as usize * 8;
+        let technology_count = biq_i32(slot, offset + 4)?;
+        if technology_count < 0 {
+            return Err(BinaryError("Invalid LEAD starting-technology count".into()));
+        }
+        let tail = offset + 8 + technology_count as usize * 4;
+        slots.extend([(biq_i32(slot, 4)? == 1) as i64, (biq_i32(slot, 8)? == 1) as i64,
+            biq_i32(slot, offset)? as i64, biq_i32(slot, tail)? as i64, biq_i32(slot, tail + 4)? as i64,
+            biq_i32(slot, tail + 8)? as i64, biq_i32(slot, tail + 12)? as i64, biq_i32(slot, tail + 16)? as i64,
+            biq_i32(slot, tail + 20)? as i64, (biq_i32(slot, tail + 24)? == 1) as i64,
+            (*slot.get(tail + 32).ok_or_else(|| BinaryError("Truncated LEAD flags".into()))? == 1) as i64]);
+        slots.extend(slot.get(12..44).ok_or_else(|| BinaryError("Truncated LEAD name".into()))?.iter().map(|value| *value as i64));
+        slots.push(unit_count as i64);
+        for index in 0..unit_count as usize {
+            slots.extend([biq_i32(slot, 56 + index * 8)? as i64, biq_i32(slot, 60 + index * 8)? as i64]);
+        }
+        slots.push(technology_count as i64);
+        for index in 0..technology_count as usize {
+            slots.push(biq_i32(slot, offset + 8 + index * 4)? as i64);
+        }
+    }
+    let mut options = Vec::new();
+    if let Some(game) = document.sections.get("GAME").and_then(|records| records.first()) {
+        let count = biq_i32(game, 12)?;
+        if count < 0 {
+            return Err(BinaryError("Invalid GAME civilization count".into()));
+        }
+        let offset = count as usize * 4;
+        let tail = count as usize * 8;
+        let flag_bytes = game.get(16 + offset..19 + offset).ok_or_else(|| BinaryError("Truncated GAME flags".into()))?;
+        let victory_flags = flag_bytes.iter().enumerate().map(|(index, value)| (*value as i64) << (index * 8)).sum::<i64>();
+        options.extend([victory_flags, biq_i32(game, 52 + offset)? as i64, biq_i32(game, 40 + offset)? as i64,
+            biq_i32(game, 60 + offset)? as i64, (*game.get(7315 + tail).ok_or_else(|| BinaryError("Truncated GAME visibility".into()))? == 1) as i64,
+            biq_i32(game, 44 + offset)? as i64, biq_i32(game, 48 + offset)? as i64]);
+        for index in 0..7 {
+            options.extend([biq_i32(game, 64 + offset + index * 4)? as i64,
+                            biq_i32(game, 92 + offset + index * 4)? as i64]);
+        }
+        options.push(biq_i32(game, 6753 + tail)? as i64);
+        for alliance_a in 1..5 {
+            for alliance_b in 1..5 {
+                options.push(biq_i32(game, 6653 + tail + (alliance_a * 5 + alliance_b) * 4)? as i64);
+            }
+        }
+        for index in 0..count as usize {
+            options.push(biq_i32(game, 5320 + offset + index * 4)? as i64);
+        }
+        for index in 0..count as usize {
+            options.push(biq_i32(game, 16 + index * 4)? as i64);
+        }
+    }
+    Ok(BiqMap { width: width as i64, height: height as i64, wrap_x: flags & 1 != 0,
+        wrap_y: flags & 2 != 0, polar_ice: flags & 4 != 0, seed, civilization_count, civilization_distance,
+        resources, tiles, starts, cities, units,
+        civilization_names, civilization_rules, civilization_city_names, difficulty_names, difficulty_rules,
+        government_names, government_rules, government_relations, government_titles,
+        experience_names, experience_rules, citizen_names, citizen_rules, prototype_names, prototype_rules, prototype_advanced,
+        building_names, building_rules,
+        terrain_names, terrain_rules, resource_names, resource_rules, global_rules,
+        technology_names, technology_rules, slots, options })
+}
+
 #[derive(Debug, Clone)]
 pub struct BinaryReader<'a> {
     data: &'a [u8],
@@ -531,6 +1723,115 @@ impl<'a> BinaryReader<'a> {
     }
 }
 
+// PKWARE DCL decoder based on blast.c by Mark Adler, zlib contrib/blast.
+// See openciv3/blast.py for the upstream copyright and license notice.
+const MAX_DCL_OUTPUT: usize = 64 * 1024 * 1024;
+const LITERAL_LENGTHS: [u8; 98] = [11,124,8,7,28,7,188,13,76,4,10,8,12,10,12,10,8,23,8,9,7,6,7,8,7,6,55,8,23,24,12,11,7,9,11,12,6,7,22,5,7,24,6,11,9,6,7,22,7,11,38,7,9,8,25,11,8,11,9,12,8,12,5,38,5,38,5,11,7,5,6,21,6,10,53,8,7,24,10,27,44,253,253,253,252,252,252,13,12,45,12,45,12,61,12,45,44,173];
+const LENGTH_LENGTHS: [u8; 6] = [2,35,36,53,38,23];
+const DISTANCE_LENGTHS: [u8; 7] = [2,20,53,230,247,151,248];
+const BASE: [usize; 16] = [3,2,4,5,6,7,8,9,10,12,16,24,40,72,136,264];
+const EXTRA: [u32; 16] = [0,0,0,0,0,0,0,0,1,2,3,4,5,6,7,8];
+
+struct DclBits<'a> {
+    data: &'a [u8],
+    position: usize,
+    buffer: u32,
+    count: u32,
+}
+
+impl<'a> DclBits<'a> {
+    fn new(data: &'a [u8]) -> Self {
+        Self { data, position: 0, buffer: 0, count: 0 }
+    }
+
+    fn take(&mut self, width: u32) -> Result<u32, BinaryError> {
+        while self.count < width {
+            let byte = *self.data.get(self.position).ok_or_else(|| BinaryError("Truncated DCL stream".into()))?;
+            self.buffer |= (byte as u32) << self.count;
+            self.position += 1;
+            self.count += 8;
+        }
+        let value = self.buffer & ((1u32 << width) - 1);
+        self.buffer >>= width;
+        self.count -= width;
+        Ok(value)
+    }
+}
+
+fn codebook(compact: &[u8]) -> std::collections::BTreeMap<(u32, u32), usize> {
+    let lengths: Vec<u32> = compact.iter().flat_map(|item| {
+        std::iter::repeat_n((item & 15) as u32, 1 + (item >> 4) as usize)
+    }).collect();
+    let mut book = std::collections::BTreeMap::new();
+    let mut code = 0u32;
+    for width in 1..=14 {
+        code <<= 1;
+        for (symbol, length) in lengths.iter().enumerate() {
+            if *length == width {
+                book.insert((width, code), symbol);
+                code += 1;
+            }
+        }
+    }
+    book
+}
+
+fn dcl_symbol(bits: &mut DclBits<'_>, book: &std::collections::BTreeMap<(u32, u32), usize>) -> Result<usize, BinaryError> {
+    let mut code = 0u32;
+    for width in 1..14 {
+        code = (code << 1) | (bits.take(1)? ^ 1);
+        if let Some(symbol) = book.get(&(width, code)) {
+            return Ok(*symbol);
+        }
+    }
+    Err(BinaryError("Invalid DCL Huffman code".into()))
+}
+
+pub fn decompress_dcl(data: &[u8]) -> Result<Vec<u8>, BinaryError> {
+    let literals = codebook(&LITERAL_LENGTHS);
+    let lengths = codebook(&LENGTH_LENGTHS);
+    let distances = codebook(&DISTANCE_LENGTHS);
+    let mut bits = DclBits::new(data);
+    let mut output = Vec::new();
+    loop {
+        let coded = bits.take(8)?;
+        let dictionary_bits = bits.take(8)?;
+        if coded > 1 || ![4, 5, 6].contains(&dictionary_bits) {
+            return Err(BinaryError("Invalid DCL header".into()));
+        }
+        let start = output.len();
+        loop {
+            if bits.take(1)? == 0 {
+                let literal = if coded == 1 { dcl_symbol(&mut bits, &literals)? as u8 } else { bits.take(8)? as u8 };
+                output.push(literal);
+            } else {
+                let symbol = dcl_symbol(&mut bits, &lengths)?;
+                let length = BASE[symbol] + bits.take(EXTRA[symbol])? as usize;
+                if length == 519 {
+                    break;
+                }
+                let width = if length == 2 { 2 } else { dictionary_bits };
+                let distance = (dcl_symbol(&mut bits, &distances)? << width) + bits.take(width)? as usize + 1;
+                if distance > output.len() - start {
+                    return Err(BinaryError("DCL reference before start of stream".into()));
+                }
+                for _ in 0..length {
+                    let value = output[output.len() - distance];
+                    output.push(value);
+                }
+            }
+            if output.len() > MAX_DCL_OUTPUT {
+                return Err(BinaryError("DCL output exceeds the byte budget".into()));
+            }
+        }
+        if bits.position == data.len() {
+            return Ok(output);
+        }
+        bits.buffer = 0;
+        bits.count = 0;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -542,6 +1843,371 @@ mod tests {
         assert_eq!(reader.i16_le().unwrap(), 2);
         assert_eq!(reader.i32_le().unwrap(), 3);
         assert!(reader.u8().is_err());
+    }
+
+    #[test]
+    fn validates_conquests_headers_and_rejects_bad_inputs() {
+        let mut bytes = vec![0u8; 736];
+        bytes[..8].copy_from_slice(b"BICXVER#");
+        bytes[24..28].copy_from_slice(&12i32.to_le_bytes());
+        assert_eq!(parse_biq_header(&bytes).unwrap(), BiqHeader { embedded: false, version: 12 });
+        bytes[..8].copy_from_slice(b"BICQVER#");
+        assert!(parse_biq_header(&bytes).unwrap().embedded);
+        bytes[24..28].copy_from_slice(&11i32.to_le_bytes());
+        assert!(parse_biq_header(&bytes).is_err());
+        assert!(parse_biq_header(b"BICX").is_err());
+        bytes[24..28].copy_from_slice(&12i32.to_le_bytes());
+        bytes[..8].copy_from_slice(b"INVALID!");
+        assert!(parse_biq_header(&bytes).is_err());
+    }
+
+    #[test]
+    fn decodes_concatenated_dcl_streams_and_rejects_truncation() {
+        let sample = vec![0x00, 0x04, 0x82, 0x24, 0x25, 0x8f, 0x80, 0x7f];
+        let mut concatenated = sample.clone();
+        concatenated.extend_from_slice(&sample);
+        assert_eq!(decompress_dcl(&concatenated).unwrap(), b"AIAIAIAIAIAIAAIAIAIAIAIAIA".to_vec());
+        assert!(decompress_dcl(&sample[..5]).is_err());
+        assert!(decompress_dcl(&[]).is_err());
+        assert!(decompress_dcl(&[0, 3]).is_err());
+    }
+
+    #[test]
+    fn parses_biq_sections_and_rejects_truncated_records() {
+        let mut bytes = vec![0u8; 736];
+        bytes[..8].copy_from_slice(b"BICXVER#");
+        bytes[24..28].copy_from_slice(&12i32.to_le_bytes());
+        bytes.extend_from_slice(b"TEST");
+        bytes.extend_from_slice(&1i32.to_le_bytes());
+        bytes.extend_from_slice(&4i32.to_le_bytes());
+        bytes.extend_from_slice(&[7, 8, 9, 10]);
+        let document = load_biq_bytes(&bytes).unwrap();
+        assert_eq!(document.sections["TEST"], vec![vec![4, 0, 0, 0, 7, 8, 9, 10]]);
+        assert!(load_biq_bytes(&[0, 4, 0, 0]).is_err());
+        let mut map = vec![0u8; 736];
+        map[..8].copy_from_slice(b"BICXVER#");
+        map[24..28].copy_from_slice(&12i32.to_le_bytes());
+        map.extend_from_slice(b"WMAP");
+        map.extend_from_slice(&1i32.to_le_bytes());
+        let mut record = vec![0u8; 176];
+        record[0..4].copy_from_slice(&172i32.to_le_bytes());
+        record[4..8].copy_from_slice(&1i32.to_le_bytes());
+        record[36..40].copy_from_slice(&60i32.to_le_bytes());
+        record[16..20].copy_from_slice(&60i32.to_le_bytes());
+        record[20..24].copy_from_slice(&7i32.to_le_bytes());
+        record[24..28].copy_from_slice(&4i32.to_le_bytes());
+        map.extend_from_slice(&record);
+        assert_eq!(biq_map_dimensions(&load_biq_bytes(&map).unwrap()), Some((60, 60)));
+        let mut playable = map.clone();
+        playable.extend_from_slice(b"TILE");
+        playable.extend_from_slice(&1800i32.to_le_bytes());
+        let mut tile = vec![0u8; 49];
+        tile[0..4].copy_from_slice(&45i32.to_le_bytes());
+        tile[38] = 17;
+        for _ in 0..1800 {
+            playable.extend_from_slice(&tile);
+        }
+        playable.extend_from_slice(b"SLOC");
+        playable.extend_from_slice(&1i32.to_le_bytes());
+        let mut start = vec![0u8; 20];
+        start[0..4].copy_from_slice(&16i32.to_le_bytes());
+        start[8..12].copy_from_slice(&(-1i32).to_le_bytes());
+        playable.extend_from_slice(&start);
+        playable.extend_from_slice(b"RACE");
+        playable.extend_from_slice(&2i32.to_le_bytes());
+        for name in ["Barbarians", "Rome"] {
+            let city_names: &[&[u8]] = if name == "Rome" { &[b"Roma", b"Ostia", b"Antium"] } else { &[] };
+            let shift = city_names.len() * 24;
+            let attributes = 2300 + shift;
+            let mut civilization = vec![0u8; 2376 + shift];
+            civilization[0..4].copy_from_slice(&((2372 + shift) as i32).to_le_bytes());
+            civilization[4..8].copy_from_slice(&(city_names.len() as i32).to_le_bytes());
+            for (index, city_name) in city_names.iter().enumerate() {
+                civilization[8 + index * 24..8 + index * 24 + city_name.len()].copy_from_slice(city_name);
+            }
+            civilization[140 + shift..140 + shift + name.len()].copy_from_slice(name.as_bytes());
+            for offset in [36, 40, 44, 48, 72] {
+                civilization[attributes + offset..attributes + offset + 4].copy_from_slice(&(-1i32).to_le_bytes());
+            }
+            if name == "Rome" {
+                civilization[attributes + 12..attributes + 16].copy_from_slice(&4i32.to_le_bytes());
+                civilization[attributes + 52] = 3;
+                civilization[attributes + 36..attributes + 40].copy_from_slice(&0i32.to_le_bytes());
+            }
+            playable.extend_from_slice(&civilization);
+        }
+        playable.extend_from_slice(b"DIFF");
+        playable.extend_from_slice(&1i32.to_le_bytes());
+        let mut difficulty = vec![0u8; 128];
+        difficulty[0..4].copy_from_slice(&124i32.to_le_bytes());
+        difficulty[4..13].copy_from_slice(b"Chieftain");
+        for (index, offset) in (68..124).step_by(4).enumerate() {
+            difficulty[offset..offset + 4].copy_from_slice(&((index + 2) as i32).to_le_bytes());
+        }
+        playable.extend_from_slice(&difficulty);
+        playable.extend_from_slice(b"GOVT");
+        playable.extend_from_slice(&1i32.to_le_bytes());
+        let mut government = vec![0u8; 488];
+        government[0..4].copy_from_slice(&484i32.to_le_bytes());
+        government[28..37].copy_from_slice(b"Despotism");
+        for (index, title) in ["King", "Queen", "Emperor", "Empress", "Lord", "Lady", "Chief", "Chieftess"]
+                .iter().enumerate() {
+            let offset = 124 + (index / 2) * 64 + (index % 2) * 32;
+            government[offset..offset + title.len()].copy_from_slice(title.as_bytes());
+        }
+        government[396..400].copy_from_slice(&1i32.to_le_bytes());
+        government[400..404].copy_from_slice(&1i32.to_le_bytes());
+        government[404..408].copy_from_slice(&7i32.to_le_bytes());
+        government[408..412].copy_from_slice(&9i32.to_le_bytes());
+        let government_values = [1i32, 0, 1, 0, 1, 1, 2, -1, 0, 0, 3, 4, 5, 6, 2, -1, 9, 7,
+                                 0, 0, 10, 11, 12, 13, 14, 15, 0, 0];
+        for (offset, value) in [4, 8, 12, 16, 20, 24, 380, 384, 388, 392].into_iter().zip(government_values[..10].iter()) {
+            government[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        for (offset, value) in [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 44, 48, 52, 56, 60, 64, 68, 72]
+                .into_iter().zip(government_values[10..].iter()) {
+            government[412 + offset..412 + offset + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        playable.extend_from_slice(&government);
+        playable.extend_from_slice(b"EXPR");
+        playable.extend_from_slice(&1i32.to_le_bytes());
+        let mut experience = vec![0u8; 44];
+        experience[0..4].copy_from_slice(&40i32.to_le_bytes());
+        experience[4..11].copy_from_slice(b"Regular");
+        experience[36..40].copy_from_slice(&4i32.to_le_bytes());
+        experience[40..44].copy_from_slice(&2i32.to_le_bytes());
+        playable.extend_from_slice(&experience);
+        playable.extend_from_slice(b"CTZN");
+        playable.extend_from_slice(&1i32.to_le_bytes());
+        let mut citizen = vec![0u8; 128];
+        citizen[0..4].copy_from_slice(&124i32.to_le_bytes());
+        citizen[4..8].copy_from_slice(&1i32.to_le_bytes());
+        citizen[8..15].copy_from_slice(b"Laborer");
+        for (offset, value) in [104, 108, 112, 116, 120, 124].into_iter().zip([-1i32, 1, 2, 3, 4, 5]) {
+            citizen[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        playable.extend_from_slice(&citizen);
+        playable.extend_from_slice(b"PRTO");
+        playable.extend_from_slice(&2i32.to_le_bytes());
+        for (name, values) in [("Settler", [30i32, 0, 0, 1, -1, -1, 0, 0, 0, 0, 0, 0, -1, -1, -1,
+                                            0, 0, 1, 0, 0, -1, 4_194_304]),
+                               ("Warrior", [7i32, 3, 2, 2, 0, -1, 1, 4, 1, 1, 1, 0, 0, -1, -1,
+                                            1, 0, 0, 1, 2, 3, 2_048])] {
+            let shift = if name == "Warrior" { 4 } else { 0 };
+            let tail = 238 + shift;
+            let mut prototype = vec![0u8; 259 + shift];
+            prototype[0..4].copy_from_slice(&((255 + shift) as i32).to_le_bytes());
+            prototype[8..8 + name.len()].copy_from_slice(name.as_bytes());
+            let orders = values[21];
+            for (offset, value) in [84, 88, 96, 112, 116, 120, 164, 72, 76, 136, 140, 156, 124, 128, 132,
+                                    4, 80, 104, 100, 108, 160].into_iter().zip(values) {
+                prototype[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+            }
+            prototype[168..176].copy_from_slice(&(orders as u64).to_le_bytes());
+            prototype[206..210].copy_from_slice(&1i32.to_le_bytes());
+            prototype[226..230].copy_from_slice(&(-1i32).to_le_bytes());
+            if name == "Warrior" {
+                prototype[tail + 8] = 1;
+                prototype[tail + 9..tail + 13].copy_from_slice(&2.5f32.to_le_bytes());
+                prototype[tail + 17..tail + 21].copy_from_slice(&4i32.to_le_bytes());
+                prototype[234..238].copy_from_slice(&1i32.to_le_bytes());
+                prototype[238..242].copy_from_slice(&0i32.to_le_bytes());
+            } else {
+                prototype[247..251].copy_from_slice(&1.5f32.to_le_bytes());
+            }
+            playable.extend_from_slice(&prototype);
+        }
+        playable.extend_from_slice(b"BLDG");
+        playable.extend_from_slice(&1i32.to_le_bytes());
+        let mut building = vec![0u8; 272];
+        building[0..4].copy_from_slice(&268i32.to_le_bytes());
+        building[68..76].copy_from_slice(b"Barracks");
+        for (offset, value) in [(144, -1i32), (148, 9), (152, 2), (156, 5), (160, 6), (164, 7),
+                                (168, 8), (172, 1), (220, 0), (224, -1), (212, 0), (228, 0), (232, -1)] {
+            building[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        building[236..244].copy_from_slice(&6u64.to_le_bytes());
+        for (offset, value) in [132, 136, 140, 176, 180, 184, 188, 192, 196, 200, 204, 208, 216, 252, 256, 264, 268]
+                .into_iter().zip([1i32, 0, 0, 1, 2, 0, 0, 0, 0, 0, 1, 2, 0, 0, 3, 1, 4]) {
+            building[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        playable.extend_from_slice(&building);
+        playable.extend_from_slice(b"TERR");
+        playable.extend_from_slice(&2i32.to_le_bytes());
+        for (name, values) in [("Ocean", [0i32, 0, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 1, 1,
+                                           0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]),
+                               ("Grassland", [2i32, 1, 2, 25, 1, 3, 2, 1, 1, 1, 0, 0, 1, 1, 1, 1,
+                                              1, 4, 3, 2, 3, 2, 1, 1, 50, 0, 0])] {
+            let mut terrain = vec![0u8; 233];
+            terrain[0..4].copy_from_slice(&229i32.to_le_bytes());
+            terrain[8..8 + name.len()].copy_from_slice(name.as_bytes());
+            for (offset, value) in [72, 76, 80, 84, 88, 92, 96, 100].into_iter().zip(values[..8].iter()) {
+                terrain[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+            }
+            for (offset, value) in (112..120).zip(values[8..16].iter()) {
+                terrain[offset] = *value as u8;
+            }
+            terrain[124] = values[16] as u8;
+            for (offset, value) in [125, 129, 133, 137, 141, 145, 149, 153, 225, 229]
+                    .into_iter().zip(values[17..].iter()) {
+                terrain[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+            }
+            playable.extend_from_slice(&terrain);
+        }
+        playable.extend_from_slice(b"GOOD");
+        playable.extend_from_slice(&1i32.to_le_bytes());
+        let mut resource = vec![0u8; 92];
+        resource[0..4].copy_from_slice(&88i32.to_le_bytes());
+        resource[4..10].copy_from_slice(b"Cattle");
+        resource[76..80].copy_from_slice(&(-1i32).to_le_bytes());
+        resource[80..84].copy_from_slice(&1i32.to_le_bytes());
+        resource[84..88].copy_from_slice(&2i32.to_le_bytes());
+        resource[88..92].copy_from_slice(&3i32.to_le_bytes());
+        playable.extend_from_slice(&resource);
+        playable.extend_from_slice(b"RULE");
+        playable.extend_from_slice(&1i32.to_le_bytes());
+        let mut rule = vec![0u8; 300];
+        rule[0..4].copy_from_slice(&296i32.to_le_bytes());
+        let rule_values = [0i32, 0, 0, 1, 2, 3, 4, 50, 1, 10, 4, 2, 0, 0, 0, 50, 25, -1, 5, 5, 75, 2,
+                           25, 20, 0, -1, 3, 0, 0, 5, 50, 100, 150, 6, 12, 50, 10, 1, 100, 20, 40, 4, 0, 2];
+        for (offset, value) in [0, 4, 8, 12, 16, 20, 24, 28, 32, 44, 48, 52, 56, 60, 64, 68, 72, 76, 80, 84,
+                                88, 96, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144, 148, 156]
+                .into_iter().zip(rule_values[..36].iter()) {
+            rule[104 + offset..104 + offset + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        for (offset, value) in [0, 4, 8, 12, 16, 20, 24, 28].into_iter().zip(rule_values[36..].iter()) {
+            rule[268 + offset..268 + offset + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        playable.extend_from_slice(&rule);
+        playable.extend_from_slice(b"GAME");
+        playable.extend_from_slice(&1i32.to_le_bytes());
+        let mut game = vec![0u8; 7324];
+        game[0..4].copy_from_slice(&7320i32.to_le_bytes());
+        game[12..16].copy_from_slice(&1i32.to_le_bytes());
+        game[16..20].copy_from_slice(&1i32.to_le_bytes());
+        game[56..60].copy_from_slice(&(-3000i32).to_le_bytes());
+        game[64..68].copy_from_slice(&250i32.to_le_bytes());
+        game[68..72].copy_from_slice(&1i32.to_le_bytes());
+        game[96..100].copy_from_slice(&1i32.to_le_bytes());
+        game[48..52].copy_from_slice(&1i32.to_le_bytes());
+        game[52..56].copy_from_slice(&1i32.to_le_bytes());
+        game[7323] = 1;
+        game[5324..5328].copy_from_slice(&2i32.to_le_bytes());
+        game[6761..6765].copy_from_slice(&3i32.to_le_bytes());
+        playable.extend_from_slice(&game);
+        playable.extend_from_slice(b"TECH");
+        playable.extend_from_slice(&1i32.to_le_bytes());
+        let mut technology = vec![0u8; 112];
+        technology[0..4].copy_from_slice(&108i32.to_le_bytes());
+        technology[4..12].copy_from_slice(b"Alphabet");
+        for (offset, value) in [(68, 1i32), (72, 2), (76, 3), (80, 4), (84, 5)] {
+            technology[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        for offset in [88, 92, 96, 100] {
+            technology[offset..offset + 4].copy_from_slice(&(-1i32).to_le_bytes());
+        }
+        playable.extend_from_slice(&technology);
+        playable.extend_from_slice(b"LEAD");
+        playable.extend_from_slice(&1i32.to_le_bytes());
+        let mut slot = vec![0u8; 109];
+        slot[0..4].copy_from_slice(&105i32.to_le_bytes());
+        slot[4..8].copy_from_slice(&1i32.to_le_bytes());
+        slot[8..12].copy_from_slice(&1i32.to_le_bytes());
+        slot[52..56].copy_from_slice(&1i32.to_le_bytes());
+        slot[56..60].copy_from_slice(&1i32.to_le_bytes());
+        slot[68..72].copy_from_slice(&1i32.to_le_bytes());
+        slot[84..88].copy_from_slice(&50i32.to_le_bytes());
+        slot[92..96].copy_from_slice(&1i32.to_le_bytes());
+        playable.extend_from_slice(&slot);
+        playable.extend_from_slice(b"CITY");
+        playable.extend_from_slice(&1i32.to_le_bytes());
+        let mut city = vec![0u8; 74];
+        city[0..4].copy_from_slice(&70i32.to_le_bytes());
+        city[5] = 1;
+        city[6..11].copy_from_slice(b"Ostia");
+        city[30..34].copy_from_slice(&2i32.to_le_bytes());
+        city[34..38].copy_from_slice(&1i32.to_le_bytes());
+        city[46..50].copy_from_slice(&1i32.to_le_bytes());
+        city[50..54].copy_from_slice(&1i32.to_le_bytes());
+        city[54..58].copy_from_slice(&20i32.to_le_bytes());
+        city[58..62].copy_from_slice(&20i32.to_le_bytes());
+        playable.extend_from_slice(&city);
+        playable.extend_from_slice(b"UNIT");
+        playable.extend_from_slice(&1i32.to_le_bytes());
+        let mut unit = vec![0u8; 125];
+        unit[0..4].copy_from_slice(&121i32.to_le_bytes());
+        unit[36..40].copy_from_slice(&2i32.to_le_bytes());
+        unit[44..48].copy_from_slice(&1i32.to_le_bytes());
+        unit[48..52].copy_from_slice(&1i32.to_le_bytes());
+        unit[56..60].copy_from_slice(&20i32.to_le_bytes());
+        unit[60..64].copy_from_slice(&20i32.to_le_bytes());
+        playable.extend_from_slice(&unit);
+        let decoded = decode_biq_map(&load_biq_bytes(&playable).unwrap()).unwrap();
+        assert_eq!((decoded.width, decoded.height, decoded.tiles.len()), (60, 60, 28_800));
+        assert_eq!((decoded.civilization_count, decoded.civilization_distance, decoded.resources.as_slice()),
+                   (4, 7, &[0][..]));
+        assert_eq!(decoded.tiles[3], 1);
+        assert_eq!(decoded.starts, vec![0, -1, 0, 0]);
+        assert_eq!(decoded.cities[..11], [0, 1, 2, 1, 0, 1, 20, 20, 0, 0, 0]);
+        assert_eq!(decoded.units[..8], [2, 0, 1, 1, 0, 20, 20, 0]);
+        assert_eq!(decoded.civilization_names, vec!["Barbarians", "Rome"]);
+        assert_eq!(decoded.civilization_rules[7..], [4, 3, 0, -1, -1, -1, -1]);
+        assert_eq!(decoded.civilization_city_names, vec!["0", "3", "Roma", "Ostia", "Antium"]);
+        assert_eq!(decoded.difficulty_names, vec!["Chieftain"]);
+        assert_eq!(decoded.difficulty_rules, (2i64..16).collect::<Vec<_>>());
+        assert_eq!(decoded.government_names, vec!["Despotism"]);
+        assert_eq!(decoded.government_rules, vec![1, 0, 1, 0, 1, 1, 2, -1, 0, 0, 3, 4, 5, 6, 2, -1, 9, 7,
+                                                    0, 0, 10, 11, 12, 13, 14, 15, 0, 0]);
+        assert_eq!(decoded.government_relations, vec![1, 1, 7, 9]);
+        assert_eq!(decoded.government_titles[0], "King");
+        assert_eq!(decoded.government_titles[7], "Chieftess");
+        assert_eq!(decoded.experience_names, vec!["Regular"]);
+        assert_eq!(decoded.experience_rules, vec![4, 2]);
+        assert_eq!(decoded.citizen_names, vec!["Laborer"]);
+        assert_eq!(decoded.citizen_rules, vec![1, -1, 1, 2, 3, 4, 5]);
+        assert_eq!(decoded.prototype_names, vec!["Settler", "Warrior"]);
+        assert_eq!(decoded.prototype_rules[22..], [7, 3, 2, 2, 0, -1, 1, 4, 1, 1, 1, 0, 0, -1, -1,
+                                                      1, 0, 0, 1, 2, 3, 2_048]);
+        assert_eq!(decoded.prototype_advanced[6..], [1.0, -1.0, 1.0, 2.5, 4.0, 1.0, 0.0]);
+        assert_eq!(decoded.building_names, vec!["Barracks"]);
+        assert_eq!(decoded.building_rules, vec![-1, 9, 2, 5, 6, 7, 8, 1, 0, -1, 0, 0, -1, 6,
+                                                    1, 0, 0, 1, 2, 0, 0, 0, 0, 0, 1, 2, 0, 0, 3, 1, 4]);
+        assert_eq!(decoded.terrain_names, vec!["Ocean", "Grassland"]);
+        assert_eq!(decoded.terrain_rules[27..], [2, 1, 2, 25, 1, 3, 2, 1, 1, 1, 0, 0, 1, 1, 1, 1,
+                                                    1, 4, 3, 2, 3, 2, 1, 1, 50, 0, 0]);
+        assert_eq!(decoded.resource_names, vec!["Cattle"]);
+        assert_eq!(decoded.resource_rules, vec![0, -1, 1, 2, 3]);
+        assert_eq!(decoded.global_rules, vec![0, 0, 0, 1, 2, 3, 4, 50, 1, 10, 4, 2, 0, 0, 0, 50, 25, -1, 5, 5,
+                                                75, 2, 25, 20, 0, -1, 3, 0, 0, 5, 50, 100, 150, 6, 12, 50,
+                                                10, 1, 100, 20, 40, 4, 0, 2]);
+        assert_eq!(decoded.cities[35..], [1, 0]);
+        assert_eq!(decoded.technology_names, vec!["Alphabet"]);
+        assert_eq!(decoded.technology_rules, vec![1, 2, 3, 4, 5, -1, -1, -1, -1, 0, 0]);
+        assert_eq!(decoded.slots[..11], [1, 1, 0, 0, 0, 50, 0, 1, 0, 0, 0]);
+        assert_eq!(decoded.slots[43..], [1, 1, 0, 1, 0]);
+        assert_eq!(decoded.options[..9], [0, -3000, 0, 250, 1, 1, 1, 1, 1]);
+        assert_eq!(decoded.options.len(), 40);
+        assert_eq!(decoded.options[21], 3);
+        assert_eq!(decoded.options[38], 2);
+        assert_eq!(decoded.options[39], 1);
+        bytes.pop();
+        assert!(parse_biq_sections(&bytes).is_err());
+
+        let mut flavor = vec![0u8; 736];
+        flavor[..8].copy_from_slice(b"BICXVER#");
+        flavor[24..28].copy_from_slice(&12i32.to_le_bytes());
+        flavor.extend_from_slice(b"FLAV");
+        flavor.extend_from_slice(&1i32.to_le_bytes());
+        flavor.extend_from_slice(&1i32.to_le_bytes());
+        flavor.extend_from_slice(&[0u8; 264]);
+        let record_size_offset = flavor.len() - 4;
+        flavor[record_size_offset..record_size_offset + 4].copy_from_slice(&0i32.to_le_bytes());
+        let document = parse_biq_sections(&flavor).unwrap();
+        assert_eq!(document.sections["FLAV"][0].len(), 264);
+        let group = flavor.len() - 276;
+        flavor[group..group + 4].copy_from_slice(b"FLAV");
+        flavor[group + 4..group + 8].copy_from_slice(&2i32.to_le_bytes());
+        assert!(parse_biq_sections(&flavor).is_err());
     }
 }
 """
@@ -598,6 +2264,873 @@ impl SaveEnvelope {
     }
 }
 
+pub fn inspect_python_save(data: &[u8]) -> Result<String, SaveError> {
+    use std::io::Read;
+
+    let decoder = flate2::read::GzDecoder::new(data);
+    let mut text = String::new();
+    decoder
+        .take((MAX_SAVE_BYTES + 1) as u64)
+        .read_to_string(&mut text)
+        .map_err(|error| SaveError(format!("Invalid Python save compression: {error}")))?;
+    if text.len() > MAX_SAVE_BYTES {
+        return Err(SaveError("Python save exceeds the byte budget".into()));
+    }
+    let value: serde_json::Value = serde_json::from_str(&text)
+        .map_err(|error| SaveError(format!("Invalid Python save JSON: {error}")))?;
+    let object = value
+        .as_object()
+        .ok_or_else(|| SaveError("Python save envelope must be an object".into()))?;
+    if object.len() != 3 || !object.contains_key("snapshot") {
+        return Err(SaveError("Invalid Python save envelope".into()));
+    }
+    let format = object
+        .get("format")
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| SaveError("Python save format is missing".into()))?;
+    let version = object
+        .get("version")
+        .and_then(serde_json::Value::as_i64)
+        .ok_or_else(|| SaveError("Python save version is missing".into()))?;
+    if format != "OpenCiv3 Python" || !(1..=37).contains(&version) {
+        return Err(SaveError("Unsupported Python save format or version".into()));
+    }
+    let game = object
+        .get("snapshot")
+        .and_then(|snapshot| snapshot.get("fields"))
+        .and_then(|fields| fields.get("game"))
+        .and_then(|game| game.get("fields"))
+        .and_then(serde_json::Value::as_object)
+        .ok_or_else(|| SaveError("Python save game fields are missing".into()))?;
+    let human = game
+        .get("human_player")
+        .and_then(serde_json::Value::as_i64)
+        .ok_or_else(|| SaveError("Python save human player is missing".into()))?;
+    let civilization = game
+        .get("scenario")
+        .and_then(|scenario| scenario.get("fields"))
+        .and_then(|fields| fields.get("civilizations"))
+        .and_then(serde_json::Value::as_array)
+        .and_then(|civilizations| civilizations.get(human as usize))
+        .and_then(|civilization| civilization.get("fields"))
+        .and_then(|fields| fields.get("name"))
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| SaveError("Python save civilization is missing".into()))?;
+    let turn = game
+        .get("turn")
+        .and_then(serde_json::Value::as_i64)
+        .ok_or_else(|| SaveError("Python save turn is missing".into()))?;
+    let units = game
+        .get("units")
+        .and_then(serde_json::Value::as_array)
+        .map_or(0, Vec::len);
+    let cities = game
+        .get("cities")
+        .and_then(serde_json::Value::as_array)
+        .map_or(0, Vec::len);
+    Ok(format!("{civilization}: turn {turn}, {units} units, {cities} cities ({format} v{version})"))
+}
+
+type ConsoleSession = openciv3_engine::py__civ3_console__session__ConsoleSession;
+type JsonObject = serde_json::Map<String, serde_json::Value>;
+
+fn python_record<'a>(value: &'a serde_json::Value, tag: &str) -> Result<&'a JsonObject, SaveError> {
+    let record = value.as_object().ok_or_else(|| SaveError(format!("Expected {tag} record")))?;
+    if record.get("type").and_then(serde_json::Value::as_str) != Some(tag) {
+        return Err(SaveError(format!("Expected {tag} record")));
+    }
+    record.get("fields").and_then(serde_json::Value::as_object)
+        .ok_or_else(|| SaveError(format!("Missing {tag} fields")))
+}
+
+fn python_field<'a>(fields: &'a JsonObject, name: &str) -> Result<&'a serde_json::Value, SaveError> {
+    fields.get(name).ok_or_else(|| SaveError(format!("Missing Python save field: {name}")))
+}
+
+fn python_int(fields: &JsonObject, name: &str) -> Result<i64, SaveError> {
+    python_field(fields, name)?.as_i64().ok_or_else(|| SaveError(format!("Invalid integer field: {name}")))
+}
+
+fn python_float(fields: &JsonObject, name: &str) -> Result<f64, SaveError> {
+    python_field(fields, name)?.as_f64().ok_or_else(|| SaveError(format!("Invalid numeric field: {name}")))
+}
+
+fn python_bool(fields: &JsonObject, name: &str) -> Result<bool, SaveError> {
+    python_field(fields, name)?.as_bool().ok_or_else(|| SaveError(format!("Invalid boolean field: {name}")))
+}
+
+fn python_string(fields: &JsonObject, name: &str) -> Result<String, SaveError> {
+    python_field(fields, name)?.as_str().map(str::to_owned)
+        .ok_or_else(|| SaveError(format!("Invalid string field: {name}")))
+}
+
+fn python_option_int(fields: &JsonObject, name: &str) -> Result<Option<i64>, SaveError> {
+    match python_field(fields, name)? {
+        serde_json::Value::Null => Ok(None),
+        value => value.as_i64().map(Some).ok_or_else(|| SaveError(format!("Invalid optional integer: {name}"))),
+    }
+}
+
+fn python_ints(value: &serde_json::Value) -> Result<Vec<i64>, SaveError> {
+    value.as_array().ok_or_else(|| SaveError("Expected an integer array".into()))?
+        .iter().map(|item| item.as_i64().ok_or_else(|| SaveError("Invalid integer array entry".into()))).collect()
+}
+
+fn python_point(value: &serde_json::Value) -> Result<(i64, i64), SaveError> {
+    let values = python_ints(value)?;
+    if values.len() != 2 {
+        return Err(SaveError("Invalid map point".into()));
+    }
+    Ok((values[0], values[1]))
+}
+
+fn python_points(value: &serde_json::Value) -> Result<std::collections::BTreeSet<(i64, i64)>, SaveError> {
+    value.as_array().ok_or_else(|| SaveError("Expected a point array".into()))?
+        .iter().map(python_point).collect()
+}
+
+fn python_empty(value: &serde_json::Value, description: &str) -> Result<(), SaveError> {
+    if value.as_array().is_some_and(|items| items.is_empty()) {
+        return Ok(());
+    }
+    if value.as_object().is_some_and(|items| items.is_empty()) {
+        return Ok(());
+    }
+    Err(SaveError(format!("Unsupported non-empty Python save state: {description}")))
+}
+
+fn python_tile(value: &serde_json::Value) -> Result<openciv3_engine::py__openciv3__world__Tile, SaveError> {
+    let fields = python_record(value, "Tile")?;
+    let freshwater = match python_field(fields, "freshwater")? {
+        serde_json::Value::Null => None,
+        value => Some(value.as_bool().ok_or_else(|| SaveError("Invalid tile freshwater flag".into()))?),
+    };
+    Ok(openciv3_engine::py__openciv3__world__Tile {
+        x: python_int(fields, "x")?, y: python_int(fields, "y")?, resource: python_int(fields, "resource")?,
+        texture_index: python_int(fields, "texture_index")?, texture_file: python_int(fields, "texture_file")?,
+        base_terrain: python_int(fields, "base_terrain")?, overlay_terrain: python_int(fields, "overlay_terrain")?,
+        continent: python_int(fields, "continent")?, river_connections: python_int(fields, "river_connections")?,
+        overlays: python_int(fields, "overlays")?, bonuses: python_int(fields, "bonuses")?,
+        fog_of_war: python_int(fields, "fog_of_war")?, city: python_int(fields, "city")?,
+        colony: python_int(fields, "colony")?, barbarian_tribe: python_int(fields, "barbarian_tribe")?,
+        victory_point: python_bool(fields, "victory_point")?, ruin: python_int(fields, "ruin")?,
+        border: python_int(fields, "border")?, freshwater, installation_owner: python_option_int(fields, "installation_owner")?,
+    })
+}
+
+fn python_world(value: &serde_json::Value) -> Result<openciv3_engine::py__openciv3__world__WorldMap, SaveError> {
+    let fields = python_record(value, "WorldMap")?;
+    python_empty(python_field(fields, "cities")?, "placed world cities")?;
+    python_empty(python_field(fields, "units")?, "placed world units")?;
+    let starts = python_field(fields, "starts")?.as_array().ok_or_else(|| SaveError("Invalid starting locations".into()))?
+        .iter().map(|value| {
+            let fields = python_record(value, "StartingLocation")?;
+            Ok(openciv3_engine::py__openciv3__world__StartingLocation {
+                owner_kind: python_int(fields, "owner_kind")?, owner: python_int(fields, "owner")?,
+                x: python_int(fields, "x")?, y: python_int(fields, "y")?,
+            })
+        }).collect::<Result<Vec<_>, SaveError>>()?;
+    let tiles = python_field(fields, "tiles")?.as_array().ok_or_else(|| SaveError("Invalid world tiles".into()))?
+        .iter().map(python_tile).collect::<Result<Vec<_>, _>>()?;
+    Ok(openciv3_engine::py__openciv3__world__WorldMap(std::sync::Arc::new(openciv3_engine::WorldMapStorage {
+        width: python_int(fields, "width")?, height: python_int(fields, "height")?,
+        wrap_x: python_bool(fields, "wrap_x")?, wrap_y: python_bool(fields, "wrap_y")?,
+        polar_ice: python_bool(fields, "polar_ice")?, seed: python_int(fields, "seed")?,
+        civilization_count: python_int(fields, "civilization_count")?,
+        civilization_distance: python_int(fields, "civilization_distance")?,
+        resources: python_ints(python_field(fields, "resources")?)?, tiles,
+        cities: vec![], units: vec![], starts,
+    })))
+}
+
+fn python_player(value: &serde_json::Value) -> Result<openciv3_engine::py__openciv3__players__Player, SaveError> {
+    let fields = python_record(value, "Player")?;
+    let known_technologies = python_ints(python_field(fields, "known_technologies")?)?.into_iter().collect();
+    let contacts = python_ints(python_field(fields, "contacts")?)?.into_iter().collect();
+    Ok(openciv3_engine::py__openciv3__players__Player {
+        civilization: python_int(fields, "civilization")?, included: python_bool(fields, "included")?,
+        human: python_bool(fields, "human")?, can_be_picked: python_bool(fields, "can_be_picked")?,
+        government: python_int(fields, "government")?, era: python_int(fields, "era")?, gold: python_int(fields, "gold")?,
+        primary_color: python_int(fields, "primary_color")?, secondary_color: python_int(fields, "secondary_color")?,
+        known_technologies, science_rate: python_int(fields, "science_rate")?, tax_rate: python_int(fields, "tax_rate")?,
+        luxury_rate: python_int(fields, "luxury_rate")?, skip_first_turn: python_bool(fields, "skip_first_turn")?,
+        has_played_current_turn: python_bool(fields, "has_played_current_turn")?, contacts,
+        start_embassies: python_bool(fields, "start_embassies")?, defeated: python_bool(fields, "defeated")?,
+        anarchy_until: python_int(fields, "anarchy_until")?, researching: python_option_int(fields, "researching")?,
+        last_gold_per_turn: python_int(fields, "last_gold_per_turn")?, beakers: python_int(fields, "beakers")?,
+        turns_researched: python_int(fields, "turns_researched")?, free_technologies: python_int(fields, "free_technologies")?,
+        research_queue: python_ints(python_field(fields, "research_queue")?)?,
+        strategic_priorities: python_field(fields, "strategic_priorities")?.as_array()
+            .ok_or_else(|| SaveError("Invalid strategic priorities".into()))?.iter()
+            .map(|item| item.as_str().map(str::to_owned).ok_or_else(|| SaveError("Invalid strategic priority".into())))
+            .collect::<Result<Vec<_>, _>>()?,
+        turns_until_priority_reevaluation: python_int(fields, "turns_until_priority_reevaluation")?,
+        cities_lost: python_int(fields, "cities_lost")?, victory_points: python_int(fields, "victory_points")?,
+        golden_age_turns: python_option_int(fields, "golden_age_turns")?,
+    })
+}
+
+fn python_city(value: &serde_json::Value) -> Result<openciv3_engine::py__openciv3__cities__City, SaveError> {
+    let fields = python_record(value, "City")?;
+    let residents = python_field(fields, "residents")?.as_array().ok_or_else(|| SaveError("Invalid city residents".into()))?
+        .iter().map(|value| {
+            let fields = python_record(value, "Resident")?;
+            let tile_worked = match python_field(fields, "tile_worked")? {
+                serde_json::Value::Null => None,
+                value => Some(python_point(value)?),
+            };
+            Ok(openciv3_engine::py__openciv3__cities__Resident {
+                citizen_type: python_int(fields, "citizen_type")?, nationality: python_int(fields, "nationality")?,
+                city: python_int(fields, "city")?, tile_worked, mood: python_int(fields, "mood")?,
+            })
+        }).collect::<Result<Vec<_>, SaveError>>()?;
+    let buildings = python_field(fields, "buildings")?.as_array().ok_or_else(|| SaveError("Invalid city buildings".into()))?
+        .iter().map(|value| {
+            let fields = python_record(value, "CityBuilding")?;
+            Ok(openciv3_engine::py__openciv3__cities__CityBuilding {
+                building: python_int(fields, "building")?, built_by: python_int(fields, "built_by")?,
+                year: python_int(fields, "year")?, total_culture: python_int(fields, "total_culture")?,
+            })
+        }).collect::<Result<Vec<_>, SaveError>>()?;
+    let culture = python_field(fields, "culture")?.as_array().ok_or_else(|| SaveError("Invalid city culture".into()))?
+        .iter().map(|pair| {
+            let entry = pair.as_array().ok_or_else(|| SaveError("Invalid culture entry".into()))?;
+            if entry.len() != 2 {
+                return Err(SaveError("Invalid culture entry".into()));
+            }
+            Ok((entry[0].as_i64().ok_or_else(|| SaveError("Invalid culture owner".into()))?,
+                entry[1].as_i64().ok_or_else(|| SaveError("Invalid culture value".into()))?))
+        }).collect::<Result<indexmap::IndexMap<_, _>, SaveError>>()?;
+    let producing_inflow = match python_field(fields, "producing_inflow")? {
+        serde_json::Value::Null => None,
+        serde_json::Value::String(value) if value == "Wealth" => Some(openciv3_engine::py__openciv3__inflows__Inflow::WEALTH),
+        _ => return Err(SaveError("Invalid city inflow".into())),
+    };
+    Ok(openciv3_engine::py__openciv3__cities__City {
+        id: python_int(fields, "id")?, owner: python_int(fields, "owner")?, name: python_string(fields, "name")?,
+        x: python_int(fields, "x")?, y: python_int(fields, "y")?, capital: python_bool(fields, "capital")?,
+        walls: python_bool(fields, "walls")?, level: python_int(fields, "level")?,
+        border_level: python_int(fields, "border_level")?, auto_name: python_bool(fields, "auto_name")?,
+        producing_unit: python_option_int(fields, "producing_unit")?, residents, buildings, culture,
+        food_stored: python_int(fields, "food_stored")?, shields_stored: python_int(fields, "shields_stored")?,
+        pop_rush_unhappiness_turns: python_int(fields, "pop_rush_unhappiness_turns")?,
+        disorder: python_bool(fields, "disorder")?, producing_inflow,
+        producing_building: python_option_int(fields, "producing_building")?,
+    })
+}
+
+fn python_history(value: &serde_json::Value) -> Result<openciv3_engine::py__openciv3__history__HistoryRecord, SaveError> {
+    let fields = python_record(value, "HistoryRecord")?;
+    Ok(openciv3_engine::py__openciv3__history__HistoryRecord {
+        date: python_int(fields, "date")?, power: python_int(fields, "power")?, score: python_int(fields, "score")?,
+        culture: python_int(fields, "culture")?, victory_points: python_int(fields, "victory_points")?,
+    })
+}
+
+fn python_optional_point(fields: &JsonObject, name: &str) -> Result<Option<(i64, i64)>, SaveError> {
+    match python_field(fields, name)? {
+        serde_json::Value::Null => Ok(None),
+        value => Ok(Some(python_point(value)?)),
+    }
+}
+
+fn python_mission(value: &serde_json::Value) -> Result<Option<openciv3_engine::py__openciv3__unit_missions__SettlerMission>, SaveError> {
+    if value.is_null() {
+        return Ok(None);
+    }
+    let fields = python_record(value, "SettlerMission")?;
+    Ok(Some(openciv3_engine::py__openciv3__unit_missions__SettlerMission {
+        goal: python_string(fields, "goal")?, destination: python_optional_point(fields, "destination")?,
+        escort: python_option_int(fields, "escort")?, excluded: python_points(python_field(fields, "excluded")?)?,
+    }))
+}
+
+fn python_unit(value: &serde_json::Value) -> Result<openciv3_engine::py__openciv3__units__Unit, SaveError> {
+    let fields = python_record(value, "Unit")?;
+    Ok(openciv3_engine::py__openciv3__units__Unit {
+        id: python_int(fields, "id")?, prototype: python_int(fields, "prototype")?, owner: python_int(fields, "owner")?,
+        nationality: python_int(fields, "nationality")?, name: python_string(fields, "name")?,
+        x: python_int(fields, "x")?, y: python_int(fields, "y")?, previous_x: python_int(fields, "previous_x")?,
+        previous_y: python_int(fields, "previous_y")?, experience: python_int(fields, "experience")?,
+        hit_points: python_int(fields, "hit_points")?, movement_remaining: python_float(fields, "movement_remaining")?,
+        ai_strategy: python_int(fields, "ai_strategy")?, action: python_string(fields, "action")?,
+        transported_by: python_option_int(fields, "transported_by")?,
+        settler_mission: python_mission(python_field(fields, "settler_mission")?)?,
+        escorting: python_option_int(fields, "escorting")?, worker_job: python_option_int(fields, "worker_job")?,
+        worker_progress: python_float(fields, "worker_progress")?, fortified: python_bool(fields, "fortified")?,
+        skipped_with_full_movement: python_bool(fields, "skipped_with_full_movement")?,
+        defensive_bombards_remaining: python_int(fields, "defensive_bombards_remaining")?,
+        defender_destination: python_optional_point(fields, "defender_destination")?,
+        goto_destination: python_optional_point(fields, "goto_destination")?,
+        facing_override: match python_field(fields, "facing_override")? {
+            serde_json::Value::Null => None,
+            value => Some(value.as_str().map(str::to_owned).ok_or_else(|| SaveError("Invalid unit facing".into()))?),
+        },
+    })
+}
+
+fn python_deal(value: &serde_json::Value) -> Result<openciv3_engine::py__openciv3__recurring_deals__RecurringDeal, SaveError> {
+    let fields = python_record(value, "RecurringDeal")?;
+    let deal_type = match python_string(fields, "deal_type")?.as_str() {
+        "diplomatic_agreement" => openciv3_engine::py__openciv3__recurring_deals__DealType::DIPLOMATIC_AGREEMENT,
+        "alliance" => openciv3_engine::py__openciv3__recurring_deals__DealType::ALLIANCE,
+        "embargo" => openciv3_engine::py__openciv3__recurring_deals__DealType::EMBARGO,
+        "map" => openciv3_engine::py__openciv3__recurring_deals__DealType::MAP,
+        "communication" => openciv3_engine::py__openciv3__recurring_deals__DealType::COMMUNICATION,
+        "resource" => openciv3_engine::py__openciv3__recurring_deals__DealType::RESOURCE,
+        "luxury" => openciv3_engine::py__openciv3__recurring_deals__DealType::LUXURY,
+        "gold" => openciv3_engine::py__openciv3__recurring_deals__DealType::GOLD,
+        "technology" => openciv3_engine::py__openciv3__recurring_deals__DealType::TECHNOLOGY,
+        "city" => openciv3_engine::py__openciv3__recurring_deals__DealType::CITY,
+        "unit" => openciv3_engine::py__openciv3__recurring_deals__DealType::UNIT,
+        _ => return Err(SaveError("Invalid recurring deal type".into())),
+    };
+    let kind = match python_string(fields, "kind")?.as_str() {
+        "peace" => openciv3_engine::py__openciv3__recurring_deals__DealKind::PEACE,
+        "mutual_protection" => openciv3_engine::py__openciv3__recurring_deals__DealKind::MUTUAL_PROTECTION,
+        "right_of_passage" => openciv3_engine::py__openciv3__recurring_deals__DealKind::RIGHT_OF_PASSAGE,
+        "military_alliance" => openciv3_engine::py__openciv3__recurring_deals__DealKind::MILITARY_ALLIANCE,
+        "trade_embargo" => openciv3_engine::py__openciv3__recurring_deals__DealKind::TRADE_EMBARGO,
+        "gold_per_turn" => openciv3_engine::py__openciv3__recurring_deals__DealKind::GOLD_PER_TURN,
+        "resource_per_turn" => openciv3_engine::py__openciv3__recurring_deals__DealKind::RESOURCE_PER_TURN,
+        "luxury_per_turn" => openciv3_engine::py__openciv3__recurring_deals__DealKind::LUXURY_PER_TURN,
+        _ => return Err(SaveError("Invalid recurring deal kind".into())),
+    };
+    let direction = match python_string(fields, "direction")?.as_str() {
+        "Inbound" => openciv3_engine::py__openciv3__recurring_deals__DealDirection::INBOUND,
+        "Outbound" => openciv3_engine::py__openciv3__recurring_deals__DealDirection::OUTBOUND,
+        "Exchange" => openciv3_engine::py__openciv3__recurring_deals__DealDirection::EXCHANGE,
+        _ => return Err(SaveError("Invalid recurring deal direction".into())),
+    };
+    Ok(openciv3_engine::py__openciv3__recurring_deals__RecurringDeal {
+        deal_type, kind, direction, gold: python_int(fields, "gold")?, resource: python_string(fields, "resource")?,
+        duration: python_int(fields, "duration")?, start: python_int(fields, "start")?,
+        against: python_option_int(fields, "against")?,
+    })
+}
+
+fn python_diplomacy(value: &serde_json::Value) -> Result<openciv3_engine::py__openciv3__diplomacy__Diplomacy, SaveError> {
+    let fields = python_record(value, "Diplomacy")?;
+    let alliance_names = python_field(fields, "alliance_names")?.as_array()
+        .ok_or_else(|| SaveError("Invalid alliance names".into()))?.iter().map(|pair| {
+            let entry = pair.as_array().ok_or_else(|| SaveError("Invalid alliance name".into()))?;
+            if entry.len() != 2 {
+                return Err(SaveError("Invalid alliance name".into()));
+            }
+            Ok((entry[0].as_i64().ok_or_else(|| SaveError("Invalid alliance ID".into()))?,
+                entry[1].as_str().map(str::to_owned).ok_or_else(|| SaveError("Invalid alliance name".into()))?))
+        }).collect::<Result<indexmap::IndexMap<_, _>, SaveError>>()?;
+    let membership = python_field(fields, "membership")?.as_array().ok_or_else(|| SaveError("Invalid alliance membership".into()))?
+        .iter().map(|pair| {
+            let entry = pair.as_array().ok_or_else(|| SaveError("Invalid alliance member".into()))?;
+            if entry.len() != 2 {
+                return Err(SaveError("Invalid alliance member".into()));
+            }
+            Ok((entry[0].as_i64().ok_or_else(|| SaveError("Invalid alliance owner".into()))?,
+                entry[1].as_i64().ok_or_else(|| SaveError("Invalid alliance membership".into()))?))
+        }).collect::<Result<indexmap::IndexMap<_, _>, SaveError>>()?;
+    let relationships = python_field(fields, "relationships")?.as_array()
+        .ok_or_else(|| SaveError("Invalid relationships".into()))?.iter().map(|pair| {
+            let entry = pair.as_array().ok_or_else(|| SaveError("Invalid relationship entry".into()))?;
+            if entry.len() != 2 {
+                return Err(SaveError("Invalid relationship entry".into()));
+            }
+            let fields = python_record(&entry[1], "Relationship")?;
+            let deals = python_field(fields, "deals")?.as_array().ok_or_else(|| SaveError("Invalid relationship deals".into()))?
+                .iter().map(python_deal).collect::<Result<Vec<_>, _>>()?;
+            Ok((python_point(&entry[0])?, openciv3_engine::py__openciv3__diplomacy__Relationship {
+                at_war: python_bool(fields, "at_war")?, mutual_protection: python_bool(fields, "mutual_protection")?,
+                war_declaration_count: python_int(fields, "war_declaration_count")?,
+                war_declaration_with_passage_count: python_int(fields, "war_declaration_with_passage_count")?,
+                was_sneak_attacked: python_bool(fields, "was_sneak_attacked")?,
+                refuse_contact_until_turn: python_int(fields, "refuse_contact_until_turn")?,
+                right_of_passage: python_bool(fields, "right_of_passage")?, deals,
+            }))
+        }).collect::<Result<indexmap::IndexMap<_, _>, SaveError>>()?;
+    Ok(openciv3_engine::py__openciv3__diplomacy__Diplomacy {
+        alliance_names, membership, locked_wars: python_points(python_field(fields, "locked_wars")?)?, relationships,
+    })
+}
+
+fn python_knowledge(value: &serde_json::Value) -> Result<openciv3_engine::py__openciv3__visibility__TileKnowledge, SaveError> {
+    let fields = python_record(value, "TileKnowledge")?;
+    let point_map = |name: &str| -> Result<indexmap::IndexMap<(i64, i64), i64>, SaveError> {
+        python_field(fields, name)?.as_array().ok_or_else(|| SaveError(format!("Invalid {name}")))?.iter().map(|pair| {
+            let values = pair.as_array().ok_or_else(|| SaveError(format!("Invalid {name} entry")))?;
+            if values.len() != 2 {
+                return Err(SaveError(format!("Invalid {name} entry")));
+            }
+            Ok((python_point(&values[0])?, values[1].as_i64().ok_or_else(|| SaveError(format!("Invalid {name} value")))?))
+        }).collect()
+    };
+    let targets = python_field(fields, "exploration_targets")?.as_array()
+        .ok_or_else(|| SaveError("Invalid exploration targets".into()))?.iter().map(|pair| {
+            let values = pair.as_array().ok_or_else(|| SaveError("Invalid exploration target".into()))?;
+            if values.len() != 2 {
+                return Err(SaveError("Invalid exploration target".into()));
+            }
+            Ok((values[0].as_i64().ok_or_else(|| SaveError("Invalid exploration unit".into()))?, python_point(&values[1])?))
+        }).collect::<Result<indexmap::IndexMap<_, _>, _>>()?;
+    Ok(openciv3_engine::py__openciv3__visibility__TileKnowledge(std::sync::Arc::new(openciv3_engine::TileKnowledgeStorage {
+        known: python_points(python_field(fields, "known")?)?, visible: python_points(python_field(fields, "visible")?)?,
+        frontier: python_points(python_field(fields, "frontier")?)?, known_overlays: point_map("known_overlays")?,
+        known_ruins: python_points(python_field(fields, "known_ruins")?)?, exploration_targets: targets,
+        fully_explored_oceans: python_bool(fields, "fully_explored_oceans")?, known_terrain: point_map("known_terrain")?,
+    })))
+}
+
+fn python_path(value: &serde_json::Value) -> Result<openciv3_engine::py__openciv3__pathfinding__UnitPath, SaveError> {
+    let fields = python_record(value, "UnitPath")?;
+    let steps = python_field(fields, "steps")?.as_array().ok_or_else(|| SaveError("Invalid path steps".into()))?
+        .iter().map(python_point).collect::<Result<Vec<_>, _>>()?;
+    Ok(openciv3_engine::py__openciv3__pathfinding__UnitPath {
+        destination: python_point(python_field(fields, "destination")?)?, steps,
+        reachable: python_bool(fields, "reachable")?, cost: python_float(fields, "cost")?,
+    })
+}
+
+fn python_plan(value: &serde_json::Value) -> Result<Box<dyn std::any::Any>, SaveError> {
+    if let Some(task) = value.as_str() {
+        return match task {
+            "settler" => Ok(Box::new(openciv3_engine::py__civ3_ai__civilization_ai__MissionTask::SETTLER)),
+            "escort" => Ok(Box::new(openciv3_engine::py__civ3_ai__civilization_ai__MissionTask::ESCORT)),
+            _ => Err(SaveError("Invalid AI mission task".into())),
+        };
+    }
+    let tag = value.get("type").and_then(serde_json::Value::as_str)
+        .ok_or_else(|| SaveError("Invalid AI plan tag".into()))?;
+    match tag {
+        "WorkerPlan" => {
+            let fields = python_record(value, tag)?;
+            Ok(Box::new(openciv3_engine::py__civ3_ai__worker_ai__WorkerPlan {
+                path: python_path(python_field(fields, "path")?)?, job: python_int(fields, "job")?,
+            }))
+        }
+        "CombatPlan" => {
+            let fields = python_record(value, tag)?;
+            Ok(Box::new(openciv3_engine::py__civ3_ai__combat_ai__CombatPlan {
+                path: python_path(python_field(fields, "path")?)?, score: python_float(fields, "score")?,
+            }))
+        }
+        "DefensePlan" => {
+            let fields = python_record(value, tag)?;
+            Ok(Box::new(openciv3_engine::py__civ3_ai__defender_ai__DefensePlan {
+                path: python_path(python_field(fields, "path")?)?, city: python_option_int(fields, "city")?,
+            }))
+        }
+        "ExplorationPlan" => {
+            let fields = python_record(value, tag)?;
+            Ok(Box::new(openciv3_engine::py__civ3_ai__explorer_ai__ExplorationPlan {
+                path: python_path(python_field(fields, "path")?)?, score: python_int(fields, "score")?,
+            }))
+        }
+        "MissionTask" => match python_field(value.as_object().unwrap(), "fields")?.as_str() {
+            Some("settler") => Ok(Box::new(openciv3_engine::py__civ3_ai__civilization_ai__MissionTask::SETTLER)),
+            Some("escort") => Ok(Box::new(openciv3_engine::py__civ3_ai__civilization_ai__MissionTask::ESCORT)),
+            _ => Err(SaveError("Invalid AI mission task".into())),
+        },
+        _ => Err(SaveError(format!("Unsupported AI plan: {tag}"))),
+    }
+}
+
+fn python_declaration(value: &serde_json::Value) -> Result<Option<openciv3_engine::py__openciv3__diplomacy_actions__WarDeclaration>, SaveError> {
+    if value.is_null() {
+        return Ok(None);
+    }
+    let fields = python_record(value, "WarDeclaration")?;
+    Ok(Some(openciv3_engine::py__openciv3__diplomacy_actions__WarDeclaration {
+        aggressor: python_int(fields, "aggressor")?, defender: python_int(fields, "defender")?,
+        sneak_attack: python_bool(fields, "sneak_attack")?, broke_passage: python_bool(fields, "broke_passage")?,
+        refuse_contact_until_turn: python_int(fields, "refuse_contact_until_turn")?,
+    }))
+}
+
+fn python_strategy(value: &serde_json::Value) -> Result<openciv3_engine::py__civ3_ai__strategic_ai__StrategyUpdate, SaveError> {
+    let fields = python_record(value, "StrategyUpdate")?;
+    let priorities = python_field(fields, "priorities")?.as_array().ok_or_else(|| SaveError("Invalid priorities".into()))?
+        .iter().map(|item| item.as_str().map(str::to_owned).ok_or_else(|| SaveError("Invalid priority".into())))
+        .collect::<Result<Vec<_>, _>>()?;
+    let weights = python_field(fields, "weights")?.as_array().ok_or_else(|| SaveError("Invalid strategy weights".into()))?
+        .iter().map(|pair| {
+            let entry = pair.as_array().ok_or_else(|| SaveError("Invalid strategy weight".into()))?;
+            if entry.len() != 2 {
+                return Err(SaveError("Invalid strategy weight".into()));
+            }
+            Ok((entry[0].as_str().map(str::to_owned).ok_or_else(|| SaveError("Invalid strategy name".into()))?,
+                entry[1].as_f64().ok_or_else(|| SaveError("Invalid strategy weight".into()))?))
+        }).collect::<Result<Vec<_>, SaveError>>()?;
+    Ok(openciv3_engine::py__civ3_ai__strategic_ai__StrategyUpdate {
+        priorities, weights, declaration: python_declaration(python_field(fields, "declaration")?)?,
+    })
+}
+
+fn python_rule_defaults(root: &mut serde_json::Value, path: &str, defaults: &[(&str, serde_json::Value)]) -> Result<(), SaveError> {
+    let records = root.pointer_mut(path).and_then(serde_json::Value::as_array_mut)
+        .ok_or_else(|| SaveError(format!("Invalid rule catalog: {path}")))?;
+    for record in records {
+        let fields = record.get_mut("fields").and_then(serde_json::Value::as_object_mut)
+            .ok_or_else(|| SaveError(format!("Invalid rule record: {path}")))?;
+        for (name, value) in defaults {
+            fields.entry(*name).or_insert_with(|| value.clone());
+        }
+    }
+    Ok(())
+}
+
+pub fn load_python_session(data: &[u8]) -> Result<ConsoleSession, SaveError> {
+    use std::io::Read;
+    let mut text = String::new();
+    flate2::read::GzDecoder::new(data).take((MAX_SAVE_BYTES + 1) as u64).read_to_string(&mut text)
+        .map_err(|error| SaveError(format!("Invalid Python save compression: {error}")))?;
+    if text.len() > MAX_SAVE_BYTES {
+        return Err(SaveError("Python save exceeds the byte budget".into()));
+    }
+    let mut root: serde_json::Value = serde_json::from_str(&text).map_err(|error| SaveError(format!("Invalid save JSON: {error}")))?;
+    let version = root.get("version").and_then(serde_json::Value::as_i64).unwrap_or(-1);
+    if root.get("format").and_then(serde_json::Value::as_str) != Some("OpenCiv3 Python") || !(1..=37).contains(&version) {
+        return Err(SaveError("Unsupported Python save format or version".into()));
+    }
+    if version < 37 {
+        let players = root.pointer_mut("/snapshot/fields/game/fields/players")
+            .and_then(serde_json::Value::as_array_mut).ok_or_else(|| SaveError("Invalid players".into()))?;
+        for player in players {
+            let fields = player.get_mut("fields").and_then(serde_json::Value::as_object_mut)
+                .ok_or_else(|| SaveError("Invalid player".into()))?;
+            if version < 35 {
+                fields.entry("cities_lost").or_insert_with(|| serde_json::Value::from(0));
+            }
+            if version < 36 {
+                fields.entry("victory_points").or_insert_with(|| serde_json::Value::from(0));
+            }
+            fields.entry("golden_age_turns").or_insert(serde_json::Value::Null);
+        }
+        if version < 34 {
+            let rules = root.pointer_mut("/snapshot/fields/game/fields/scenario/fields/rules/fields/global_rules")
+                .and_then(serde_json::Value::as_array_mut).ok_or_else(|| SaveError("Invalid global rules".into()))?;
+            for rule in rules {
+                rule.get_mut("fields").and_then(serde_json::Value::as_object_mut)
+                    .ok_or_else(|| SaveError("Invalid global rule".into()))?
+                    .entry("improvement_draw_order").or_insert_with(|| serde_json::Value::Array(vec![]));
+            }
+        }
+        if version < 33 {
+            let terrains = root.pointer_mut("/snapshot/fields/game/fields/scenario/fields/rules/fields/terrains")
+                .and_then(serde_json::Value::as_array_mut).ok_or_else(|| SaveError("Invalid terrains".into()))?;
+            for terrain in terrains {
+                let fields = terrain.get_mut("fields").and_then(serde_json::Value::as_object_mut)
+                    .ok_or_else(|| SaveError("Invalid terrain".into()))?;
+                fields.entry("sight_height").or_insert(serde_json::Value::Null);
+                if version < 32 {
+                    fields.entry("allowed_base_terrains").or_insert(serde_json::Value::Null);
+                }
+                if version < 31 {
+                    fields.entry("impassable_to").or_insert(serde_json::Value::Null);
+                }
+            }
+            if version < 31 {
+                let units = root.pointer_mut("/snapshot/fields/game/fields/units")
+                    .and_then(serde_json::Value::as_array_mut).ok_or_else(|| SaveError("Invalid units".into()))?;
+                for unit in units {
+                    unit.get_mut("fields").and_then(serde_json::Value::as_object_mut)
+                        .ok_or_else(|| SaveError("Invalid unit".into()))?
+                        .entry("facing_override").or_insert(serde_json::Value::Null);
+                }
+            }
+        }
+        if version < 24 {
+            python_rule_defaults(&mut root, "/snapshot/fields/game/fields/scenario/fields/rules/fields/global_rules", &[
+                ("barbarian_camp_gold", serde_json::json!(25)), ("radar_tile_visibility", serde_json::json!(2)),
+                ("shield_rate_for_disbanding", serde_json::json!(0.25)), ("allow_lesser_unit_production", serde_json::json!(false)),
+                ("food_boxes", serde_json::json!([20, 40, 60])), ("treasury_interest_rate", serde_json::json!(0.05)),
+                ("max_interest", serde_json::json!(50)), ("capital_neighbor_distance", serde_json::json!(8)),
+                ("building_discount_for_civ_traits", serde_json::json!(0.5)), ("max_rank_of_workable_tiles", serde_json::json!(2)),
+                ("max_rank_of_barbarian_camp_tiles", serde_json::json!(2)), ("default_deal_duration", serde_json::json!(20)),
+                ("barbarian_spawn_hit_points", serde_json::json!(2)), ("default_unit_experience", serde_json::json!(1)),
+                ("healing_rates", serde_json::json!({"type":"HealingRates","fields":{"friendly":1,"neutral":1,"hostile":0,"city":2}})),
+                ("road_movement_cost", serde_json::json!(1.0 / 3.0)), ("railroad_movement_cost", serde_json::json!(0.0)),
+                ("railroad_development_bonus", serde_json::json!(true)), ("fortress_defense", serde_json::json!(0.5)),
+                ("barricade_defense", serde_json::json!(1.0)), ("extra_improvement_defenses", serde_json::json!([])),
+                ("wealth", serde_json::json!("inflows.result.wealth.commerce")), ("improvement_draw_order", serde_json::json!([])),
+            ])?;
+            python_rule_defaults(&mut root, "/snapshot/fields/game/fields/scenario/fields/rules/fields/buildings", &[
+                ("commerce_bonus", serde_json::Value::Null), ("research_bonus", serde_json::Value::Null),
+                ("luxury_bonus", serde_json::Value::Null), ("icon_row", serde_json::json!(-1)),
+                ("production_requirements", serde_json::Value::Null), ("unit_production_effects", serde_json::Value::Null),
+                ("water_yield_effects", serde_json::Value::Null), ("provides_walls", serde_json::Value::Null),
+                ("population_cost", serde_json::json!(0)),
+            ])?;
+            python_rule_defaults(&mut root, "/snapshot/fields/game/fields/scenario/fields/rules/fields/technologies", &[
+                ("media_key", serde_json::json!("")), ("small_icon_path", serde_json::json!("")),
+            ])?;
+            python_rule_defaults(&mut root, "/snapshot/fields/game/fields/scenario/fields/rules/fields/experience_levels", &[
+                ("promotion_chance", serde_json::Value::Null),
+            ])?;
+            python_rule_defaults(&mut root, "/snapshot/fields/game/fields/scenario/fields/rules/fields/terrains", &[
+                ("improvement_yields", serde_json::Value::Null), ("extra_improvement_yields", serde_json::json!([])),
+                ("impassable_to", serde_json::Value::Null), ("allowed_base_terrains", serde_json::Value::Null),
+                ("sight_height", serde_json::Value::Null),
+            ])?;
+            python_rule_defaults(&mut root, "/snapshot/fields/game/fields/scenario/fields/rules/fields/units", &[
+                ("animation_name", serde_json::json!("")), ("animation_variants", serde_json::json!([])),
+                ("icon_variants", serde_json::json!([])), ("upgrade_branches", serde_json::Value::Null),
+                ("worker_jobs", serde_json::Value::Null), ("unproducible", serde_json::json!(false)),
+            ])?;
+            python_rule_defaults(&mut root, "/snapshot/fields/game/fields/scenario/fields/rules/fields/worker_jobs", &[
+                ("animation", serde_json::json!("")), ("ai_score", serde_json::Value::Null),
+                ("validators", serde_json::Value::Null), ("effects", serde_json::Value::Null),
+                ("improvement", serde_json::Value::Null),
+            ])?;
+        }
+        if version < 29 {
+            let units = root.pointer_mut("/snapshot/fields/game/fields/scenario/fields/rules/fields/units")
+                .and_then(serde_json::Value::as_array_mut).ok_or_else(|| SaveError("Invalid unit rules".into()))?;
+            for unit in units {
+                unit.get_mut("fields").and_then(serde_json::Value::as_object_mut)
+                    .ok_or_else(|| SaveError("Invalid unit rule".into()))?
+                    .entry("unproducible").or_insert_with(|| serde_json::Value::Bool(false));
+            }
+        }
+        if version < 28 {
+            let buildings = root.pointer_mut("/snapshot/fields/game/fields/scenario/fields/rules/fields/buildings")
+                .and_then(serde_json::Value::as_array_mut).ok_or_else(|| SaveError("Invalid building rules".into()))?;
+            for building in buildings {
+                let fields = building.get_mut("fields").and_then(serde_json::Value::as_object_mut)
+                    .ok_or_else(|| SaveError("Invalid building rule".into()))?;
+                fields.entry("population_cost").or_insert_with(|| serde_json::Value::from(0));
+                if version < 26 {
+                    fields.entry("provides_walls").or_insert(serde_json::Value::Null);
+                }
+            }
+        }
+        if version < 19 {
+            let visibility = root.pointer_mut("/snapshot/fields/game/fields/visibility")
+                .and_then(serde_json::Value::as_array_mut).ok_or_else(|| SaveError("Invalid visibility".into()))?;
+            for pair in visibility {
+                pair.get_mut(1).and_then(|value| value.get_mut("fields"))
+                    .and_then(serde_json::Value::as_object_mut).ok_or_else(|| SaveError("Invalid tile knowledge".into()))?
+                    .entry("known_terrain").or_insert_with(|| serde_json::Value::Array(vec![]));
+            }
+        }
+        if version < 18 {
+            for path in ["/snapshot/fields/game/fields/world/fields/tiles",
+                         "/snapshot/fields/game/fields/scenario/fields/world/fields/tiles"] {
+                if let Some(tiles) = root.pointer_mut(path).and_then(serde_json::Value::as_array_mut) {
+                    for tile in tiles {
+                        let fields = tile.get_mut("fields").and_then(serde_json::Value::as_object_mut)
+                            .ok_or_else(|| SaveError("Invalid tile".into()))?;
+                        fields.entry("freshwater").or_insert(serde_json::Value::Null);
+                        fields.entry("installation_owner").or_insert(serde_json::Value::Null);
+                    }
+                }
+            }
+        }
+        if version < 13 {
+            root.pointer_mut("/snapshot/fields/game/fields").and_then(serde_json::Value::as_object_mut)
+                .ok_or_else(|| SaveError("Invalid game fields".into()))?
+                .entry("player_order").or_insert_with(|| serde_json::Value::Array(vec![]));
+        }
+        if version < 5 {
+            let options = root.pointer_mut("/snapshot/fields/game/fields/scenario/fields/options/fields")
+                .and_then(serde_json::Value::as_object_mut).ok_or_else(|| SaveError("Invalid calendar".into()))?;
+            options.entry("start_day").or_insert_with(|| serde_json::Value::from(1));
+            options.entry("start_hour").or_insert_with(|| serde_json::Value::from(12));
+            options.entry("negative_label").or_insert_with(|| serde_json::Value::from("BC"));
+            options.entry("positive_label").or_insert_with(|| serde_json::Value::from("AD"));
+        }
+        if version < 3 {
+            let players = root.pointer_mut("/snapshot/fields/game/fields/players")
+                .and_then(serde_json::Value::as_array_mut).ok_or_else(|| SaveError("Invalid players".into()))?;
+            for player in players {
+                player.get_mut("fields").and_then(serde_json::Value::as_object_mut)
+                    .ok_or_else(|| SaveError("Invalid player".into()))?
+                    .entry("anarchy_until").or_insert_with(|| serde_json::Value::from(0));
+            }
+        }
+        if version < 2 {
+            let relationships = root.pointer_mut("/snapshot/fields/game/fields/diplomacy/fields/relationships")
+                .and_then(serde_json::Value::as_array_mut).ok_or_else(|| SaveError("Invalid relationships".into()))?;
+            for pair in relationships {
+                pair.get_mut(1).and_then(|value| value.get_mut("fields"))
+                    .and_then(serde_json::Value::as_object_mut).ok_or_else(|| SaveError("Invalid relationship".into()))?
+                    .entry("deals").or_insert_with(|| serde_json::Value::Array(vec![]));
+            }
+        }
+    }
+    let envelope = root.as_object().ok_or_else(|| SaveError("Invalid Python save envelope".into()))?;
+    let snapshot = python_record(python_field(envelope, "snapshot")?, "Snapshot")?;
+    let game_fields = python_record(python_field(snapshot, "game")?, "GameState")?;
+    let scenario_fields = python_record(python_field(game_fields, "scenario")?, "ScenarioDefinition")?;
+    let source = python_string(scenario_fields, "source")?;
+    if source != "GameModes/civ3/ruleset.json" && !source.to_ascii_lowercase().ends_with(".biq") {
+        return Err(SaveError("Unsupported Python save scenario source".into()));
+    }
+    let civilization = python_string(scenario_fields, "selected_civilization")?;
+    let difficulty = python_string(scenario_fields, "selected_difficulty")?;
+    let plans = python_field(snapshot, "plans")?.as_array().ok_or_else(|| SaveError("Invalid AI plans".into()))?
+        .iter().map(|pair| {
+            let entry = pair.as_array().ok_or_else(|| SaveError("Invalid AI plan entry".into()))?;
+            if entry.len() != 2 {
+                return Err(SaveError("Invalid AI plan entry".into()));
+            }
+            Ok((entry[0].as_i64().ok_or_else(|| SaveError("Invalid AI plan unit".into()))?, python_plan(&entry[1])?))
+        }).collect::<Result<indexmap::IndexMap<_, _>, SaveError>>()?;
+    let strategy_updates = python_field(snapshot, "strategy_updates")?.as_array()
+        .ok_or_else(|| SaveError("Invalid AI strategy updates".into()))?.iter().map(|pair| {
+            let entry = pair.as_array().ok_or_else(|| SaveError("Invalid AI strategy entry".into()))?;
+            if entry.len() != 2 {
+                return Err(SaveError("Invalid AI strategy entry".into()));
+            }
+            Ok((entry[0].as_i64().ok_or_else(|| SaveError("Invalid AI strategy owner".into()))?, python_strategy(&entry[1])?))
+        }).collect::<Result<indexmap::IndexMap<_, _>, SaveError>>()?;
+    let diplomacy = python_diplomacy(python_field(game_fields, "diplomacy")?)?;
+    let history = python_field(game_fields, "history")?.as_array().ok_or_else(|| SaveError("Invalid history".into()))?
+        .iter().map(|pair| {
+            let entry = pair.as_array().ok_or_else(|| SaveError("Invalid history entry".into()))?;
+            if entry.len() != 2 {
+                return Err(SaveError("Invalid history entry".into()));
+            }
+            let owner = entry[0].as_i64().ok_or_else(|| SaveError("Invalid history owner".into()))?;
+            let records = entry[1].as_array().ok_or_else(|| SaveError("Invalid history records".into()))?
+                .iter().map(python_history).collect::<Result<Vec<_>, _>>()?;
+            Ok((owner, records))
+        }).collect::<Result<indexmap::IndexMap<_, _>, SaveError>>()?;
+    if !python_field(game_fields, "winner")?.is_null() || python_bool(game_fields, "game_over")? {
+        return Err(SaveError("Completed games cannot be resumed".into()));
+    }
+    let mut world = python_world(python_field(game_fields, "world")?)?;
+    if version < 25 && source.to_ascii_lowercase().ends_with(".biq") {
+        let bytes = std::fs::read(&source).map_err(|error| SaveError(format!("Cannot read BIQ source: {error}")))?;
+        let document = crate::binary::load_biq_bytes(&bytes).map_err(|error| SaveError(error.to_string()))?;
+        if let Some(records) = document.sections.get("TILE") {
+            if records.len() == world.tiles.len() {
+                for (tile, raw) in world.tiles.iter_mut().zip(records) {
+                    let city = i16::from_le_bytes(raw[22..24].try_into().unwrap()) as i64;
+                    let colony = i16::from_le_bytes(raw[20..22].try_into().unwrap()) as i64;
+                    if tile.city != tile.colony && tile.city == city && tile.colony == colony {
+                        std::mem::swap(&mut tile.city, &mut tile.colony);
+                    }
+                }
+            }
+        }
+    }
+    let players = python_field(game_fields, "players")?.as_array().ok_or_else(|| SaveError("Invalid players".into()))?
+        .iter().map(python_player).collect::<Result<Vec<_>, _>>()?;
+    let cities = python_field(game_fields, "cities")?.as_array().ok_or_else(|| SaveError("Invalid cities".into()))?
+        .iter().map(python_city).collect::<Result<Vec<_>, _>>()?;
+    let units = python_field(game_fields, "units")?.as_array().ok_or_else(|| SaveError("Invalid units".into()))?
+        .iter().map(python_unit).collect::<Result<Vec<_>, _>>()?;
+    let ownership = python_field(game_fields, "ownership")?.as_array().ok_or_else(|| SaveError("Invalid ownership".into()))?
+        .iter().map(|pair| {
+            let entry = pair.as_array().ok_or_else(|| SaveError("Invalid ownership entry".into()))?;
+            if entry.len() != 2 {
+                return Err(SaveError("Invalid ownership entry".into()));
+            }
+            Ok((python_point(&entry[0])?, entry[1].as_i64().ok_or_else(|| SaveError("Invalid city owner".into()))?))
+        }).collect::<Result<indexmap::IndexMap<_, _>, _>>()?;
+    let visibility = python_field(game_fields, "visibility")?.as_array().ok_or_else(|| SaveError("Invalid visibility".into()))?
+        .iter().map(|pair| {
+            let entry = pair.as_array().ok_or_else(|| SaveError("Invalid visibility entry".into()))?;
+            if entry.len() != 2 {
+                return Err(SaveError("Invalid visibility entry".into()));
+            }
+            Ok((entry[0].as_i64().ok_or_else(|| SaveError("Invalid visibility owner".into()))?, python_knowledge(&entry[1])?))
+        }).collect::<Result<indexmap::IndexMap<_, _>, _>>()?;
+    let random = python_field(snapshot, "random_state")?.as_array().ok_or_else(|| SaveError("Invalid RNG state".into()))?;
+    if random.len() != 3 {
+        return Err(SaveError("Invalid RNG state".into()));
+    }
+    let random_state = (random[0].as_i64().ok_or_else(|| SaveError("Invalid RNG version".into()))?,
+        python_ints(&random[1])?, match &random[2] { serde_json::Value::Null => None, value => value.as_f64() });
+    let turn_fields = python_record(python_field(snapshot, "human_turn")?, "HumanTurn")?;
+    let mut session = if source == "GameModes/civ3/ruleset.json" {
+        openciv3_engine::py__civ3_console__native_api__create_session(&civilization, &difficulty)
+            .map_err(|error| SaveError(error.to_string()))?
+    } else {
+        let bytes = std::fs::read(&source).map_err(|error| SaveError(format!("Cannot read BIQ source: {error}")))?;
+        let document = crate::binary::load_biq_bytes(&bytes).map_err(|error| SaveError(error.to_string()))?;
+        let map = crate::binary::decode_biq_map(&document).map_err(|error| SaveError(error.to_string()))?;
+        openciv3_engine::py__civ3_console__native_api__create_biq_session(&civilization, &difficulty,
+            map.width, map.height, map.wrap_x, map.wrap_y, map.polar_ice, map.seed, map.civilization_count,
+            map.civilization_distance, &map.resources, &map.tiles, &map.starts, &map.cities, &map.units,
+            &map.civilization_names, &map.civilization_rules, &map.civilization_city_names,
+            &map.difficulty_names, &map.difficulty_rules, &map.government_names, &map.government_rules,
+            &map.government_relations, &map.government_titles, &map.experience_names, &map.experience_rules,
+            &map.citizen_names, &map.citizen_rules,
+            &map.prototype_names, &map.prototype_rules, &map.prototype_advanced, &map.building_names, &map.building_rules,
+            &map.terrain_names, &map.terrain_rules, &map.resource_names, &map.resource_rules, &map.global_rules,
+            &map.technology_names, &map.technology_rules, &map.slots, &map.options,
+        ).map_err(|error| SaveError(error.to_string()))?
+    };
+    {
+        let game = &mut session.controller.game;
+        game.scenario.world = Some(world.clone());
+        game.world = world;
+        game.players = players;
+        game.units = units;
+        game.cities = cities;
+        game.ownership = ownership;
+        game.visibility = visibility;
+        game.diplomacy = diplomacy;
+        game.great_wonders_built = python_ints(python_field(game_fields, "great_wonders_built")?)?.into_iter().collect();
+        game.human_player = python_int(game_fields, "human_player")?;
+        game.difficulty = python_int(game_fields, "difficulty")?;
+        game.seed = python_int(game_fields, "seed")?;
+        game.year = python_int(game_fields, "year")?;
+        game.turn = python_int(game_fields, "turn")?;
+        game.next_unit_id = python_int(game_fields, "next_unit_id")?;
+        game.cleared_forests = python_points(python_field(game_fields, "cleared_forests")?)?;
+        game.next_city_id = python_int(game_fields, "next_city_id")?;
+        game.barbarian_activity = python_int(game_fields, "barbarian_activity")?;
+        game.history = history;
+        game.player_order = python_ints(python_field(game_fields, "player_order")?)?;
+        game.winner = None;
+        game.game_over = false;
+        if version < 36 && source.to_ascii_lowercase().ends_with(".biq") {
+            let bytes = std::fs::read(&source).map_err(|error| SaveError(format!("Cannot read BIQ source: {error}")))?;
+            let document = crate::binary::load_biq_bytes(&bytes).map_err(|error| SaveError(error.to_string()))?;
+            if let Some(record) = document.sections.get("GAME").and_then(|records| records.first()) {
+                let count = i32::from_le_bytes(record[12..16].try_into().unwrap()) as usize;
+                let offset = 16 + count * 4;
+                let raw = (record[offset] as i64) | ((record[offset + 1] as i64) << 8) | ((record[offset + 2] as i64) << 16);
+                let mut recoverable = 65_536i64;
+                if version < 35 {
+                    recoverable |= 1_024 | 8_192;
+                    if raw & 6_144 != 0 {
+                        let kings = game.units.iter().filter(|unit| game.scenario.rules.units[unit.prototype as usize].abilities & 536_870_912 != 0)
+                            .map(|unit| unit.owner).collect::<std::collections::BTreeSet<_>>();
+                        if game.players.iter().filter(|player| player.included && player.civilization != 0 && !player.defeated)
+                                .all(|player| kings.contains(&player.civilization)) {
+                            recoverable |= 6_144;
+                        }
+                    }
+                }
+                game.scenario.options.victory_flags |= raw & recoverable;
+            }
+        }
+        if version < 19 {
+            let world = game.world.clone();
+            for knowledge in game.visibility.values_mut() {
+                for (x, y) in knowledge.known.iter().copied().collect::<Vec<_>>() {
+                    if x >= 0 && y >= 0 && x < world.width && y < world.height && x % 2 == y % 2 {
+                        let index = (y * (world.width / 2) + x / 2) as usize;
+                        if let Some(tile) = world.tiles.get(index) {
+                            knowledge.known_terrain.entry((x, y)).or_insert(tile.overlay_terrain);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    py2rust_service_runtime::random_setstate(&session.controller.rng, &random_state).map_err(|error| SaveError(error.to_string()))?;
+    session.controller.ai.plans = plans;
+    session.controller.ai.strategy_updates = strategy_updates;
+    session.controller._human_turn = Some(openciv3_engine::py__openciv3__turn_controller__HumanTurn {
+        owner: python_int(turn_fields, "owner")?, turn: python_int(turn_fields, "turn")?,
+        defeated: python_bool(turn_fields, "defeated")?,
+    });
+    Ok(session)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -608,6 +3141,31 @@ mod tests {
         assert_eq!(SaveEnvelope::decode(&bytes).unwrap().payload, b"state");
         assert!(SaveEnvelope::decode(b"bad").is_err());
         assert!(SaveEnvelope::encode(2, b"state").is_err());
+    }
+
+    #[test]
+    fn inspects_python_save_envelope() {
+        use std::io::Write;
+
+        let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        let document = serde_json::json!({
+            "format": "OpenCiv3 Python",
+            "version": 37,
+            "snapshot": {"fields": {"game": {"fields": {
+                "human_player": 1,
+                "turn": 0,
+                "scenario": {"fields": {"civilizations": [
+                    {"fields": {"name": "Barbarians"}},
+                    {"fields": {"name": "Rome"}}
+                ]}},
+                "units": [],
+                "cities": []
+            }}}}
+        }).to_string();
+        encoder.write_all(document.as_bytes()).unwrap();
+        let bytes = encoder.finish().unwrap();
+        assert_eq!(inspect_python_save(&bytes).unwrap(), "Rome: turn 0, 0 units, 0 cities (OpenCiv3 Python v37)");
+        assert!(inspect_python_save(b"not a save").is_err());
     }
 }
 """
@@ -674,6 +3232,41 @@ def _rustfmt(content: bytes) -> bytes:
     return result.stdout
 
 
+def _engine_files(root: Path) -> dict[str, bytes]:
+    entry = "civ3_console/native_api.py"
+    if not root.joinpath(entry).is_file():
+        return {}
+    code = compile_loaded_project(
+        Project(root, entry), packaged=True, python_scope=True,
+        shared_record_names=frozenset({
+            "py__openciv3__game_state__GameState",
+            "py__openciv3__scenario_model__ScenarioDefinition",
+            "py__openciv3__world__WorldMap",
+            "py__openciv3__rules__RuleCatalog",
+            "py__openciv3__visibility__TileKnowledge",
+        }),
+    )
+    code = code.replace("fn py__civ3_console__native_api__", "pub fn py__civ3_console__native_api__")
+    files = cargo_files(_rustfmt(code.encode()).decode())
+    manifest = files["Cargo.toml"].decode().replace('name = "py2rust-service-runtime"', 'name = "openciv3_engine"', 1)
+    runtime_manifest = files["Cargo.toml"].decode() + '\n[lib]\nname = "py2rust_service_runtime"\npath = "src/lib.rs"\n'
+    manifest = manifest.replace(
+        "[build-dependencies]",
+        'py2rust_service_runtime = { path = "runtime", package = "py2rust-service-runtime" }\n\n[build-dependencies]',
+        1,
+    )
+    manifest += '\n[lib]\nname = "openciv3_engine"\npath = "src/main.rs"\n'
+    files["Cargo.toml"] = manifest.encode()
+    output = {}
+    for name, content in files.items():
+        if name.startswith("src/") and name != "src/main.rs":
+            output["runtime/" + name] = content
+        else:
+            output[name] = content
+    output["runtime/Cargo.toml"] = runtime_manifest.encode()
+    return {"engine/" + name: content for name, content in output.items()}
+
+
 def project_files(project: GodotProject) -> dict[str, bytes]:
     sources = _sources()
     files = {
@@ -690,6 +3283,7 @@ def project_files(project: GodotProject) -> dict[str, bytes]:
     }
     files.update({name: _rustfmt(sources[name].encode()) for name in NATIVE_FILES})
     files["../native-modules.toml"] = _manifest().encode()
+    files.update(_engine_files(project.root))
     return files
 
 

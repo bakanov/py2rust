@@ -16,6 +16,8 @@ def test_generates_ten_consolidated_modules_and_is_idempotent(tmp_path: Path) ->
     assert 'godot = { version = "=0.2.4"' in (native / "Cargo.toml").read_text()
     assert "unsafe impl ExtensionLibrary" in (native / "lib.rs").read_text()
     assert "PythonGame" in (tmp_path / "native-modules.toml").read_text()
+    extension = next(native.glob("*.gdextension")).read_text()
+    assert 'linux.debug.x86_64 = "res://native/target/release/libopenciv3_native.so"' in extension
     generate_project(project, check=True)
 
 

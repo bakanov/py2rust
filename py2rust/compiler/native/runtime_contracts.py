@@ -1362,6 +1362,24 @@ def runtime_contract(name: str) -> RuntimeContract:
             True,
             False,
         )
+    if name == 'random_getstate':
+        return RuntimeContract(
+            'random_getstate',
+            'tuple[int, tuple[int, ...], float | None]',
+            ['Random'],
+            [True],
+            False,
+            False,
+        )
+    if name == 'random_setstate':
+        return RuntimeContract(
+            'random_setstate',
+            'None',
+            ['Random', 'tuple[int, tuple[int, ...], float | None]'],
+            [True, False],
+            True,
+            False,
+        )
     if name == 'random_token':
         return RuntimeContract(
             'random_token',

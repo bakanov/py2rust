@@ -46,7 +46,7 @@ def emit_module(compiler: ServiceCompiler, tree: ast.Module) -> str:
     ]
     for name, values in compiler.enums.items():
         output.append(
-            f"#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]\nenum {name} {{ {', '.join(values)} }}"
+            f"#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]\npub enum {name} {{ {', '.join(values)} }}"
         )
     for name in compiler.records:
         output.append(record_definition(compiler, name))
@@ -110,7 +110,8 @@ def emit_module(compiler: ServiceCompiler, tree: ast.Module) -> str:
             stateful_turn_controller = (
                 (
                     node.name.startswith("py__openciv3__turn_controller__TurnController__")
-                    and node.name.rsplit("__", 1)[-1] in {"advance", "autoplay_human_turn", "respond_to_trade"}
+                    and node.name.rsplit("__", 1)[-1]
+                    in {"advance", "autoplay_human_turn", "end_human_turn", "respond_to_trade"}
                     and arg.arg == "self_"
                 )
                 or (
@@ -136,6 +137,9 @@ def emit_module(compiler: ServiceCompiler, tree: ast.Module) -> str:
             if arg.arg in compiler.mutable_parameters or stateful_turn_controller:
                 args.append(f"mut {arg.arg}: &mut {typ.rust()}")
                 continue
+            if node.name.startswith("py__civ3_console__native_api__") and arg.arg == "session":
+                args.append(f"mut {arg.arg}: &mut {typ.rust()}")
+                continue
             if arg.arg in compiler.borrowed_parameters:
                 mutable_random = (
                     node.name.startswith("py__strategy__random__MapRandom__")
@@ -145,7 +149,8 @@ def emit_module(compiler: ServiceCompiler, tree: ast.Module) -> str:
                     or node.name.startswith("py__openciv3__world_rivers__escaped_5f526976657247726f777468__")
                     and node.name.rsplit("__", 1)[-1] in {"generate", "flow"}
                     or node.name.startswith("py__openciv3__turn_controller__TurnController__")
-                    and node.name.rsplit("__", 1)[-1] in {"advance", "autoplay_human_turn", "respond_to_trade"}
+                    and node.name.rsplit("__", 1)[-1]
+                    in {"advance", "autoplay_human_turn", "end_human_turn", "respond_to_trade"}
                 )
                 rust_type = (
                     "&mut " + typ.rust()

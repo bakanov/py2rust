@@ -112,6 +112,7 @@ class ServiceCompiler:
         self.enums: dict[str, dict[str, str | int]] = {}
         self.records: dict[str, dict[str, tuple[Type, Expr | None]]] = {}
         self.shared_records: dict[str, str] = {}
+        self.requested_shared_records: set[str] = set()
         self.functions: dict[str, tuple] = dict(external_functions or {})
         self.function_parameters: dict[str, list[str]] = {}
         self.function_defaults: dict[str, tuple[ast.expr, ...]] = {}
@@ -196,6 +197,14 @@ class ServiceCompiler:
             self_type,
         }:
             return Type(node.id)
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+            left = self.typ(node.left, self_type)
+            right = self.typ(node.right, self_type)
+            if right.name == "None":
+                return Type("optional", (left,))
+            if left.name == "None":
+                return Type("optional", (right,))
+            return Type("union", (left, right))
         if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name):
             args = node.slice.elts if isinstance(node.slice, ast.Tuple) else [node.slice]
             name = node.value.id

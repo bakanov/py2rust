@@ -99,7 +99,7 @@ def emit_function_call(compiler: ServiceCompiler, node: ast.Call, name: str) -> 
         stateful_turn_controller = (
             (
                 name.startswith("py__openciv3__turn_controller__TurnController__")
-                and name.rsplit("__", 1)[-1] in {"advance", "autoplay_human_turn", "respond_to_trade"}
+                and name.rsplit("__", 1)[-1] in {"advance", "autoplay_human_turn", "end_human_turn", "respond_to_trade"}
                 and target == 0
             )
             or (
@@ -149,7 +149,8 @@ def emit_function_call(compiler: ServiceCompiler, node: ast.Call, name: str) -> 
                     or name.startswith("py__openciv3__world_rivers__escaped_5f526976657247726f777468__")
                     and name.rsplit("__", 1)[-1] in {"generate", "flow"}
                     or name.startswith("py__openciv3__turn_controller__TurnController__")
-                    and name.rsplit("__", 1)[-1] in {"advance", "autoplay_human_turn", "respond_to_trade"}
+                    and name.rsplit("__", 1)[-1]
+                    in {"advance", "autoplay_human_turn", "end_human_turn", "respond_to_trade"}
                 )
                 and target == 0
                 or typ.name == "py__strategy__random__MapRandom"

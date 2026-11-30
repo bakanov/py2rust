@@ -104,6 +104,7 @@ def emit_program(
     native_module_paths: dict[str, str] | None = None,
     explain: bool = False,
     python_scope: bool = False,
+    shared_record_names: frozenset[str] = frozenset(),
 ) -> RustEmission:
     """Render prepared IR and optionally collect the decisions used by emission."""
     native_sources = dict(program.native_sources)
@@ -128,6 +129,7 @@ def emit_program(
         entry_bindings=program.readability.entry_bindings,
     )
     compiler = ServiceCompiler({function.binding: function.signature for function in program.native_functions})
+    compiler.requested_shared_records = set(shared_record_names)
     compiler.python_scope = python_scope
     compiler.collect_costs = explain
     code = compiler.compile_tree(tree)
@@ -179,7 +181,8 @@ def compile_project(root: Path, *, entry: str = "main.py") -> str:
 
 
 def compile_loaded_project(
-    project: Project, *, packaged: bool = False, explain: bool = False, python_scope: bool = False
+    project: Project, *, packaged: bool = False, explain: bool = False, python_scope: bool = False,
+    shared_record_names: frozenset[str] = frozenset(),
 ) -> str:
     """Use the shared discovery and packaging inventory without legacy emission."""
     from .rust_imports import ProjectError
@@ -221,6 +224,9 @@ def compile_loaded_project(
         location = ast.Pass(lineno=error.lineno, col_offset=0)
         location.source_path = error.filename
         raise ServiceError(str(error), location) from error
-    emitted = emit_program(prepared, native_module_paths=paths, explain=explain, python_scope=python_scope)
+    emitted = emit_program(
+        prepared, native_module_paths=paths, explain=explain, python_scope=python_scope,
+        shared_record_names=shared_record_names,
+    )
     project.optimization_report = emitted.optimization_report
     return emitted.code

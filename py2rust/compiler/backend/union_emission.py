@@ -24,10 +24,10 @@ def clone_any(source: str, typ: Type) -> str:
     result = 'return Err("unsupported union value".into())'
     for item in reversed(variants(typ)):
         result = (
-            f"if let Some(__value) = ({source}).downcast_ref::<{item.rust()}>() {{ "
+            f"if let Some(__value) = __union_source.downcast_ref::<{item.rust()}>() {{ "
             f"Box::new(__value.clone()) as Box<dyn std::any::Any> }} else {{ {result} }}"
         )
-    return result
+    return f"{{ let __union_source = {source}; {result} }}"
 
 
 def clone_union(expression: Expr) -> Expr:
@@ -96,12 +96,13 @@ def convert_union(compiler: ServiceCompiler, expression: Expr, expected: Type, n
             return Expr(f"Some({boxed})" if nullable(expected) else boxed, expected)
         if expression.type.name == "union":
             source = (
-                f'({expression.code}).as_ref().ok_or("expected a union value")?'
+                '__union_value.as_ref().ok_or("expected a union value")?'
                 if nullable(expression.type)
-                else f"&({expression.code})"
+                else "__union_value"
             )
             cloned = clone_any(source, expected)
-            return Expr(f"Some({cloned})" if nullable(expected) else cloned, expected)
+            converted = f"Some({cloned})" if nullable(expected) else cloned
+            return Expr(f"{{ let __union_value = &({expression.code}); {converted} }}", expected)
         if expression.type.name == "optional" and expression.type.args[0].name == "union":
             cloned = clone_any("__value", expected)
             if nullable(expected):
@@ -114,18 +115,18 @@ def convert_union(compiler: ServiceCompiler, expression: Expr, expected: Type, n
         compiler.error(f"value of type {expression.type} is not a member of {expected}", node)
     if expression.type.name == "union" and expected.name in {"int", "float"} and variants(expression.type):
         source = (
-            f'({expression.code}).as_ref().ok_or("expected a union value")?'
+            '__union_value.as_ref().ok_or("expected a union value")?'
             if nullable(expression.type)
-            else f"&({expression.code})"
+            else "__union_value"
         )
         if all(item.name in {"int", "float"} for item in variants(expression.type)):
             if expected.name == "float":
-                return Expr(
+                converted = (
                     f"if let Some(__value) = ({source}).downcast_ref::<f64>() {{ *__value }} "
                     f"else if let Some(__value) = ({source}).downcast_ref::<i64>() {{ *__value as f64 }} "
-                    'else { return Err("numeric union mismatch".into()); }',
-                    expected,
+                    'else { return Err("numeric union mismatch".into()); }'
                 )
+                return Expr(f"{{ let __union_value = &({expression.code}); {converted} }}", expected)
             if all(item.name == "int" for item in variants(expression.type)):
                 return Expr(
                     f'(*({source}).downcast_ref::<i64>().ok_or("union type mismatch")?).clone()',
@@ -172,9 +173,9 @@ def field(compiler: ServiceCompiler, expression: Expr, name: str, node: ast.AST)
     if expression.type.name != "union":
         return None
     source = (
-        f'({expression.code}).as_ref().ok_or("expected a union value")?'
+        '__union_value.as_ref().ok_or("expected a union value")?'
         if nullable(expression.type)
-        else f"&({expression.code})"
+        else "__union_value"
     )
     selected = []
     result = None
@@ -192,7 +193,7 @@ def field(compiler: ServiceCompiler, expression: Expr, name: str, node: ast.AST)
     output = 'Err("union has no matching record field")'
     for item in reversed(selected):
         output = (
-            f"if let Some(__value) = ({source}).downcast_ref::<{item.rust()}>() {{ "
+            f"if let Some(__value) = __union_source.downcast_ref::<{item.rust()}>() {{ "
             f"Ok(__value.{name}{suffix}) }} else {{ {output} }}"
         )
-    return Expr(f"({output})?", result)
+    return Expr(f"({{ let __union_value = &({expression.code}); let __union_source = {source}; {output} }})?", result)

@@ -137,6 +137,24 @@ def value() -> int:
     assert project.stdlib == {"argparse", "collections.abc", "dataclasses", "typing"}
 
 
+def test_type_checking_fallback_imports_are_not_loaded(tmp_path):
+    root = sources(
+        tmp_path,
+        {
+            "main.py": "import helper\n",
+            "helper.py": """from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from py2rust.stdlib import gzip_open
+else:
+    from missing import fallback
+""",
+        },
+    )
+    project = Project(root)
+    project.load("main")
+    assert set(project.modules) == {"main", "helper"}
+
+
 @pytest.mark.skipif(sys.version_info < (3, 12), reason="PEP 695 type aliases require Python 3.12")
 def test_type_alias_discovery(tmp_path):
     root = sources(tmp_path, {"main.py": "import helper\n", "helper.py": "type Identifier = int\n"})

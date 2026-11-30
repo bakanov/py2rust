@@ -73,6 +73,8 @@ METHODS = {
     ("builtins.int", "flush"): _replacement("typing.TextIO.flush", "stream_flush", "standard"),
     ("builtins.int", "readline"): _replacement("typing.TextIO.readline", "stream_readline", "standard"),
     ("py2rust.stdlib.Random", "random"): _replacement("random.Random.random", "random_random", "standard"),
+    ("py2rust.stdlib.Random", "getstate"): _replacement("random.Random.getstate", "random_getstate", "standard"),
+    ("py2rust.stdlib.Random", "setstate"): _replacement("random.Random.setstate", "random_setstate", "standard"),
     ("py2rust.stdlib.Random", "randrange"): Replacement(
         "random.Random.randrange",
         "random_randrange",

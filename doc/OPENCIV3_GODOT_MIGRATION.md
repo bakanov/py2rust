@@ -2,24 +2,26 @@
 
 ## Purpose and current baseline
 
-This plan extends the working native console work to the complete Godot game. It is
-an implementation plan, not a claim that the graphical game already runs.
+This plan extends the working native console work to the complete Godot game. A
+playable graphical development shell now runs, but it is not yet the complete
+OpenCiv3 application.
 
 Verified baseline:
 
-- The reduced engine and the real `ConsoleSession.execute()` command interpreter
-  compile and run as native Rust.
-- The native console founds Rome, grows it to population 2, discovers Pottery, and
-  completes ten turns in about five seconds.
-- The current console dependency closure has 113 modules with no lowering
-  blockers. The smaller campaign has 104.
-- `PythonGame.py` currently fails project discovery at its first `py4godot`
-  import. No graphical gameplay milestone has been reached.
-- The new `py2rust.godot` generator now emits the ten consolidated native files,
-  a compilable GDExtension shell, native mappings, and initial bounded helpers.
-  Its Rust tests pass, but Godot scenes are not yet connected to these nodes.
-- Python and native gameplay are not yet identical. Autonomous expansion and
-  some production/economic behavior still differ.
+- The real `ConsoleSession.execute()` interpreter compiles into a native Rust
+  GDExtension. The release scene reaches turn 10 in about six seconds.
+- Godot 4.7.2 renders terrain, fog, cities, units, and a minimap. Mouse selection,
+  movement, pan/zoom, keyboard actions, and readable status updates work.
+- Production, research, economy, worker jobs, advisors, government/contact
+  reports, ordinary turns, and a command palette use the transpiled engine.
+- New-game civilization and difficulty selection work. Deterministic checkpoints
+  preserve commands, civilization, and difficulty across processes.
+- The generated project contains 53 reproducible files; generator and native
+  crate tests pass. Release-library paths are preserved during regeneration.
+- Python and native gameplay are not yet identical. Autonomous expansion,
+  long-campaign performance, full dialogs, BIQ/SAV support, and
+  Python-compatible saves remain incomplete. A focused native combat smoke
+  defeats and removes a barbarian, but full war/combat parity is unverified.
 
 The exact action for every additional file is in
 [OPENCIV3_GODOT_FILE_PLAN.md](OPENCIV3_GODOT_FILE_PLAN.md). For failure
@@ -243,7 +245,10 @@ library callers.
 - Open the main menu and enter an empty gameplay scene with no Python process.
 
 Exit: Godot starts, native logging works, and a headless smoke confirms native
-node initialization and shutdown.
+node initialization and shutdown. The current GDScript autoload shims activate
+the original Python services synchronously only outside `--native`; the native
+shell runs without Python gameplay scripts, while the reference frontend keeps
+its audio node and catalog behavior.
 
 ### Milestone 3: map and core gameplay
 

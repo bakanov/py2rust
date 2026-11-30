@@ -92,7 +92,11 @@ def main_guard(node: ast.AST) -> bool:
 
 
 def type_checking_guard(node: ast.AST) -> bool:
-    return isinstance(node, ast.If) and not node.orelse and ast.unparse(node.test) == "TYPE_CHECKING"
+    return (
+        isinstance(node, ast.If)
+        and ast.unparse(node.test) == "TYPE_CHECKING"
+        and (not node.orelse or all(isinstance(child, (ast.Import, ast.ImportFrom)) for child in node.orelse))
+    )
 
 
 def assignment_names(target: ast.AST) -> list[str] | None:
