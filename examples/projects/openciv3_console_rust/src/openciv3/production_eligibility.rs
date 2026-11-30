@@ -30,18 +30,17 @@ pub(crate) fn can_train(
             !__container.contains(&__needle)
         } || (((unit).shield_cost < 1i64)
             || ({
-                let __boolean_123705970134096 = ((unit).abilities & 262144i64);
-                if (__boolean_123705970134096) != 0 {
-                    __boolean_123705970134096
+                let __boolean_950 = ((unit).abilities & 262144i64);
+                if (__boolean_950) != 0 {
+                    __boolean_950
                 } else {
                     {
-                        let __boolean_123705970133904 = ((&(&(game).scenario).options)
-                            .victory_flags
+                        let __boolean_949 = ((&(&(game).scenario).options).victory_flags
                             & (rt::int_lshift(1i64, 11i64)? | rt::int_lshift(1i64, 12i64)?));
-                        if (__boolean_123705970133904) != 0 {
+                        if (__boolean_949) != 0 {
                             ((unit).abilities & 536870912i64)
                         } else {
-                            __boolean_123705970133904
+                            __boolean_949
                         }
                     }
                 }
@@ -55,15 +54,15 @@ pub(crate) fn can_train(
         return Err("City is outside the map".to_string().into());
     }
     let mut water: bool = ({
-        let mut __comprehension_result_936: Vec<bool> = Vec::new();
-        let __comprehension_source_935 = (crate::openciv3::world::WorldMap__neighbors(
+        let mut __comprehension_result_952: Vec<bool> = Vec::new();
+        let __comprehension_source_951 = (crate::openciv3::world::WorldMap__neighbors(
             &(game).world,
-            &((*(center.clone()).as_ref().ok_or("expected a value")?).clone()),
+            (&center).as_ref().ok_or("expected a value")?,
         )?);
-        for tile in __comprehension_source_935.iter().cloned() {
-            __comprehension_result_936.push(crate::openciv3::hydrology::is_water(&tile)?);
+        for tile in __comprehension_source_951.into_iter() {
+            __comprehension_result_952.push(crate::openciv3::hydrology::is_water(&tile)?);
         }
-        __comprehension_result_936
+        __comprehension_result_952
     })
     .into_iter()
     .any(|__value| __value);
@@ -100,7 +99,7 @@ pub(crate) fn can_train(
     });
     let mut resources: indexmap::IndexMap<i64, i64> =
         crate::openciv3::trade_network::TradeNetwork__resources_available(
-            &((*(network).as_ref().ok_or("expected a value")?).clone()),
+            (&network).as_ref().ok_or("expected a value")?,
             city,
         )?;
 
@@ -124,10 +123,10 @@ pub(crate) fn can_train(
         return Ok(true);
     }
     Ok(!(({
-        let mut __comprehension_result_938: Vec<bool> = Vec::new();
-        let __comprehension_source_937 = (unit_upgrade_candidates(game, (city).owner, index)?);
-        for target in __comprehension_source_937.iter().cloned() {
-            __comprehension_result_938.push(
+        let mut __comprehension_result_954: Vec<bool> = Vec::new();
+        let __comprehension_source_953 = (unit_upgrade_candidates(game, (city).owner, index)?);
+        for target in __comprehension_source_953.into_iter() {
+            __comprehension_result_954.push(
                 ({
                     let __needle = (city).owner;
                     let __container = &({
@@ -140,7 +139,7 @@ pub(crate) fn can_train(
                 } && can_train__meets_requirements(&units, &known, water, &resources, target)?),
             );
         }
-        __comprehension_result_938
+        __comprehension_result_954
     })
     .into_iter()
     .any(|__value| __value)))
@@ -202,10 +201,10 @@ pub(crate) fn unit_upgrade_candidates(
             );
         }
         let mut targets: Vec<i64> = {
-            let mut __comprehension_result_940: Vec<i64> = Vec::new();
-            let __comprehension_source_939 =
-                ((*(branches.clone()).as_ref().ok_or("expected a value")?).clone());
-            for target in __comprehension_source_939.iter().cloned() {
+            let mut __comprehension_result_956: Vec<i64> = Vec::new();
+            let __comprehension_source_955 =
+                ((*(&branches).as_ref().ok_or("expected a value")?).clone());
+            for target in __comprehension_source_955.into_iter() {
                 if {
                     let __needle = owner;
                     let __container = &({
@@ -216,10 +215,10 @@ pub(crate) fn unit_upgrade_candidates(
                     .available_to;
                     __container.contains(&__needle)
                 } {
-                    __comprehension_result_940.push(target);
+                    __comprehension_result_956.push(target);
                 }
             }
-            __comprehension_result_940
+            __comprehension_result_956
         };
         if !(((targets).len() as i64) != 0i64) {
             break;
@@ -240,26 +239,26 @@ pub(crate) fn unit_upgrade_candidates(
         return Ok(std::collections::BTreeSet::new());
     }
     let mut grandchildren: std::collections::BTreeSet<i64> = {
-        let mut __comprehension_result_943: std::collections::BTreeSet<i64> =
+        let mut __comprehension_result_959: std::collections::BTreeSet<i64> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_941 = (rt::at(&links, index)?);
-        for direct in __comprehension_source_941.iter().cloned() {
-            let __comprehension_source_942 = (rt::at(&links, direct)?);
-            for target in __comprehension_source_942.iter().cloned() {
-                __comprehension_result_943.insert(target);
+        let __comprehension_source_957 = (rt::at(&links, index)?);
+        for direct in __comprehension_source_957.into_iter() {
+            let __comprehension_source_958 = (rt::at(&links, direct)?);
+            for target in __comprehension_source_958.into_iter() {
+                __comprehension_result_959.insert(target);
             }
         }
-        __comprehension_result_943
+        __comprehension_result_959
     };
     let mut siblings: std::collections::BTreeSet<i64> = {
-        let mut __comprehension_result_945: std::collections::BTreeSet<i64> =
+        let mut __comprehension_result_961: std::collections::BTreeSet<i64> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_944 = ((links.clone())
+        let __comprehension_source_960 = ((links.clone())
             .into_iter()
             .enumerate()
             .map(|(__index, __value)| (__index as i64 + 0i64, __value))
             .collect::<Vec<_>>());
-        for (target, upgrades) in __comprehension_source_944.iter().cloned() {
+        for (target, upgrades) in __comprehension_source_960.into_iter() {
             if ((target != index)
                 && !({
                     let __set_left = upgrades.clone();
@@ -272,10 +271,10 @@ pub(crate) fn unit_upgrade_candidates(
                 })
                 .is_empty())
             {
-                __comprehension_result_945.insert(target);
+                __comprehension_result_961.insert(target);
             }
         }
-        __comprehension_result_945
+        __comprehension_result_961
     };
     Ok({
         let __set_left = chain;
@@ -296,17 +295,17 @@ pub(crate) fn select_unit(
     allow_lesser_units: &Option<bool>,
 ) -> rt::Result<()> {
     if !({
-        let __call_946_0 = game;
-        let __call_946_1 = city;
-        let __call_946_2 = index;
-        let __call_946_3 = (*allow_lesser_units).clone();
-        let __call_946_default_4 = None;
+        let __call_962_0 = game;
+        let __call_962_1 = city;
+        let __call_962_2 = index;
+        let __call_962_3 = (*allow_lesser_units).clone();
+        let __call_962_default_4 = None;
         can_train(
-            __call_946_0,
-            __call_946_1,
-            __call_946_2,
-            __call_946_3,
-            __call_946_default_4,
+            __call_962_0,
+            __call_962_1,
+            __call_962_2,
+            __call_962_3,
+            __call_962_default_4,
         )
     }?) {
         return Err("Unit cannot be produced in this city".to_string().into());
@@ -355,14 +354,14 @@ pub(crate) fn can_build(
         return Ok(false);
     }
     let mut owned_cities: Vec<crate::openciv3::cities::City> = {
-        let mut __comprehension_result_948: Vec<crate::openciv3::cities::City> = Vec::new();
-        let __comprehension_source_947 = ((game).cities.clone());
-        for other in __comprehension_source_947.iter().cloned() {
+        let mut __comprehension_result_964: Vec<crate::openciv3::cities::City> = Vec::new();
+        let __comprehension_source_963 = (&(game).cities);
+        for other in __comprehension_source_963.iter() {
             if ((other).owner == (city).owner) {
-                __comprehension_result_948.push(other.clone());
+                __comprehension_result_964.push((*other).clone());
             }
         }
-        __comprehension_result_948
+        __comprehension_result_964
     };
     let mut local: Vec<crate::openciv3::cities::CityBuilding> =
         crate::openciv3::building_effects::effective_buildings(
@@ -374,12 +373,12 @@ pub(crate) fn can_build(
         )?;
     if (((building).spaceship_part < 0i64)
         && ({
-            let mut __comprehension_result_950: Vec<bool> = Vec::new();
-            let __comprehension_source_949 = (local.clone());
-            for item in __comprehension_source_949.iter().cloned() {
-                __comprehension_result_950.push(((item).building == index));
+            let mut __comprehension_result_966: Vec<bool> = Vec::new();
+            let __comprehension_source_965 = (&local);
+            for item in __comprehension_source_965.iter() {
+                __comprehension_result_966.push(((item).building == index));
             }
-            __comprehension_result_950
+            __comprehension_result_966
         })
         .into_iter()
         .any(|__value| __value))
@@ -387,14 +386,14 @@ pub(crate) fn can_build(
         return Ok(false);
     }
     let mut competing: bool = ({
-        let mut __comprehension_result_952: Vec<bool> = Vec::new();
-        let __comprehension_source_951 = (owned_cities.clone());
-        for other in __comprehension_source_951.iter().cloned() {
-            __comprehension_result_952.push(
+        let mut __comprehension_result_968: Vec<bool> = Vec::new();
+        let __comprehension_source_967 = (&owned_cities);
+        for other in __comprehension_source_967.iter() {
+            __comprehension_result_968.push(
                 (((other).id != (city).id) && ((other).producing_building.clone() == Some(index))),
             );
         }
-        __comprehension_result_952
+        __comprehension_result_968
     })
     .into_iter()
     .any(|__value| __value);
@@ -411,15 +410,15 @@ pub(crate) fn can_build(
     if ((flags & 536870912i64) != 0i64) {
         if (competing
             || ({
-                let mut __comprehension_result_955: Vec<bool> = Vec::new();
-                let __comprehension_source_953 = (owned_cities.clone());
-                for other in __comprehension_source_953.iter().cloned() {
-                    let __comprehension_source_954 = ((other).buildings.clone());
-                    for item in __comprehension_source_954.iter().cloned() {
-                        __comprehension_result_955.push(((item).building == index));
+                let mut __comprehension_result_971: Vec<bool> = Vec::new();
+                let __comprehension_source_969 = (&owned_cities);
+                for other in __comprehension_source_969.iter() {
+                    let __comprehension_source_970 = (&(other).buildings);
+                    for item in __comprehension_source_970.iter() {
+                        __comprehension_result_971.push(((item).building == index));
                     }
                 }
-                __comprehension_result_955
+                __comprehension_result_971
             })
             .into_iter()
             .any(|__value| __value))
@@ -439,10 +438,10 @@ pub(crate) fn can_build(
             __mapping.get(&__key).cloned().unwrap_or(__default)
         };
         let mut reserved: i64 = ({
-            let mut __comprehension_result_957: Vec<bool> = Vec::new();
-            let __comprehension_source_956 = (owned_cities.clone());
-            for other in __comprehension_source_956.iter().cloned() {
-                __comprehension_result_957.push(
+            let mut __comprehension_result_973: Vec<bool> = Vec::new();
+            let __comprehension_source_972 = (&owned_cities);
+            for other in __comprehension_source_972.iter() {
+                __comprehension_result_973.push(
                     (((other).id != (city).id)
                         && ((&(other).producing_building).is_some()
                             && (({
@@ -457,7 +456,7 @@ pub(crate) fn can_build(
                                 == part))),
                 );
             }
-            __comprehension_result_957
+            __comprehension_result_973
         })
         .into_iter()
         .map(|value| value as i64)
@@ -473,12 +472,12 @@ pub(crate) fn can_build(
             return Ok(false);
         }
         if !(({
-            let mut __comprehension_result_960: Vec<bool> = Vec::new();
-            let __comprehension_source_958 = (owned_cities.clone());
-            for other in __comprehension_source_958.iter().cloned() {
-                let __comprehension_source_959 = ((other).buildings.clone());
-                for item in __comprehension_source_959.iter().cloned() {
-                    __comprehension_result_960.push(
+            let mut __comprehension_result_976: Vec<bool> = Vec::new();
+            let __comprehension_source_974 = (&owned_cities);
+            for other in __comprehension_source_974.iter() {
+                let __comprehension_source_975 = (&(other).buildings);
+                for item in __comprehension_source_975.iter() {
+                    __comprehension_result_976.push(
                         ((({
                             let __source = &(rules).buildings;
                             let __key = (item).building;
@@ -500,7 +499,7 @@ pub(crate) fn can_build(
                     );
                 }
             }
-            __comprehension_result_960
+            __comprehension_result_976
         })
         .into_iter()
         .any(|__value| __value))
@@ -517,13 +516,13 @@ pub(crate) fn can_build(
     if ((building).required_building >= 0i64) {
         if ((building).number_of_required_buildings > 1i64) {
             let mut eligible_cities: i64 = ({
-                let mut __comprehension_result_964: Vec<bool> = Vec::new();
-                let __comprehension_source_961 = (owned_cities.clone());
-                for other in __comprehension_source_961.iter().cloned() {
-                    __comprehension_result_964.push(
+                let mut __comprehension_result_980: Vec<bool> = Vec::new();
+                let __comprehension_source_977 = (owned_cities.clone());
+                for other in __comprehension_source_977.into_iter() {
+                    __comprehension_result_980.push(
                         ({
-                            let mut __comprehension_result_963: Vec<bool> = Vec::new();
-                            let __comprehension_source_962 =
+                            let mut __comprehension_result_979: Vec<bool> = Vec::new();
+                            let __comprehension_source_978 =
                                 (crate::openciv3::building_effects::effective_buildings(
                                     &other,
                                     &(game).cities,
@@ -531,17 +530,17 @@ pub(crate) fn can_build(
                                     &(game).world,
                                     &rules,
                                 )?);
-                            for item in __comprehension_source_962.iter().cloned() {
-                                __comprehension_result_963
+                            for item in __comprehension_source_978.into_iter() {
+                                __comprehension_result_979
                                     .push(((item).building == (building).required_building));
                             }
-                            __comprehension_result_963
+                            __comprehension_result_979
                         })
                         .into_iter()
                         .any(|__value| __value),
                     );
                 }
-                __comprehension_result_964
+                __comprehension_result_980
             })
             .into_iter()
             .map(|value| value as i64)
@@ -551,13 +550,13 @@ pub(crate) fn can_build(
             }
         } else {
             if !(({
-                let mut __comprehension_result_966: Vec<bool> = Vec::new();
-                let __comprehension_source_965 = (local.clone());
-                for item in __comprehension_source_965.iter().cloned() {
-                    __comprehension_result_966
+                let mut __comprehension_result_982: Vec<bool> = Vec::new();
+                let __comprehension_source_981 = (&local);
+                for item in __comprehension_source_981.iter() {
+                    __comprehension_result_982
                         .push(((item).building == (building).required_building));
                 }
-                __comprehension_result_966
+                __comprehension_result_982
             })
             .into_iter()
             .any(|__value| __value))
@@ -572,10 +571,10 @@ pub(crate) fn can_build(
         return Ok(false);
     }
     let mut armies: i64 = ({
-        let mut __comprehension_result_968: Vec<bool> = Vec::new();
-        let __comprehension_source_967 = ((game).units.clone());
-        for unit in __comprehension_source_967.iter().cloned() {
-            __comprehension_result_968.push(
+        let mut __comprehension_result_984: Vec<bool> = Vec::new();
+        let __comprehension_source_983 = ((game).units.clone());
+        for unit in __comprehension_source_983.into_iter() {
+            __comprehension_result_984.push(
                 (((unit).owner == (city).owner)
                     && ((({
                         let __source = &(rules).units;
@@ -601,7 +600,7 @@ pub(crate) fn can_build(
                                 != 0))),
             );
         }
-        __comprehension_result_968
+        __comprehension_result_984
     })
     .into_iter()
     .map(|value| value as i64)
@@ -622,34 +621,34 @@ pub(crate) fn can_build(
         )?)
     });
     let mut centers: std::collections::BTreeSet<(i64, i64)> = {
-        let mut __comprehension_result_970: std::collections::BTreeSet<(i64, i64)> =
+        let mut __comprehension_result_986: std::collections::BTreeSet<(i64, i64)> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_969 = ((game).cities.clone());
-        for other in __comprehension_source_969.iter().cloned() {
-            __comprehension_result_970.insert(((other).x, (other).y));
+        let __comprehension_source_985 = (&(game).cities);
+        for other in __comprehension_source_985.iter() {
+            __comprehension_result_986.insert(((other).x, (other).y));
         }
-        __comprehension_result_970
+        __comprehension_result_986
     };
     let mut owners: indexmap::IndexMap<i64, i64> = {
-        let mut __comprehension_result_972: indexmap::IndexMap<i64, i64> =
+        let mut __comprehension_result_988: indexmap::IndexMap<i64, i64> =
             indexmap::IndexMap::new();
-        let __comprehension_source_971 = ((game).cities.clone());
-        for other in __comprehension_source_971.iter().cloned() {
+        let __comprehension_source_987 = (&(game).cities);
+        for other in __comprehension_source_987.iter() {
             {
                 let (__key, __value) = ((other).id, (other).owner);
-                __comprehension_result_972.insert(__key, __value);
+                __comprehension_result_988.insert(__key, __value);
             }
         }
-        __comprehension_result_972
+        __comprehension_result_988
     };
     let mut workable: Vec<crate::openciv3::world::Tile> = {
-        let mut __comprehension_result_974: Vec<crate::openciv3::world::Tile> = Vec::new();
-        let __comprehension_source_973 = (crate::strategy::grid::within_rank(
+        let mut __comprehension_result_990: Vec<crate::openciv3::world::Tile> = Vec::new();
+        let __comprehension_source_989 = (crate::strategy::grid::within_rank(
             &((game).world.clone()),
             &((*(center.clone()).as_ref().ok_or("expected a value")?).clone()),
             crate::openciv3::rules::RuleCatalog__workable_rank(&rules)?,
         )?);
-        for tile in __comprehension_source_973.iter().cloned() {
+        for tile in __comprehension_source_989.into_iter() {
             if ({
                 let __needle = ((tile).x, (tile).y);
                 let __container = &centers;
@@ -666,31 +665,31 @@ pub(crate) fn can_build(
                 .cloned()
                 == Some((city).owner)))
             {
-                __comprehension_result_974.push(tile.clone());
+                __comprehension_result_990.push(tile.clone());
             }
         }
-        __comprehension_result_974
+        __comprehension_result_990
     };
     let mut resources: std::collections::BTreeSet<i64> = {
-        let mut __comprehension_result_976: std::collections::BTreeSet<i64> =
+        let mut __comprehension_result_992: std::collections::BTreeSet<i64> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_975 = ({
+        let __comprehension_source_991 = ({
             let __tuple_value = &(((building).required_resource1, (building).required_resource2));
             vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
         });
-        for value in __comprehension_source_975.iter().cloned() {
+        for value in __comprehension_source_991.into_iter() {
             if (value >= 0i64) {
-                __comprehension_result_976.insert(value);
+                __comprehension_result_992.insert(value);
             }
         }
-        __comprehension_result_976
+        __comprehension_result_992
     };
     if ((flags & 33554432i64) != 0
         && !((resources.clone()).is_subset(
             &({
-                let mut __comprehension_result_978: std::collections::BTreeSet<i64> =
+                let mut __comprehension_result_994: std::collections::BTreeSet<i64> =
                     std::collections::BTreeSet::new();
-                let __comprehension_source_977 = ({
+                let __comprehension_source_993 = ({
                     let mut __left: Vec<Option<crate::openciv3::world::Tile>> =
                         vec![center.clone()];
                     let __right: Vec<Option<crate::openciv3::world::Tile>> =
@@ -698,12 +697,12 @@ pub(crate) fn can_build(
                     __left.extend(__right);
                     __left
                 });
-                for tile in __comprehension_source_977.iter().cloned() {
-                    __comprehension_result_978.insert(
+                for tile in __comprehension_source_993.into_iter() {
+                    __comprehension_result_994.insert(
                         ((*(tile.clone()).as_ref().ok_or("expected a value")?).clone()).resource,
                     );
                 }
-                __comprehension_result_978
+                __comprehension_result_994
             }),
         )))
     {
@@ -735,7 +734,7 @@ pub(crate) fn can_build(
     });
     if !((resources).is_subset(
         &((crate::openciv3::trade_network::TradeNetwork__resources_available(
-            &((*(network).as_ref().ok_or("expected a value")?).clone()),
+            (&network).as_ref().ok_or("expected a value")?,
             city,
         )?)
         .into_keys()
@@ -756,9 +755,9 @@ pub(crate) fn can_build(
     }
     if (((*(requirements.clone()).as_ref().ok_or("expected a value")?).clone() & 67108864i64) != 0
         && !(crate::openciv3::hydrology::Hydrology__coastal(
-            &((*(hydro.clone()).as_ref().ok_or("expected a value")?).clone()),
+            (&hydro).as_ref().ok_or("expected a value")?,
             &(game).world,
-            &((*(center.clone()).as_ref().ok_or("expected a value")?).clone()),
+            (&center).as_ref().ok_or("expected a value")?,
         )?))
     {
         return Ok(false);
@@ -766,7 +765,7 @@ pub(crate) fn can_build(
     if (((*(requirements.clone()).as_ref().ok_or("expected a value")?).clone() & 32768i64) != 0
         && !(crate::openciv3::hydrology::river_edges(
             &(game).world,
-            &((*(center.clone()).as_ref().ok_or("expected a value")?).clone()),
+            (&center).as_ref().ok_or("expected a value")?,
         )? != 0i64))
     {
         return Ok(false);
@@ -774,13 +773,13 @@ pub(crate) fn can_build(
     if (((*(requirements.clone()).as_ref().ok_or("expected a value")?).clone() & 16384i64) != 0
         && !((crate::openciv3::hydrology::river_edges(
             &(game).world,
-            &((*(center.clone()).as_ref().ok_or("expected a value")?).clone()),
+            (&center).as_ref().ok_or("expected a value")?,
         )?) != 0
             || ({
-                let mut __comprehension_result_980: Vec<bool> = Vec::new();
-                let __comprehension_source_979 = (workable.clone());
-                for tile in __comprehension_source_979.iter().cloned() {
-                    __comprehension_result_980.push(
+                let mut __comprehension_result_996: Vec<bool> = Vec::new();
+                let __comprehension_source_995 = (workable.clone());
+                for tile in __comprehension_source_995.into_iter() {
+                    __comprehension_result_996.push(
                         ((crate::openciv3::hydrology::river_edges(&(game).world, &tile)?) != 0
                             || {
                                 let __needle = ((tile).x, (tile).y);
@@ -793,7 +792,7 @@ pub(crate) fn can_build(
                             }),
                     );
                 }
-                __comprehension_result_980
+                __comprehension_result_996
             })
             .into_iter()
             .any(|__value| __value)))
@@ -812,9 +811,9 @@ pub(crate) fn can_build(
     if (((*(requirements.clone()).as_ref().ok_or("expected a value")?).clone() & 2048i64) != 0
         && ((crate::openciv3::cities::City__size(city)? > (limits).maximum_level1_city_size)
             || crate::openciv3::hydrology::Hydrology__fresh_access(
-                &((*(hydro).as_ref().ok_or("expected a value")?).clone()),
+                (&hydro).as_ref().ok_or("expected a value")?,
                 &(game).world,
-                &((*(center).as_ref().ok_or("expected a value")?).clone()),
+                (&center).as_ref().ok_or("expected a value")?,
             )?))
     {
         return Ok(false);
@@ -839,10 +838,10 @@ pub(crate) fn can_build(
                 2i64,
             )?)
             || ({
-                let mut __comprehension_result_982: Vec<i64> = Vec::new();
-                let __comprehension_source_981 = (local.clone());
-                for item in __comprehension_source_981.iter().cloned() {
-                    __comprehension_result_982.push(
+                let mut __comprehension_result_998: Vec<i64> = Vec::new();
+                let __comprehension_source_997 = (&local);
+                for item in __comprehension_source_997.iter() {
+                    __comprehension_result_998.push(
                         (({
                             let __source = &(rules).buildings;
                             let __key = (item).building;
@@ -852,7 +851,7 @@ pub(crate) fn can_build(
                             & 1i64),
                     );
                 }
-                __comprehension_result_982
+                __comprehension_result_998
             })
             .into_iter()
             .any(|__value| __value != 0))
@@ -893,16 +892,16 @@ pub(crate) fn can_train__meets_requirements(
         __container.contains(&__needle)
     }) && ((((candidate).domain != 1i64) || water)
         && ({
-            let mut __comprehension_result_984: Vec<bool> = Vec::new();
-            let __comprehension_source_983 = ((candidate).required_resources.clone());
-            for resource in __comprehension_source_983.iter().cloned() {
-                __comprehension_result_984.push({
+            let mut __comprehension_result_1000: Vec<bool> = Vec::new();
+            let __comprehension_source_999 = (&(candidate).required_resources);
+            for resource in __comprehension_source_999.iter().copied() {
+                __comprehension_result_1000.push({
                     let __needle = resource;
                     let __container = resources;
                     __container.contains_key(&__needle)
                 });
             }
-            __comprehension_result_984
+            __comprehension_result_1000
         })
         .into_iter()
         .all(|__value| __value))))

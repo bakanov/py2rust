@@ -1,46 +1,46 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct GovernmentRelation {
-    pub(crate) can_bribe: bool,
-    pub(crate) bribery_modifier: i64,
-    pub(crate) resistance_modifier: i64,
+pub struct GovernmentRelation {
+    pub can_bribe: bool,
+    pub bribery_modifier: i64,
+    pub resistance_modifier: i64,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct Government {
-    pub(crate) name: String,
-    pub(crate) civilopedia_entry: String,
-    pub(crate) default_type: bool,
-    pub(crate) transition_type: bool,
-    pub(crate) requires_maintenance: bool,
-    pub(crate) toggle_1: i64,
-    pub(crate) tile_penalty: bool,
-    pub(crate) trade_bonus: bool,
-    pub(crate) ruler_titles: Vec<(String, String)>,
-    pub(crate) corruption: i64,
-    pub(crate) immune_to: i64,
-    pub(crate) diplomats_are: i64,
-    pub(crate) spies_are: i64,
-    pub(crate) relations: Vec<GovernmentRelation>,
-    pub(crate) hurrying: i64,
-    pub(crate) assimilation_chance: i64,
-    pub(crate) draft_limit: i64,
-    pub(crate) military_police_limit: i64,
-    pub(crate) ruler_title_pairs_used: i64,
-    pub(crate) prerequisite: i64,
-    pub(crate) science_rate_cap: i64,
-    pub(crate) worker_rate: i64,
-    pub(crate) toggle_2: i64,
-    pub(crate) toggle_3: i64,
-    pub(crate) free_units: i64,
-    pub(crate) free_units_per_town: i64,
-    pub(crate) free_units_per_city: i64,
-    pub(crate) free_units_per_metropolis: i64,
-    pub(crate) unit_cost: i64,
-    pub(crate) war_weariness: i64,
-    pub(crate) xenophobic: bool,
-    pub(crate) force_resettle: bool,
+pub struct Government {
+    pub name: String,
+    pub civilopedia_entry: String,
+    pub default_type: bool,
+    pub transition_type: bool,
+    pub requires_maintenance: bool,
+    pub toggle_1: i64,
+    pub tile_penalty: bool,
+    pub trade_bonus: bool,
+    pub ruler_titles: Vec<(String, String)>,
+    pub corruption: i64,
+    pub immune_to: i64,
+    pub diplomats_are: i64,
+    pub spies_are: i64,
+    pub relations: Vec<GovernmentRelation>,
+    pub hurrying: i64,
+    pub assimilation_chance: i64,
+    pub draft_limit: i64,
+    pub military_police_limit: i64,
+    pub ruler_title_pairs_used: i64,
+    pub prerequisite: i64,
+    pub science_rate_cap: i64,
+    pub worker_rate: i64,
+    pub toggle_2: i64,
+    pub toggle_3: i64,
+    pub free_units: i64,
+    pub free_units_per_town: i64,
+    pub free_units_per_city: i64,
+    pub free_units_per_metropolis: i64,
+    pub unit_cost: i64,
+    pub war_weariness: i64,
+    pub xenophobic: bool,
+    pub force_resettle: bool,
 }
 
 // Python: openciv3/government_rules.py:50
@@ -61,10 +61,10 @@ pub(crate) fn Government__from_record(
         tile_penalty: (crate::openciv3::binary::Record__integer(record, 20i64)?) != 0,
         trade_bonus: (crate::openciv3::binary::Record__integer(record, 24i64)?) != 0,
         ruler_titles: ({
-            let mut __comprehension_result_254: Vec<(String, String)> = Vec::new();
-            let __comprehension_source_253 = ((0i64..4i64).collect::<Vec<i64>>());
-            for i in __comprehension_source_253.iter().cloned() {
-                __comprehension_result_254.push((
+            let mut __comprehension_result_260: Vec<(String, String)> = Vec::new();
+            let __comprehension_source_259 = ((0i64..4i64).collect::<Vec<i64>>());
+            for i in __comprehension_source_259.into_iter() {
+                __comprehension_result_260.push((
                     crate::openciv3::binary::Record__text(
                         record,
                         (124i64)
@@ -81,7 +81,7 @@ pub(crate) fn Government__from_record(
                     )?,
                 ));
             }
-            __comprehension_result_254
+            __comprehension_result_260
         })
         .iter()
         .cloned()
@@ -91,10 +91,10 @@ pub(crate) fn Government__from_record(
         diplomats_are: crate::openciv3::binary::Record__integer(record, 388i64)?,
         spies_are: crate::openciv3::binary::Record__integer(record, 392i64)?,
         relations: ({
-            let mut __comprehension_result_256: Vec<GovernmentRelation> = Vec::new();
-            let __comprehension_source_255 = ((0i64..count).collect::<Vec<i64>>());
-            for i in __comprehension_source_255.iter().cloned() {
-                __comprehension_result_256.push(GovernmentRelation {
+            let mut __comprehension_result_262: Vec<GovernmentRelation> = Vec::new();
+            let __comprehension_source_261 = ((0i64..count).collect::<Vec<i64>>());
+            for i in __comprehension_source_261.into_iter() {
+                __comprehension_result_262.push(GovernmentRelation {
                     can_bribe: (crate::openciv3::binary::Record__integer(
                         record,
                         (400i64)
@@ -115,7 +115,7 @@ pub(crate) fn Government__from_record(
                     )?,
                 });
             }
-            __comprehension_result_256
+            __comprehension_result_262
         })
         .iter()
         .cloned()

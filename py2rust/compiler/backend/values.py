@@ -26,3 +26,4 @@ class Expr:
     type: Type
     borrowed: bool = False
     result_call: str | None = None
+    consume: bool = False

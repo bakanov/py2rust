@@ -16,15 +16,15 @@ pub(crate) fn next_city_name(
         return Err("Civilization has no city names".to_string().into());
     }
     let mut used: std::collections::BTreeSet<String> = {
-        let mut __comprehension_result_998: std::collections::BTreeSet<String> =
+        let mut __comprehension_result_1017: std::collections::BTreeSet<String> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_997 = ((game).cities.clone());
-        for city in __comprehension_source_997.iter().cloned() {
+        let __comprehension_source_1016 = (&(game).cities);
+        for city in __comprehension_source_1016.iter() {
             if ((city).owner == owner) {
-                __comprehension_result_998.insert((city).name.clone());
+                __comprehension_result_1017.insert((city).name.clone());
             }
         }
-        __comprehension_result_998
+        __comprehension_result_1017
     };
     let mut cycle: i64 = 0i64;
     loop {

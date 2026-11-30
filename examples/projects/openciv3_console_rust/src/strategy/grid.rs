@@ -1,25 +1,25 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct GridPoint {
-    pub(crate) x: i64,
-    pub(crate) y: i64,
+pub struct GridPoint {
+    pub x: i64,
+    pub y: i64,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct DistanceMap {
-    pub(crate) width: i64,
-    pub(crate) height: i64,
-    pub(crate) wrap_x: bool,
-    pub(crate) wrap_y: bool,
+pub struct DistanceMap {
+    pub width: i64,
+    pub height: i64,
+    pub wrap_x: bool,
+    pub wrap_y: bool,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct GridMap {
-    pub(crate) width: i64,
-    pub(crate) height: i64,
-    pub(crate) wrap_x: bool,
-    pub(crate) wrap_y: bool,
+pub struct GridMap {
+    pub width: i64,
+    pub height: i64,
+    pub wrap_x: bool,
+    pub wrap_y: bool,
 }
 
 // Python: strategy/grid.py:51
@@ -181,26 +181,26 @@ pub(crate) fn within_rank(
                 !__container.contains(&__needle)
             } && (rank_distance(
                 &({
-                    let __structural_value = (*world).clone();
+                    let __structural_value = world;
                     DistanceMap {
-                        width: (__structural_value).width.clone(),
-                        height: (__structural_value).height.clone(),
-                        wrap_x: (__structural_value).wrap_x.clone(),
-                        wrap_y: (__structural_value).wrap_y.clone(),
+                        width: (__structural_value).width,
+                        height: (__structural_value).height,
+                        wrap_x: (__structural_value).wrap_x,
+                        wrap_y: (__structural_value).wrap_y,
                     }
                 }),
                 &({
-                    let __structural_value = (*center).clone();
+                    let __structural_value = center;
                     GridPoint {
-                        x: (__structural_value).x.clone(),
-                        y: (__structural_value).y.clone(),
+                        x: (__structural_value).x,
+                        y: (__structural_value).y,
                     }
                 }),
                 &({
-                    let __structural_value = tile.clone();
+                    let __structural_value = &tile;
                     GridPoint {
-                        x: (__structural_value).x.clone(),
-                        y: (__structural_value).y.clone(),
+                        x: (__structural_value).x,
+                        y: (__structural_value).y,
                     }
                 }),
             )? <= rank))

@@ -62,7 +62,15 @@ class MemoryPlan:
         return frozenset(item.function for item in self.functions if item.nonmutating)
 
 
-def value_type(typ: ir.ValueType) -> bool:
+def value_type(
+    typ: ir.ValueType,
+    records: dict[str, tuple[ir.ValueType, ...]] | None = None,
+    seen: frozenset[str] = frozenset(),
+) -> bool:
+    if records is not None and typ.name in records:
+        if typ.name in seen:
+            return True
+        return all(value_type(field, records, seen | {typ.name}) for field in records[typ.name])
     return typ.name in {
         "None",
         "builtins.int",
@@ -75,15 +83,19 @@ def value_type(typ: ir.ValueType) -> bool:
         "builtins.set",
         "builtins.tuple",
         "tuple",
+        "optional",
+        "union",
         "py2rust.stdlib.Json",
-    } and all(value_type(argument) for argument in typ.arguments)
+    } and all(value_type(argument, records, seen) for argument in typ.arguments)
 
 
-def expression_blocker(expression: ir.Expression, known: set[str]) -> ProofBlocker | None:
-    if not value_type(expression.type):
+def expression_blocker(
+    expression: ir.Expression, known: set[str], records: dict[str, tuple[ir.ValueType, ...]] | None = None
+) -> ProofBlocker | None:
+    if not value_type(expression.type, records):
         return ProofBlocker("unsupported_value_type", expression.source, expression.type.name)
     for operand in expression.operands:
-        blocker = expression_blocker(operand, known)
+        blocker = expression_blocker(operand, known, records)
         if blocker is not None:
             return blocker
     if stable_string_method(expression):
@@ -91,7 +103,7 @@ def expression_blocker(expression: ir.Expression, known: set[str]) -> ProofBlock
     if expression.operation == "runtime_call" and expression.value in RUNTIME_VALUE_READERS:
         return None
     if expression.operation == "call":
-        if expression.value in known or expression.value == "builtins.len":
+        if expression.value in known or expression.value in {"builtins.len", "builtins.abs"}:
             return None
         return ProofBlocker("unproven_callee", expression.source, str(expression.value))
     if expression.operation not in {
@@ -102,12 +114,15 @@ def expression_blocker(expression: ir.Expression, known: set[str]) -> ProofBlock
         "short_circuit",
         "compare_chain",
         "conditional",
+        "construct",
         "list",
         "tuple",
         "dict",
         "set",
         "index",
         "slice",
+        "field",
+        "enum_member",
         "json_coerce",
         "json_object",
         "json_array_literal",
@@ -116,34 +131,38 @@ def expression_blocker(expression: ir.Expression, known: set[str]) -> ProofBlock
     return None
 
 
-def block_blocker(statements: tuple[ir.Statement, ...], known: set[str]) -> ProofBlocker | None:
+def block_blocker(
+    statements: tuple[ir.Statement, ...], known: set[str], records: dict[str, tuple[ir.ValueType, ...]] | None = None
+) -> ProofBlocker | None:
     for statement in statements:
         if statement.operation not in {"assign", "return", "expression", "if", "assert", "pass"}:
             return ProofBlocker("unsupported_statement", statement.source, statement.operation)
         if statement.handlers:
             return ProofBlocker("exception_region", statement.source, statement.operation)
         for expression in statement.expressions:
-            blocker = expression_blocker(expression, known)
+            blocker = expression_blocker(expression, known, records)
             if blocker is not None:
                 return blocker
         for block in statement.blocks:
-            blocker = block_blocker(block, known)
+            blocker = block_blocker(block, known, records)
             if blocker is not None:
                 return blocker
     return None
 
 
-def function_blocker(function: ir.Function, known: set[str]) -> ProofBlocker | None:
-    if not value_type(function.result):
+def function_blocker(
+    function: ir.Function, known: set[str], records: dict[str, tuple[ir.ValueType, ...]] | None = None
+) -> ProofBlocker | None:
+    if not value_type(function.result, records):
         return ProofBlocker("unsupported_result_type", function.source, function.result.name)
     for parameter in function.parameters:
-        if not value_type(parameter.type):
+        if not value_type(parameter.type, records):
             return ProofBlocker("unsupported_parameter_type", function.source, parameter.name)
-    return block_blocker(function.body, known)
+    return block_blocker(function.body, known, records)
 
 
 def evaluation_facts(
-    modules: tuple[ir.Module, ...], known: set[str]
+    modules: tuple[ir.Module, ...], known: set[str], records: dict[str, tuple[ir.ValueType, ...]] | None = None
 ) -> tuple[tuple[ir.Expression, EvaluationProof], ...]:
     """Prove argument evaluation stable without guessing from reconstructed AST.
 
@@ -160,6 +179,7 @@ def evaluation_facts(
         "short_circuit",
         "compare_chain",
         "conditional",
+        "construct",
         "list",
         "tuple",
         "dict",
@@ -182,10 +202,18 @@ def evaluation_facts(
         if expression.operation == "runtime_call":
             supported = expression.value in RUNTIME_VALUE_READERS
         if expression.operation == "call":
-            supported = expression.value in known or (
-                expression.value == "builtins.len"
-                and len(expression.operands) == 1
-                and value_type(expression.operands[0].type)
+            supported = (
+                expression.value in known
+                or (
+                    expression.value == "builtins.len"
+                    and len(expression.operands) == 1
+                    and value_type(expression.operands[0].type, records)
+                )
+                or (
+                    expression.value == "builtins.abs"
+                    and len(expression.operands) == 1
+                    and expression.operands[0].type.name in {"builtins.int", "builtins.float"}
+                )
             )
         if blocker is None and not supported:
             blocker = ProofBlocker(
@@ -226,22 +254,25 @@ def evaluation_facts(
 def analyze(modules: tuple[ir.Module, ...]) -> MemoryPlan:
     """Prove callees first; unresolved recursive components stay conservative."""
     functions = [function for module in modules for function in module.functions]
+    records = {
+        record.name: tuple(field.type for field in record.fields) for module in modules for record in module.records
+    }
     known: set[str] = set()
     changed = True
     while changed:
         changed = False
         for function in functions:
-            if function.name not in known and function_blocker(function, known) is None:
+            if function.name not in known and function_blocker(function, known, records) is None:
                 known.add(function.name)
                 changed = True
-    evaluations = evaluation_facts(modules, known)
+    evaluations = evaluation_facts(modules, known, records)
     return MemoryPlan(
         tuple(
             FunctionMemoryDecision(
                 function.name,
                 function.source,
                 function.name in known,
-                None if function.name in known else function_blocker(function, known),
+                None if function.name in known else function_blocker(function, known, records),
             )
             for function in functions
         ),

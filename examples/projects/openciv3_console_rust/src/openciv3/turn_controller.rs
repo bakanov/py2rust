@@ -1,39 +1,39 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct HumanTurn {
-    pub(crate) owner: i64,
-    pub(crate) turn: i64,
-    pub(crate) defeated: bool,
+pub struct HumanTurn {
+    pub owner: i64,
+    pub turn: i64,
+    pub defeated: bool,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct RoundAdvanced {
-    pub(crate) turn: i64,
-    pub(crate) year: i64,
-    pub(crate) players: Vec<crate::openciv3::turn_phases::PlayerRound>,
-    pub(crate) victory: Option<crate::openciv3::victory::VictoryResult>,
+pub struct RoundAdvanced {
+    pub turn: i64,
+    pub year: i64,
+    pub players: Vec<crate::openciv3::turn_phases::PlayerRound>,
+    pub victory: Option<crate::openciv3::victory::VictoryResult>,
 }
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct CivilizationMoved {
-    pub(crate) owner: i64,
-    pub(crate) units: Vec<crate::civ3_ai::civilization_ai::AIUnitTurn>,
-    pub(crate) declaration: Option<crate::openciv3::diplomacy_actions::WarDeclaration>,
+pub struct CivilizationMoved {
+    pub owner: i64,
+    pub units: Vec<crate::civ3_ai::civilization_ai::AIUnitTurn>,
+    pub declaration: Option<crate::openciv3::diplomacy_actions::WarDeclaration>,
 }
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct BarbariansMoved {
-    pub(crate) units: Vec<crate::civ3_ai::barbarian_ai::BarbarianTurn>,
+pub struct BarbariansMoved {
+    pub units: Vec<crate::civ3_ai::barbarian_ai::BarbarianTurn>,
 }
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct TurnController {
-    pub(crate) game: crate::openciv3::game_state::GameState,
-    pub(crate) rng: rt::Random,
-    pub(crate) ai: crate::civ3_ai::civilization_ai::CivilizationAI,
-    pub(crate) _human_turn: Option<HumanTurn>,
-    pub(crate) _pending_declaration: Option<crate::openciv3::diplomacy_actions::WarDeclaration>,
+pub struct TurnController {
+    pub game: crate::openciv3::game_state::GameState,
+    pub rng: rt::Random,
+    pub ai: crate::civ3_ai::civilization_ai::CivilizationAI,
+    pub _human_turn: Option<HumanTurn>,
+    pub _pending_declaration: Option<crate::openciv3::diplomacy_actions::WarDeclaration>,
 }
 
 // Python: openciv3/turn_controller.py:57
@@ -139,7 +139,10 @@ pub(crate) fn TurnController__advance(
             continue;
         }
         if !(crate::openciv3::players::Player__barbarian(&player)?) {
-            crate::openciv3::deal_lifecycle::expire_deals(&game, (player).civilization)?;
+            game =
+                (crate::openciv3::deal_lifecycle::expire_deals_state(game, (player).civilization)?)
+                    .0
+                    .clone();
         }
         if ((player).civilization == (game).human_player) {
             self_._human_turn = Some(HumanTurn {
@@ -157,11 +160,11 @@ pub(crate) fn TurnController__advance(
                 crate::openciv3::game_state::GameState,
                 Vec<crate::civ3_ai::barbarian_ai::BarbarianTurn>,
             ) = {
-                let __call_1274_0 = game.clone();
-                let __call_1274_1 = (self_).rng.clone();
+                let __call_1311_0 = game.clone();
+                let __call_1311_1 = (self_).rng.clone();
                 crate::civ3_ai::barbarian_ai::play_barbarian_turn_state(
-                    __call_1274_0,
-                    __call_1274_1,
+                    __call_1311_0,
+                    __call_1311_1,
                 )
             }?;
             self_.game = game;
@@ -174,17 +177,17 @@ pub(crate) fn TurnController__advance(
                 .get(&((player).civilization))
                 .cloned();
         let mut result: Box<dyn std::any::Any> = {
-            let __call_1275_0 = &mut (self_).ai;
-            let __call_1275_1 = &game;
-            let __call_1275_2 = (player).civilization;
-            let __call_1275_3 = (self_).rng.clone();
-            let __call_1275_default_4 = false;
+            let __call_1312_0 = &mut (self_).ai;
+            let __call_1312_1 = game;
+            let __call_1312_2 = (player).civilization;
+            let __call_1312_3 = (self_).rng.clone();
+            let __call_1312_default_4 = false;
             crate::civ3_ai::civilization_ai::CivilizationAI__play_turn(
-                __call_1275_0,
-                __call_1275_1,
-                __call_1275_2,
-                __call_1275_3,
-                __call_1275_default_4,
+                __call_1312_0,
+                __call_1312_1,
+                __call_1312_2,
+                __call_1312_3,
+                __call_1312_default_4,
             )
         }?;
         if (&(&(self_).ai).last_game).is_some() {
@@ -219,47 +222,51 @@ pub(crate) fn TurnController__advance(
             } else {
                 None
             });
-        if (&(if let Some(__value) =
-            (&(result)).downcast_ref::<Vec<crate::civ3_ai::civilization_ai::AIUnitTurn>>()
-        {
-            Box::new(__value.clone()) as Box<dyn std::any::Any>
-        } else {
+        if (&({
+            let __union_source = &(result);
             if let Some(__value) =
-                (&(result)).downcast_ref::<crate::civ3_ai::civilization_ai::AITradePause>()
+                __union_source.downcast_ref::<Vec<crate::civ3_ai::civilization_ai::AIUnitTurn>>()
             {
                 Box::new(__value.clone()) as Box<dyn std::any::Any>
             } else {
-                panic!("unsupported union value")
+                if let Some(__value) =
+                    __union_source.downcast_ref::<crate::civ3_ai::civilization_ai::AITradePause>()
+                {
+                    Box::new(__value.clone()) as Box<dyn std::any::Any>
+                } else {
+                    panic!("unsupported union value")
+                }
             }
         }))
             .is::<crate::civ3_ai::civilization_ai::AITradePause>()
         {
             self_._pending_declaration = declaration;
-            return Ok(
-                if let Some(__value) = (&(result)).downcast_ref::<HumanTurn>() {
-                    Box::new(__value.clone()) as Box<dyn std::any::Any>
-                } else {
-                    if let Some(__value) = (&(result)).downcast_ref::<CivilizationMoved>() {
+            return Ok({
+                let __union_value = &(result);
+                {
+                    let __union_source = __union_value;
+                    if let Some(__value) = __union_source.downcast_ref::<HumanTurn>() {
                         Box::new(__value.clone()) as Box<dyn std::any::Any>
                     } else {
-                        if let Some(__value) = (&(result)).downcast_ref::<BarbariansMoved>() {
+                        if let Some(__value) = __union_source.downcast_ref::<CivilizationMoved>() {
                             Box::new(__value.clone()) as Box<dyn std::any::Any>
                         } else {
-                            if let Some(__value) = (&(result)).downcast_ref::<RoundAdvanced>() {
+                            if let Some(__value) = __union_source.downcast_ref::<BarbariansMoved>()
+                            {
                                 Box::new(__value.clone()) as Box<dyn std::any::Any>
                             } else {
-                                if let Some(__value) = (&(result))
-                                    .downcast_ref::<crate::civ3_ai::civilization_ai::AITradePause>(
-                                ) {
+                                if let Some(__value) =
+                                    __union_source.downcast_ref::<RoundAdvanced>()
+                                {
                                     Box::new(__value.clone()) as Box<dyn std::any::Any>
                                 } else {
-                                    return Err("unsupported union value".into());
+                                    if let Some(__value) = __union_source.downcast_ref::<crate::civ3_ai::civilization_ai::AITradePause>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { return Err("unsupported union value".into()) }
                                 }
                             }
                         }
                     }
-                },
-            );
+                }
+            });
         }
         return Ok(Box::new(CivilizationMoved {
             owner: (player).civilization,
@@ -274,13 +281,13 @@ pub(crate) fn TurnController__advance(
         crate::openciv3::game_state::GameState,
         Vec<crate::openciv3::turn_phases::PlayerRound>,
     ) = {
-        let __call_1276_0 = game.clone();
-        let __call_1276_1 = (self_).rng.clone();
-        let __call_1276_default_2 = &None;
+        let __call_1313_0 = game.clone();
+        let __call_1313_1 = (self_).rng.clone();
+        let __call_1313_default_2 = &None;
         crate::openciv3::turn_phases::advance_economic_round_state(
-            __call_1276_0,
-            __call_1276_1,
-            __call_1276_default_2,
+            __call_1313_0,
+            __call_1313_1,
+            __call_1313_default_2,
         )
     }?;
     self_.game = game.clone();
@@ -315,7 +322,7 @@ pub(crate) fn TurnController__launch_human_spaceship(
 /// Require the presented turn token so duplicate UI commands cannot skip turns.
 // Python: openciv3/turn_controller.py:117
 pub(crate) fn TurnController__end_human_turn(
-    mut self_: TurnController,
+    mut self_: &mut TurnController,
     mut turn: i64,
 ) -> rt::Result<crate::openciv3::turn_phases::MovementEnd> {
     let mut waiting: Option<HumanTurn> = (self_)._human_turn.clone();
@@ -331,13 +338,13 @@ pub(crate) fn TurnController__end_human_turn(
         crate::openciv3::game_state::GameState,
         crate::openciv3::turn_phases::MovementEnd,
     ) = {
-        let __call_1277_0 = (self_).game.clone();
-        let __call_1277_1 = ((*(waiting).as_ref().ok_or("expected a value")?).clone()).owner;
-        let __call_1277_2 = (self_).rng.clone();
+        let __call_1314_0 = (self_).game.clone();
+        let __call_1314_1 = ((*(waiting).as_ref().ok_or("expected a value")?).clone()).owner;
+        let __call_1314_2 = (self_).rng.clone();
         crate::openciv3::turn_phases::end_player_movement_state(
-            __call_1277_0,
-            __call_1277_1,
-            __call_1277_2,
+            __call_1314_0,
+            __call_1314_1,
+            __call_1314_2,
         )
     }?;
     self_.game = updated_game;
@@ -362,17 +369,17 @@ pub(crate) fn TurnController__autoplay_human_turn(
             .into());
     }
     let mut result: Box<dyn std::any::Any> = {
-        let __call_1278_0 = &mut (self_).ai;
-        let __call_1278_1 = &(self_).game;
-        let __call_1278_2 = ((*(waiting).as_ref().ok_or("expected a value")?).clone()).owner;
-        let __call_1278_3 = (self_).rng.clone();
-        let __call_1278_4 = true;
+        let __call_1315_0 = &mut (self_).ai;
+        let __call_1315_1 = (self_).game.clone();
+        let __call_1315_2 = ((*(waiting).as_ref().ok_or("expected a value")?).clone()).owner;
+        let __call_1315_3 = (self_).rng.clone();
+        let __call_1315_4 = true;
         crate::civ3_ai::civilization_ai::CivilizationAI__play_turn(
-            __call_1278_0,
-            __call_1278_1,
-            __call_1278_2,
-            __call_1278_3,
-            __call_1278_4,
+            __call_1315_0,
+            __call_1315_1,
+            __call_1315_2,
+            __call_1315_3,
+            __call_1315_4,
         )
     }?;
     if (&(&(self_).ai).last_game).is_some() {
@@ -381,17 +388,20 @@ pub(crate) fn TurnController__autoplay_human_turn(
             .ok_or("expected a value")?)
         .clone();
     }
-    if (&(if let Some(__value) =
-        (&(result)).downcast_ref::<Vec<crate::civ3_ai::civilization_ai::AIUnitTurn>>()
-    {
-        Box::new(__value.clone()) as Box<dyn std::any::Any>
-    } else {
+    if (&({
+        let __union_source = &(result);
         if let Some(__value) =
-            (&(result)).downcast_ref::<crate::civ3_ai::civilization_ai::AITradePause>()
+            __union_source.downcast_ref::<Vec<crate::civ3_ai::civilization_ai::AIUnitTurn>>()
         {
             Box::new(__value.clone()) as Box<dyn std::any::Any>
         } else {
-            panic!("unsupported union value")
+            if let Some(__value) =
+                __union_source.downcast_ref::<crate::civ3_ai::civilization_ai::AITradePause>()
+            {
+                Box::new(__value.clone()) as Box<dyn std::any::Any>
+            } else {
+                panic!("unsupported union value")
+            }
         }
     }))
         .is::<crate::civ3_ai::civilization_ai::AITradePause>()
@@ -415,54 +425,69 @@ pub(crate) fn TurnController__respond_to_trade(
     let mut pending: Option<crate::civ3_ai::civilization_ai::AITradePause> =
         crate::civ3_ai::civilization_ai::CivilizationAI__pending_trade(&(self_).ai)?;
     if (pending).is_none() {
-        return Err("No human trade offer is pending".to_string().into());
+        return Err("No human trade offer is pending in the turn controller"
+            .to_string()
+            .into());
     }
     let mut owner: i64 = (((*(pending).as_ref().ok_or("expected a value")?).clone())
         .offer
         .clone())
     .proposer;
     let mut result: Box<dyn std::any::Any> = {
-        let __call_1279_0 = &mut (self_).ai;
-        let __call_1279_1 = &(self_).game;
-        let __call_1279_2 = accept;
+        let __call_1316_0 = &mut (self_).ai;
+        let __call_1316_1 = (self_).game.clone();
+        let __call_1316_2 = accept;
         crate::civ3_ai::civilization_ai::CivilizationAI__respond_to_trade(
-            __call_1279_0,
-            __call_1279_1,
-            __call_1279_2,
+            __call_1316_0,
+            __call_1316_1,
+            __call_1316_2,
         )
     }?;
-    if (&(if let Some(__value) =
-        (&(result)).downcast_ref::<Vec<crate::civ3_ai::civilization_ai::AIUnitTurn>>()
-    {
-        Box::new(__value.clone()) as Box<dyn std::any::Any>
-    } else {
+    if (&({
+        let __union_source = &(result);
         if let Some(__value) =
-            (&(result)).downcast_ref::<crate::civ3_ai::civilization_ai::AITradePause>()
+            __union_source.downcast_ref::<Vec<crate::civ3_ai::civilization_ai::AIUnitTurn>>()
         {
             Box::new(__value.clone()) as Box<dyn std::any::Any>
         } else {
-            panic!("unsupported union value")
+            if let Some(__value) =
+                __union_source.downcast_ref::<crate::civ3_ai::civilization_ai::AITradePause>()
+            {
+                Box::new(__value.clone()) as Box<dyn std::any::Any>
+            } else {
+                panic!("unsupported union value")
+            }
         }
     }))
         .is::<crate::civ3_ai::civilization_ai::AITradePause>()
     {
-        return Ok(
-            if let Some(__value) = (&(result)).downcast_ref::<CivilizationMoved>() {
-                Box::new(__value.clone()) as Box<dyn std::any::Any>
-            } else {
-                if let Some(__value) =
-                    (&(result)).downcast_ref::<crate::civ3_ai::civilization_ai::AITradePause>()
-                {
+        return Ok({
+            let __union_value = &(result);
+            {
+                let __union_source = __union_value;
+                if let Some(__value) = __union_source.downcast_ref::<CivilizationMoved>() {
                     Box::new(__value.clone()) as Box<dyn std::any::Any>
                 } else {
-                    return Err("unsupported union value".into());
+                    if let Some(__value) = __union_source
+                        .downcast_ref::<crate::civ3_ai::civilization_ai::AITradePause>(
+                    ) {
+                        Box::new(__value.clone()) as Box<dyn std::any::Any>
+                    } else {
+                        return Err("unsupported union value".into());
+                    }
                 }
-            },
-        );
+            }
+        });
     }
     let mut declaration: Option<crate::openciv3::diplomacy_actions::WarDeclaration> =
         (self_)._pending_declaration.clone();
     self_._pending_declaration = None;
+    if (&(&(self_).ai).last_game).is_some() {
+        self_.game = (*((&(self_).ai).last_game.clone())
+            .as_ref()
+            .ok_or("expected a value")?)
+        .clone();
+    }
     Ok(Box::new(CivilizationMoved {
         owner: owner,
         units: (*(&(result))

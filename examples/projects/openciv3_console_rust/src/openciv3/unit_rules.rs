@@ -1,45 +1,45 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct UnitPrototype {
-    pub(crate) name: String,
-    pub(crate) civilopedia_entry: String,
-    pub(crate) zone_of_control: bool,
-    pub(crate) bombard_strength: i64,
-    pub(crate) bombard_range: i64,
-    pub(crate) capacity: i64,
-    pub(crate) shield_cost: i64,
-    pub(crate) defense: i64,
-    pub(crate) icon: i64,
-    pub(crate) attack: i64,
-    pub(crate) operational_range: i64,
-    pub(crate) population_cost: i64,
-    pub(crate) rate_of_fire: i64,
-    pub(crate) movement: i64,
-    pub(crate) prerequisite: i64,
-    pub(crate) upgrade_to: i64,
-    pub(crate) required_resources: Vec<i64>,
-    pub(crate) abilities: i64,
-    pub(crate) strategies: i64,
-    pub(crate) available_to: Vec<i64>,
-    pub(crate) domain: i64,
-    pub(crate) other_strategy: i64,
-    pub(crate) hp_bonus: i64,
-    pub(crate) orders: i64,
-    pub(crate) bombard_effects: i64,
-    pub(crate) ignore_movement_cost: Vec<i64>,
-    pub(crate) require_support: bool,
-    pub(crate) enslave_result: i64,
-    pub(crate) stealth_targets: Vec<i64>,
-    pub(crate) create_craters: bool,
-    pub(crate) worker_strength: f64,
-    pub(crate) air_defense: i64,
-    pub(crate) animation_name: String,
-    pub(crate) animation_variants: Vec<(String, String)>,
-    pub(crate) icon_variants: Vec<(String, i64)>,
-    pub(crate) upgrade_branches: Option<Vec<i64>>,
-    pub(crate) worker_jobs: Option<std::collections::BTreeSet<i64>>,
-    pub(crate) unproducible: bool,
+pub struct UnitPrototype {
+    pub name: String,
+    pub civilopedia_entry: String,
+    pub zone_of_control: bool,
+    pub bombard_strength: i64,
+    pub bombard_range: i64,
+    pub capacity: i64,
+    pub shield_cost: i64,
+    pub defense: i64,
+    pub icon: i64,
+    pub attack: i64,
+    pub operational_range: i64,
+    pub population_cost: i64,
+    pub rate_of_fire: i64,
+    pub movement: i64,
+    pub prerequisite: i64,
+    pub upgrade_to: i64,
+    pub required_resources: Vec<i64>,
+    pub abilities: i64,
+    pub strategies: i64,
+    pub available_to: Vec<i64>,
+    pub domain: i64,
+    pub other_strategy: i64,
+    pub hp_bonus: i64,
+    pub orders: i64,
+    pub bombard_effects: i64,
+    pub ignore_movement_cost: Vec<i64>,
+    pub require_support: bool,
+    pub enslave_result: i64,
+    pub stealth_targets: Vec<i64>,
+    pub create_craters: bool,
+    pub worker_strength: f64,
+    pub air_defense: i64,
+    pub animation_name: String,
+    pub animation_variants: Vec<(String, String)>,
+    pub icon_variants: Vec<(String, i64)>,
+    pub upgrade_branches: Option<Vec<i64>>,
+    pub worker_jobs: Option<std::collections::BTreeSet<i64>>,
+    pub unproducible: bool,
 }
 
 // Python: openciv3/unit_rules.py:159
@@ -61,14 +61,14 @@ pub(crate) fn UnitPrototype__bombardment_range(self_: &UnitPrototype) -> rt::Res
 // Python: openciv3/unit_rules.py:167
 pub(crate) fn UnitPrototype__unique_civilization(self_: &UnitPrototype) -> rt::Result<Option<i64>> {
     let mut civilizations: Vec<i64> = ({
-        let mut __comprehension_result_244: Vec<i64> = Vec::new();
-        let __comprehension_source_243 = ((self_).available_to.clone());
-        for index in __comprehension_source_243.iter().cloned() {
+        let mut __comprehension_result_250: Vec<i64> = Vec::new();
+        let __comprehension_source_249 = (&(self_).available_to);
+        for index in __comprehension_source_249.iter().copied() {
             if (index != 0i64) {
-                __comprehension_result_244.push(index);
+                __comprehension_result_250.push(index);
             }
         }
-        __comprehension_result_244
+        __comprehension_result_250
     })
     .iter()
     .cloned()
@@ -112,9 +112,9 @@ pub(crate) fn UnitPrototype__from_record(
         prerequisite: crate::openciv3::binary::Record__integer(record, 116i64)?,
         upgrade_to: crate::openciv3::binary::Record__integer(record, 120i64)?,
         required_resources: ({
-            let mut __comprehension_result_246: Vec<i64> = Vec::new();
+            let mut __comprehension_result_252: Vec<i64> = Vec::new();
             let mut value: i64;
-            let __comprehension_source_245 = ({
+            let __comprehension_source_251 = ({
                 let __tuple_value = &((124i64, 128i64, 132i64));
                 vec![
                     __tuple_value.0.clone(),
@@ -122,16 +122,16 @@ pub(crate) fn UnitPrototype__from_record(
                     __tuple_value.2.clone(),
                 ]
             });
-            for offset in __comprehension_source_245.iter().cloned() {
+            for offset in __comprehension_source_251.into_iter() {
                 if ({
                     value = crate::openciv3::binary::Record__integer(record, offset)?;
                     value
                 } >= 0i64)
                 {
-                    __comprehension_result_246.push(value);
+                    __comprehension_result_252.push(value);
                 }
             }
-            __comprehension_result_246
+            __comprehension_result_252
         })
         .iter()
         .cloned()
@@ -145,14 +145,14 @@ pub(crate) fn UnitPrototype__from_record(
             "little",
         )?,
         available_to: ({
-            let mut __comprehension_result_248: Vec<i64> = Vec::new();
-            let __comprehension_source_247 = ((0i64..32i64).collect::<Vec<i64>>());
-            for index in __comprehension_source_247.iter().cloned() {
+            let mut __comprehension_result_254: Vec<i64> = Vec::new();
+            let __comprehension_source_253 = ((0i64..32i64).collect::<Vec<i64>>());
+            for index in __comprehension_source_253.into_iter() {
                 if ((available & rt::int_lshift(1i64, index)?) != 0i64) {
-                    __comprehension_result_248.push(index);
+                    __comprehension_result_254.push(index);
                 }
             }
-            __comprehension_result_248
+            __comprehension_result_254
         })
         .iter()
         .cloned()
@@ -166,18 +166,18 @@ pub(crate) fn UnitPrototype__from_record(
         )?,
         bombard_effects: crate::openciv3::binary::Record__integer(record, 188i64)?,
         ignore_movement_cost: ({
-            let mut __comprehension_result_250: Vec<i64> = Vec::new();
-            let __comprehension_source_249 = ((movement_flags.clone())
+            let mut __comprehension_result_256: Vec<i64> = Vec::new();
+            let __comprehension_source_255 = ((movement_flags.clone())
                 .into_iter()
                 .enumerate()
                 .map(|(__index, __value)| (__index as i64 + 0i64, __value as i64))
                 .collect::<Vec<_>>());
-            for (index, flag) in __comprehension_source_249.iter().cloned() {
+            for (index, flag) in __comprehension_source_255.into_iter() {
                 if ((flag & 1i64) != 0i64) {
-                    __comprehension_result_250.push(index);
+                    __comprehension_result_256.push(index);
                 }
             }
-            __comprehension_result_250
+            __comprehension_result_256
         })
         .iter()
         .cloned()
@@ -185,17 +185,17 @@ pub(crate) fn UnitPrototype__from_record(
         require_support: (crate::openciv3::binary::Record__integer(record, 206i64)? != 0i64),
         enslave_result: crate::openciv3::binary::Record__integer(record, 226i64)?,
         stealth_targets: ({
-            let mut __comprehension_result_252: Vec<i64> = Vec::new();
-            let __comprehension_source_251 = ((0i64..count).collect::<Vec<i64>>());
-            for i in __comprehension_source_251.iter().cloned() {
-                __comprehension_result_252.push(crate::openciv3::binary::Record__integer(
+            let mut __comprehension_result_258: Vec<i64> = Vec::new();
+            let __comprehension_source_257 = ((0i64..count).collect::<Vec<i64>>());
+            for i in __comprehension_source_257.into_iter() {
+                __comprehension_result_258.push(crate::openciv3::binary::Record__integer(
                     record,
                     (238i64)
                         .checked_add((4i64).checked_mul(i).ok_or("integer overflow")?)
                         .ok_or("integer overflow")?,
                 )?);
             }
-            __comprehension_result_252
+            __comprehension_result_258
         })
         .iter()
         .cloned()

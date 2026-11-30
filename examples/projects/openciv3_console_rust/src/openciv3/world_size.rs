@@ -1,14 +1,14 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct WorldSize {
-    pub(crate) optimal_cities: i64,
-    pub(crate) tech_rate: i64,
-    pub(crate) name: String,
-    pub(crate) height: i64,
-    pub(crate) civilization_distance: i64,
-    pub(crate) civilization_count: i64,
-    pub(crate) width: i64,
+pub struct WorldSize {
+    pub optimal_cities: i64,
+    pub tech_rate: i64,
+    pub name: String,
+    pub height: i64,
+    pub civilization_distance: i64,
+    pub civilization_count: i64,
+    pub width: i64,
 }
 
 // Python: openciv3/world_size.py:17

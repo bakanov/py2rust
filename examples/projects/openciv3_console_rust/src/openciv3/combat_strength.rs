@@ -1,7 +1,7 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
-pub(crate) enum CombatRole {
+pub enum CombatRole {
     ATTACK,
     DEFENSE,
     BOMBARD,
@@ -11,15 +11,15 @@ pub(crate) enum CombatRole {
 }
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct StrengthBonus {
-    pub(crate) description: String,
-    pub(crate) amount: f64,
+pub struct StrengthBonus {
+    pub description: String,
+    pub amount: f64,
 }
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct ImprovementDefense {
-    pub(crate) fortress: f64,
-    pub(crate) barricade: f64,
+pub struct ImprovementDefense {
+    pub fortress: f64,
+    pub barricade: f64,
 }
 
 // Python: openciv3/combat_strength.py:24
@@ -77,21 +77,21 @@ pub(crate) fn strength_bonuses(
         __container.contains(&__needle)
     } {
         let mut city_owners: indexmap::IndexMap<i64, i64> = {
-            let mut __comprehension_result_660: indexmap::IndexMap<i64, i64> =
+            let mut __comprehension_result_674: indexmap::IndexMap<i64, i64> =
                 indexmap::IndexMap::new();
-            let __comprehension_source_659 = ((game).cities.clone());
-            for city in __comprehension_source_659.iter().cloned() {
+            let __comprehension_source_673 = (&(game).cities);
+            for city in __comprehension_source_673.iter() {
                 {
                     let (__key, __value) = ((city).id, (city).owner);
-                    __comprehension_result_660.insert(__key, __value);
+                    __comprehension_result_674.insert(__key, __value);
                 }
             }
-            __comprehension_result_660
+            __comprehension_result_674
         };
         for mut radius in 0i64..3i64 {
             for mut tile in crate::strategy::grid::ring(
                 &(game).world,
-                &((*(location.clone()).as_ref().ok_or("expected a value")?).clone()),
+                (&location).as_ref().ok_or("expected a value")?,
                 radius,
                 true,
             )? {
@@ -236,7 +236,7 @@ pub(crate) fn strength_bonuses(
             )? == (*attack_from).clone())
                 && (crate::openciv3::hydrology::river_edges(
                     &(game).world,
-                    &((*(location.clone()).as_ref().ok_or("expected a value")?).clone()),
+                    (&location).as_ref().ok_or("expected a value")?,
                 )? & rt::int_lshift(1i64, index)?)
                     != 0)
             {
@@ -251,23 +251,22 @@ pub(crate) fn strength_bonuses(
         }
     }
     let mut city: Option<crate::openciv3::cities::City> = {
-        let __find_source_661 = (game).cities.clone();
-        let mut __find_result_661: Option<crate::openciv3::cities::City> = None;
-        for city in __find_source_661.iter().cloned() {
+        let __find_source_675 = &(game).cities;
+        let mut __find_result_675: Option<crate::openciv3::cities::City> = None;
+        for city in __find_source_675.iter() {
             if (((city).x, (city).y) == ((unit).x, (unit).y)) {
-                __find_result_661 = Some(city.clone());
+                __find_result_675 = Some((*city).clone());
                 break;
             }
         }
-        __find_result_661
+        __find_result_675
     };
     if (city).is_some() {
-        let mut town: bool = (crate::openciv3::cities::City__size(
-            &((*(city.clone()).as_ref().ok_or("expected a value")?).clone()),
-        )? <= (global_rules).maximum_level1_city_size);
-        if (crate::openciv3::cities::City__size(
-            &((*(city.clone()).as_ref().ok_or("expected a value")?).clone()),
-        )? > (global_rules).maximum_level2_city_size)
+        let mut town: bool =
+            (crate::openciv3::cities::City__size((&city).as_ref().ok_or("expected a value")?)?
+                <= (global_rules).maximum_level1_city_size);
+        if (crate::openciv3::cities::City__size((&city).as_ref().ok_or("expected a value")?)?
+            > (global_rules).maximum_level2_city_size)
         {
             {
                 result.push(StrengthBonus {
@@ -293,7 +292,7 @@ pub(crate) fn strength_bonuses(
             }
         }
         for mut item in crate::openciv3::building_effects::effective_buildings(
-            &((*(city).as_ref().ok_or("expected a value")?).clone()),
+            (&city).as_ref().ok_or("expected a value")?,
             &(game).cities,
             &(game).players,
             &(game).world,
@@ -338,25 +337,25 @@ pub(crate) fn combat_strength(
     let mut multiplier: f64 = (0.0f64).max(rt::finite(
         1.0f64
             + ({
-                let mut __comprehension_result_664: Vec<f64> = Vec::new();
-                let __comprehension_source_663 = ({
-                    let __call_662_0 = game;
-                    let __call_662_1 = unit;
-                    let __call_662_2 = role.clone();
-                    let __call_662_3 = attack_from;
-                    let __call_662_4 = (*improvements).clone();
+                let mut __comprehension_result_678: Vec<f64> = Vec::new();
+                let __comprehension_source_677 = ({
+                    let __call_676_0 = game;
+                    let __call_676_1 = unit;
+                    let __call_676_2 = role.clone();
+                    let __call_676_3 = attack_from;
+                    let __call_676_4 = (*improvements).clone();
                     strength_bonuses(
-                        __call_662_0,
-                        __call_662_1,
-                        __call_662_2,
-                        __call_662_3,
-                        __call_662_4,
+                        __call_676_0,
+                        __call_676_1,
+                        __call_676_2,
+                        __call_676_3,
+                        __call_676_4,
                     )
                 }?);
-                for bonus in __comprehension_source_663.iter().cloned() {
-                    __comprehension_result_664.push((bonus).amount);
+                for bonus in __comprehension_source_677.into_iter() {
+                    __comprehension_result_678.push((bonus).amount);
                 }
-                __comprehension_result_664
+                __comprehension_result_678
             })
             .into_iter()
             .sum::<f64>(),
@@ -379,9 +378,9 @@ pub(crate) fn top_defender(
     })
     .domain;
     let mut candidates: Vec<crate::openciv3::units::Unit> = {
-        let mut __comprehension_result_666: Vec<crate::openciv3::units::Unit> = Vec::new();
-        let __comprehension_source_665 = ((game).units.clone());
-        for unit in __comprehension_source_665.iter().cloned() {
+        let mut __comprehension_result_680: Vec<crate::openciv3::units::Unit> = Vec::new();
+        let __comprehension_source_679 = (&(game).units);
+        for unit in __comprehension_source_679.iter() {
             if ((((unit).x, (unit).y) == ((tile).x, (tile).y))
                 && (((unit).id != (attacker).id)
                     && ((&(unit).transported_by).is_none()
@@ -394,10 +393,10 @@ pub(crate) fn top_defender(
                             .domain
                                 == domain)))))
             {
-                __comprehension_result_666.push(unit.clone());
+                __comprehension_result_680.push((*unit).clone());
             }
         }
-        __comprehension_result_666
+        __comprehension_result_680
     };
     Ok('__extreme: {
         let __values = &candidates;
@@ -415,17 +414,17 @@ pub(crate) fn top_defender(
                 )?,
                 rt::finite(
                     {
-                        let __call_667_0 = game;
-                        let __call_667_1 = &unit;
-                        let __call_667_2 = CombatRole::DEFENSE;
-                        let __call_667_3 = improvements;
-                        let __call_667_default_3 = &None;
+                        let __call_681_0 = game;
+                        let __call_681_1 = &unit;
+                        let __call_681_2 = CombatRole::DEFENSE;
+                        let __call_681_3 = improvements;
+                        let __call_681_default_3 = &None;
                         combat_strength(
-                            __call_667_0,
-                            __call_667_1,
-                            __call_667_2,
-                            __call_667_default_3,
-                            __call_667_3,
+                            __call_681_0,
+                            __call_681_1,
+                            __call_681_2,
+                            __call_681_default_3,
+                            __call_681_3,
                         )
                     }? * (((unit).hit_points) as f64),
                 )?,
@@ -442,17 +441,17 @@ pub(crate) fn top_defender(
                     )?,
                     rt::finite(
                         {
-                            let __call_667_0 = game;
-                            let __call_667_1 = &unit;
-                            let __call_667_2 = CombatRole::DEFENSE;
-                            let __call_667_3 = improvements;
-                            let __call_667_default_3 = &None;
+                            let __call_681_0 = game;
+                            let __call_681_1 = &unit;
+                            let __call_681_2 = CombatRole::DEFENSE;
+                            let __call_681_3 = improvements;
+                            let __call_681_default_3 = &None;
                             combat_strength(
-                                __call_667_0,
-                                __call_667_1,
-                                __call_667_2,
-                                __call_667_default_3,
-                                __call_667_3,
+                                __call_681_0,
+                                __call_681_1,
+                                __call_681_2,
+                                __call_681_default_3,
+                                __call_681_3,
                             )
                         }? * (((unit).hit_points) as f64),
                     )?,

@@ -15,7 +15,7 @@
     "runtime/http_dates.rs": "f7d2d864b9a5863b06a6880ca7966f837fc66aa6599b854b8b54fc1cce51ad01",
     "runtime/integer_lookup.rs": "2c23600d5e8a03f2ee3a0b435a4485c67a5cdba1f0715b25fa51021922f96a6f",
     "runtime/json_output.rs": "1f9b688ba4862e220adbdcb3f60146cb450db082b31bd97b291ccfd09090f82f",
-    "runtime/lib.rs": "76ac2c46de7bd408acc5a621761b537817dab1e73ac64cc94cfbb14496031b5d",
+    "runtime/lib.rs": "38167f99f4db144e87728b0bfce2bf61feee4f9318f9fd36ce19dd8498d92030",
     "runtime/map_positions.rs": "ec68585d102daa0428c783302e7a896f51ceb75fa2f656e46f86a88b2f816a4e",
     "runtime/markup.rs": "5e3cf65dc9bcd91261205a7aed9c56bf7d37e45545b52da7411ac500fe959257",
     "runtime/memoization.rs": "10abe74c4c6ae03739ccbc7fc9c653f4360cfa35f0177041403c57a83bc1ea00",
@@ -25,7 +25,7 @@
     "runtime/python_ast.rs": "7f2389e6fec2d112876abda65403d53e37d30f1c4dcbebaaa57cb3ffb7897da9",
     "runtime/python_identifiers.rs": "5406e1478dc7d95b7d6c067734d63a6793eb7717d64ee75eb779a1fec9cd278e",
     "runtime/python_syntax.rs": "d21d38e91cd5c18f3b9ec89edd4dfc8f7a7b197920d20b6c2e34c1b47332e33c",
-    "runtime/random.rs": "7a2dc91435ef13483f77646b6ba0802b229cae4612c6ea1a2d310ccaa91e38fa",
+    "runtime/random.rs": "467a6583205e11edd35dd091c00cc72a510ccc567a387946ef7fbefb1e4a42c7",
     "runtime/rational.rs": "02293726c88065ba37b59477d187d5ae5737f16c3870d86cd36b0d0b6309369a",
     "runtime/regular_expressions.rs": "df4e7d104a7f3860f1176609f151f87986c65fa8e701bed4f02613a943ad1d93",
     "runtime/resources.rs": "b8c519eeac288f21ea8e63c591a4fa234e1eae13d52c91c2556332067d82b4d0",
@@ -39,100 +39,147 @@
     "runtime/unique_json.rs": "7ad7424ccbfa2b2ae881a7d3e8eb40b7f94271b405dcb1da88a6f94b733cd490",
     "runtime/unix.rs": "28a0fbace1f4ed0ae6388b999b5129e83cfb603aa659891c975b8815a3a4b609",
     "runtime/web.rs": "7bb123107df35de64ebd29bc9d07e360415e149ce44736f9adb162778ac98c79",
-    "src/civ/economy.rs": "510a8f94bc092679540be646de125272d88b61ae02c7c91f0743e51003738343",
+    "src/civ/economy.rs": "1123c3f78c55134dbb2fa8bc5bd5f06dd7c60ef68c3572c965b83297b083d698",
     "src/civ/mod.rs": "89a290db626fb379f094a08fee0d47f56575e950c0f58133422f21d8d7a58daf",
-    "src/civ3_ai/barbarian_ai.rs": "da8a2c16fbbcd7d9921ddeac756b4855f79a234166395a54da58f41af4c09edf",
-    "src/civ3_ai/civilization_ai.rs": "c7e94962e68cea1c8904ee5d42615fb63540181c45c6fc9c7d445d0c8c3392c5",
-    "src/civ3_ai/combat_ai.rs": "7f77949a6d9d3de19b181cbcc6aae64789afbb348483e8dd9c3462e1a89ee808",
-    "src/civ3_ai/defender_ai.rs": "7b69d31a54df55af2aa842c1f01e9be4c4f66655059b7088bc14a2fae6a97475",
-    "src/civ3_ai/economic_ai.rs": "ff0e50f13f01f377173c2509f802c4ae80ee865580f92cbac3ca294aa6897f25",
-    "src/civ3_ai/explorer_ai.rs": "104a91ccdcc640a584e3fcc2773e8cd96d6b758cd90981f182acd20f0c9be1a0",
-    "src/civ3_ai/mod.rs": "5e86d903d841af27d290fe9355287a9807df9e870608a134487658b24bfa8f51",
-    "src/civ3_ai/production_ai.rs": "1e3559ccac24f91ce923f705334077f17a960c9fcd0c62d991b99101fc3cf70b",
-    "src/civ3_ai/settler_ai.rs": "5b7aebcb0608d217e3cc45ce8244d9a232cb3debc3ce05ae9f45b7c7debe089e",
-    "src/civ3_ai/settler_locations.rs": "60a0bb14905d257440007a45ca6e789d9331ec7e13c6ce6ca6bbe4866f98db68",
-    "src/civ3_ai/strategic_ai.rs": "3a4cd349e770a3a35b2f6f43453721a08f454158bc96c3d748dd608ee363a948",
-    "src/civ3_ai/worker_ai.rs": "98d2ae34d3db468b18268a30cb36ab456ad6f9f6ae2417002da45bfe9ddc017d",
+    "src/civ3_ai/barbarian_ai.rs": "7681c1f2fad9be2ce898119c3674d91a3a02929e6d000b270782a5300852ec14",
+    "src/civ3_ai/civilization_ai.rs": "ce43febe5da31263846138372dbb82e3dc61efad50805a1671de788804da0a4f",
+    "src/civ3_ai/combat_ai.rs": "6e913924db793076fb93080630e54cd9b83842f4f62079c67e820046708d436d",
+    "src/civ3_ai/defender_ai.rs": "744afaffb8168fb99957aa2c743d437ab2ffa2a25d40da7017bbb391a2fe648d",
+    "src/civ3_ai/economic_ai.rs": "852a0a2f8c9f14769f5ccd65cb73e282ff8030a13df829b7c0fcdcb14315c52a",
+    "src/civ3_ai/explorer_ai.rs": "83a7f34c664c3c19f72734967cf4ec8b10428bef7d026ce098d37eed9e7050d7",
+    "src/civ3_ai/mod.rs": "5bf5c9c4304d7af2596db1f931fda2a852969732bc696f7eb21b0f30b6ea8698",
+    "src/civ3_ai/production_ai.rs": "1c32ff13d0499595aa5ff54aadd2c2444367580818ec75270b1ee20f866cd55b",
+    "src/civ3_ai/settler_ai.rs": "b92d9579554cfaabd1f7b36a8da1cdd63252382d1360df91d778c1603245ae31",
+    "src/civ3_ai/settler_locations.rs": "50de4997a406ae05c223fe71290df9e419828e76f1732c8f1689fa6ee481774c",
+    "src/civ3_ai/strategic_ai.rs": "7266bf27863876c856c781254c288748f422c1f28a4f019d06791c05b2b65b44",
+    "src/civ3_ai/worker_ai.rs": "08637e826203347e492337e56784d4b8aa2c85b566029092d9bdc855da1f29db",
     "src/civ3_console/mod.rs": "198879883ddcec77d8325dbb34a9fe04ded1d253cb93a95f56f52fa8bb62d4e9",
-    "src/civ3_console/native_campaign.rs": "d321e679cd761b05e676f07b27ccab80daa4bb63bea51d869195f3ea2b01e660",
+    "src/civ3_console/native_campaign.rs": "b670cdd03995ef6d8130083384c1d76ac08b8dbb8bd9340e52181b74be0169b5",
     "src/main.rs": "5a2fd86162eb9baec2d8e9be0cb467c1b02d2f84ed9f8f66f2992c4f598996f8",
-    "src/openciv3/air_missions.rs": "f758d602cae3c63368d316fd25ee808183e95783703928059f3d4f39dce54fff",
-    "src/openciv3/barbarian_spawning.rs": "4495273f36fc5984450f14c4d4ec930c266727a326a079f1f7af0ed8b8c0cd3c",
-    "src/openciv3/binary.rs": "e50dcb4fe9ccdbcabde96ede3df28c4ce53f217aff7c649e89b12ae0cf4155e1",
-    "src/openciv3/blast.rs": "be240d46b2633cc19e65dd23f8f7513e75563f2462c9e1a992385a9b1fcb8f7a",
-    "src/openciv3/bombardment.rs": "adb15a624a61f19dbe63b9b2d4af11978f564d7247566227402dc3cfa8fcfc1f",
-    "src/openciv3/borders.rs": "91be74855f065f01e908add5af4e988c37d8f60ef16726a16ad7abbc417c3cb3",
-    "src/openciv3/building_effects.rs": "36952c1cdc61b9c0fb567bd54e0f1c2b2bc7196262dfd1d9b57a17ef6d9dd06b",
-    "src/openciv3/building_rules.rs": "770599214617fa8210c518cd7a6de1ad3b36323541e0b38d79fe2ab05b7128c3",
-    "src/openciv3/calendar.rs": "16c4b14f7cd510b80b92779e324aa7b73a81df95db846b4769eaedb27222e713",
-    "src/openciv3/cities.rs": "f347327b626aa250a3c1edd2f5091c6254501628815078678fe7858d0f49f57a",
-    "src/openciv3/citizen_allocation.rs": "63e7baf41977db50c418dc432a13b4c22545ac8f77d6b383f9301f93ac3c8b25",
-    "src/openciv3/citizen_moods.rs": "57865ec1694680b7c4104635c7ed86f4c2d3d8d09179ee6171a1bf80c78cb8f4",
-    "src/openciv3/city_culture.rs": "ddd64743f0715f4145134ca4a90e83880b37bff3d2c8b3b515be1efa3899d922",
-    "src/openciv3/city_economy.rs": "74927f64520dd4ad0e9fdd605cb5063d2e15d6c3dea9a3e07f7fd979a12e8416",
-    "src/openciv3/city_founding.rs": "4ae70869a644528cfaebf24c86c8b00e4aab0d28cf413c0e302cd5626c9dc855",
-    "src/openciv3/city_growth.rs": "d975cdb2fbf08afa92bc085e5252de74bba696e4d10797985c9dd3df04543142",
-    "src/openciv3/city_lifecycle.rs": "a375a4705e7f7bb32fb8fbb93ad1d9eb59e7d177fb88a436c32b5f5ef1927624",
-    "src/openciv3/city_names.rs": "3109bdc114f551ad962560161d37f2aec61200c2b555d11c2573e30ec4a33450",
-    "src/openciv3/city_production.rs": "0eb377aebf3b5a0ca9d804eac073e78f0662645afd725292a7da26e25c85381f",
-    "src/openciv3/city_roads.rs": "dff42bdb5ba7a919f0a6ae6691ba6ce354b886c4f4e951f9448850306ff8c5d7",
-    "src/openciv3/combat.rs": "ee0aee8b31851d17f4bb35f14d6e5cccd3bb3147f97699977cb6588c5a7f4e68",
-    "src/openciv3/combat_strength.rs": "029009b1f8d16e996bd40e4dc542621f101cb10bf76fe00d15c18107c8613d14",
-    "src/openciv3/corruption.rs": "e66f6755da8cedfebaee8d9a3491c67d51d228dd763c0f73ddb496c1bb4b5fe6",
-    "src/openciv3/deal_lifecycle.rs": "1eff5eecfad9f3e78c77cabd9692d422604291fdd5ce3b0f0d21d7b2fa19f838",
-    "src/openciv3/diplomacy.rs": "31ab7ca0f443ebf293f53a5c3ab7f46340d07fb6235d101304d0b94d3a41d6da",
-    "src/openciv3/diplomacy_actions.rs": "0618c5047442010f87fb28135f9915700136b417da4cce6b5a53b2664a3dcf70",
-    "src/openciv3/game_state.rs": "fbc6a3175ad8fd321b3b31582fdb1b727683bfc02c32e0b46793ef46ffbb7b5d",
-    "src/openciv3/global_rules.rs": "7ee11029e557a26e5b1a48ff59dba09606d50623a3084ad0e2f58b0fe26a8ff0",
-    "src/openciv3/government_rules.rs": "49684cfe41dbbb5108a991edab15930758ba663942c5fe88d58492a635735363",
-    "src/openciv3/history.rs": "118153f99a5655f88d8a5c07be4e411d0df3879c50c80fba5a33ae501ebb1bee",
-    "src/openciv3/hydrology.rs": "dc22ac9d4bdee15126e21915bd1d8b1ebd7f63976bfe846dc3d5aa4a12843391",
-    "src/openciv3/inflows.rs": "8b2c1cecec41328bd79b6a5b906e65af80f6b33a80ee3843de35187aa2d4b9f5",
+    "src/native/native/advisor_nodes.rs": "547f02a00f8f60a2a3966628ff686da22f8334e781b43e3e2150de2f1ce0ad23",
+    "src/native/native/binary.rs": "e4b23bfc803c35f172746bd19cced0c32ac3a4f31603cee6e1eecd2bd18758f6",
+    "src/native/native/config_native.rs": "c6fd37eb6f7b9c6dccbee5006777a0b1d95abfed5b865d3da52b1c8d70858c4f",
+    "src/native/native/engine/runtime/src/byte_buffers.rs": "cabe0f63bd1ae605bf0dccfccb5bdcb85ba232de42fc84a233b07593c73a3bc0",
+    "src/native/native/engine/runtime/src/casefold.rs": "51b864b9eb766bb5e7f7fe592de728267d565579a038df9628c20258ffa65efc",
+    "src/native/native/engine/runtime/src/compression.rs": "79d72ef593934e241965b363a5d862c98bfdc8d2c94f6783f504025a76adf813",
+    "src/native/native/engine/runtime/src/filesystem.rs": "2188c16c593da9ec1809a80760161f64ee36264028fcf03e8534e0dc6945a8ba",
+    "src/native/native/engine/runtime/src/float_text.rs": "3f41e4f669a53f0b15f8292ed15cafcc3eff56f666a0b5950e293f05e3a49210",
+    "src/native/native/engine/runtime/src/gzip.rs": "b43aa8c50fcaea5e9a0b123226430e9a8f8964ed6138da48e21f4a74ad79ce49",
+    "src/native/native/engine/runtime/src/heaps.rs": "a4b44e8ffd38f983962bd1bb104661f7b942f206905adc21e01484f0d53d7eef",
+    "src/native/native/engine/runtime/src/http.rs": "1eed711346bb275147863bae6dc1d7e9c029e5eb7cf0b08e9e581f410dffdc2c",
+    "src/native/native/engine/runtime/src/http_dates.rs": "f7d2d864b9a5863b06a6880ca7966f837fc66aa6599b854b8b54fc1cce51ad01",
+    "src/native/native/engine/runtime/src/integer_lookup.rs": "2c23600d5e8a03f2ee3a0b435a4485c67a5cdba1f0715b25fa51021922f96a6f",
+    "src/native/native/engine/runtime/src/json_output.rs": "1f9b688ba4862e220adbdcb3f60146cb450db082b31bd97b291ccfd09090f82f",
+    "src/native/native/engine/runtime/src/lib.rs": "38167f99f4db144e87728b0bfce2bf61feee4f9318f9fd36ce19dd8498d92030",
+    "src/native/native/engine/runtime/src/map_positions.rs": "ec68585d102daa0428c783302e7a896f51ceb75fa2f656e46f86a88b2f816a4e",
+    "src/native/native/engine/runtime/src/markup.rs": "5e3cf65dc9bcd91261205a7aed9c56bf7d37e45545b52da7411ac500fe959257",
+    "src/native/native/engine/runtime/src/memoization.rs": "10abe74c4c6ae03739ccbc7fc9c653f4360cfa35f0177041403c57a83bc1ea00",
+    "src/native/native/engine/runtime/src/parallel.rs": "fd26af5fcb4936ced1da767ad8c0141aaad3927b6e66ecac72c54a8f84990810",
+    "src/native/native/engine/runtime/src/process_pool.rs": "1493c4b784672989ef007e45e78b74ea2c1b360b6750861c846ee4f04868d00b",
+    "src/native/native/engine/runtime/src/processes.rs": "3c385e09ce4f392ac62edb1e665ae383bcd3c1165e08dc7d607fb7a2ce7a2c2a",
+    "src/native/native/engine/runtime/src/python_ast.rs": "7f2389e6fec2d112876abda65403d53e37d30f1c4dcbebaaa57cb3ffb7897da9",
+    "src/native/native/engine/runtime/src/python_identifiers.rs": "5406e1478dc7d95b7d6c067734d63a6793eb7717d64ee75eb779a1fec9cd278e",
+    "src/native/native/engine/runtime/src/python_syntax.rs": "d21d38e91cd5c18f3b9ec89edd4dfc8f7a7b197920d20b6c2e34c1b47332e33c",
+    "src/native/native/engine/runtime/src/random.rs": "467a6583205e11edd35dd091c00cc72a510ccc567a387946ef7fbefb1e4a42c7",
+    "src/native/native/engine/runtime/src/rational.rs": "02293726c88065ba37b59477d187d5ae5737f16c3870d86cd36b0d0b6309369a",
+    "src/native/native/engine/runtime/src/regular_expressions.rs": "df4e7d104a7f3860f1176609f151f87986c65fa8e701bed4f02613a943ad1d93",
+    "src/native/native/engine/runtime/src/resources.rs": "b8c519eeac288f21ea8e63c591a4fa234e1eae13d52c91c2556332067d82b4d0",
+    "src/native/native/engine/runtime/src/sorting.rs": "c8b1bb41edbe23726099d69a620606b54d2bb3daaebed411bcaf20be7865f82e",
+    "src/native/native/engine/runtime/src/split_views.rs": "5dc2deaaeb0cf50bcf2f00ee82f1dd0f898037aed10c3ad7983eba35c26169ae",
+    "src/native/native/engine/runtime/src/tcp.rs": "b5456a6fae51b9bb2071251bf6bb621bc4fa8bc0438f828d3fc5723ab9ce3855",
+    "src/native/native/engine/runtime/src/terminal.rs": "860d51df03ab6a0e6aecc99370b4b151df49d60fee74baf62dc002e1304d58dc",
+    "src/native/native/engine/runtime/src/terminal_tables.rs": "b515625bd46944fe633bd0a5f6350a17fbf9e8a80c751bb121dbccbff6659c5b",
+    "src/native/native/engine/runtime/src/timezones.rs": "233df8d5ee111554f50101ca00e465c04c32adbd922f77d828681973966ad3ac",
+    "src/native/native/engine/runtime/src/udp.rs": "a07da2b23a23806a8ceb87a4ae15345895b7ec9eb5896fd7bf3d13c0306917e1",
+    "src/native/native/engine/runtime/src/unique_json.rs": "7ad7424ccbfa2b2ae881a7d3e8eb40b7f94271b405dcb1da88a6f94b733cd490",
+    "src/native/native/engine/runtime/src/unix.rs": "28a0fbace1f4ed0ae6388b999b5129e83cfb603aa659891c975b8815a3a4b609",
+    "src/native/native/engine/runtime/src/web.rs": "7bb123107df35de64ebd29bc9d07e360415e149ce44736f9adb162778ac98c79",
+    "src/native/native/engine/src/main.rs": "90c5dec547ea4a3ffa02f164051d36b48016baab46b66b9609d00892595049bc",
+    "src/native/native/game_node.rs": "5388b2eed34e1bfd0d7adb9ecea3a5ecd0cfccb2fbd4a2ca1c69ebebbf869c83",
+    "src/native/native/godot_runtime.rs": "8ec65b7cc4f023288db30068e6604fc141b2e900dce4a7a184a0a7901f44a0fe",
+    "src/native/native/lib.rs": "2147920686d3026da48ba2ddad776e349c08672aa7b7764d3927af6a941f4024",
+    "src/native/native/map_nodes.rs": "4b215b0b62a74c4a1f34dca5dce91c8aaeea13129ac2e6d3d1604c3dd410168c",
+    "src/native/native/media_native.rs": "ef7cb88fd4d4bc07ec5043f8b4efcfd2d676d5a1fc2e2521da6cb6650c879d1c",
+    "src/native/native/menu_nodes.rs": "0811d4229e624f75dc38581ad516c1cad63e81faacde71944c775aa6c2d3d3a5",
+    "src/native/native/savegame.rs": "ce678cb80460f19cb9eb12d49e109de9a1f937c22db92fb4b69c69d483d182cd",
+    "src/native/native/setup_nodes.rs": "54e2e868c9f36f67d6d38d4811f61e023d1d1d81f3d4c956d389f817a6691ce4",
+    "src/openciv3/air_missions.rs": "ceb841938ba0109dcca01c3fa5462a1917e594e8fa7600a19dc18552989b1af2",
+    "src/openciv3/barbarian_spawning.rs": "31316c93b4dcf8a87320e40a71df89e31a1ccb2698ca154438a38e8d0edf8eef",
+    "src/openciv3/binary.rs": "b17b394f1f0ded016beeb1f85bf822d59c7aadc461e1ffde4a265c80797708c8",
+    "src/openciv3/blast.rs": "53d3fdfde55f5a7ef8f6316595526b0656885f7d2888eb176921e166b09afede",
+    "src/openciv3/bombardment.rs": "7234c4a7f4753a75a3674bd1bf31ae5b0efdf415e51febc0038a136928409767",
+    "src/openciv3/borders.rs": "85620adbcee365e1d2716c01838f13af377aa94128ff59efd16bcec2d9ff3748",
+    "src/openciv3/building_effects.rs": "e9cab8528e9da2c26f89fe3d20149cc6fa126cd423386f2ece3fb830b383b3fa",
+    "src/openciv3/building_rules.rs": "b7143f24d9b5c4d543e528fd335105919346eb8704d01a30f46307d45ec967e7",
+    "src/openciv3/calendar.rs": "bca3139f441ceabf97242d67d1ef661950d66690098eb19468eef950716aee4b",
+    "src/openciv3/cities.rs": "e0fa776bc2a5a6a60418a7435df7511ab4c76e23e9af35159f08b066e6b05750",
+    "src/openciv3/citizen_allocation.rs": "972437f25917a5a9ae181585f9385312fbd69cc716e8b70678736a9fd54a027f",
+    "src/openciv3/citizen_moods.rs": "d6f60aa3763e0987f762ae07c39552f529f19f530995d566bd1f20a0fc27fb9e",
+    "src/openciv3/city_culture.rs": "18a7c895bce1de112e586c902d4fa321a45c309fa56124123fd87536d3c3dd4d",
+    "src/openciv3/city_economy.rs": "4270889f0870a5d4652de403a025204fefd54e2aec25f45bdcc034ae0be6ed43",
+    "src/openciv3/city_founding.rs": "c12ed09106dbf451ae12e90dd764fa42649bfd64f1ec1cd8edaaa0c3b57b3fc3",
+    "src/openciv3/city_growth.rs": "5fbc1d7d40b79ac95ee5e6d88b89fa9c41fd929499604070705474b5e6262a33",
+    "src/openciv3/city_lifecycle.rs": "bfc8c86fbc29145d03dfed34ef6a93603c821316b4862681e316ed8cdc5fac43",
+    "src/openciv3/city_names.rs": "b7e0270bf044dc3dd4771252a5a4e59f1a553f64c4dff02ce1c53d76bcf17ccb",
+    "src/openciv3/city_production.rs": "245becb68ec875a4952704d728224b29789f8da30ed2b676bc3a8c33aa5371b1",
+    "src/openciv3/city_roads.rs": "f0a2a42ca1158583cbbf010a482c3b8f30cd4a5e4b0804054b7f1db9f31741cc",
+    "src/openciv3/combat.rs": "31acc1d96a208337ce4409f8221cb24f9892e8619249b8e437e9ad158b162e1f",
+    "src/openciv3/combat_strength.rs": "0acd3a14448e88eb0b4bd9abbf9cc289bfddc59ea41f877d2abfd33b90a89f30",
+    "src/openciv3/corruption.rs": "83527f3e1412adffb3b2915e524b9d554f840b831abee629fb7d1cc8fb06e88b",
+    "src/openciv3/deal_lifecycle.rs": "02785c00a55fe29a5490ea2fed98efb318e7f4435994c9ad8331f10f54824a46",
+    "src/openciv3/diplomacy.rs": "feef10da7a076cb7ba8def7129cea915e96d16b2b2d3d4b2bb1d6adc2a4da570",
+    "src/openciv3/diplomacy_actions.rs": "97039bea5e3c8f99ac5f882067c493663a4b9a8f3f37e1ba3f167f1e079cd270",
+    "src/openciv3/game_state.rs": "7978f2e75f040a5b14782d0978df42472befd58e028c65ca4ad6c38db132de47",
+    "src/openciv3/global_rules.rs": "e00ca4a5f9bebba7c66f4d62be34f7c0d96ad3e69c4c5ad1ed596930723e15ed",
+    "src/openciv3/government_rules.rs": "f983325e25bb70dc7f030cc455cbab918e5a4f375e1f2b7ba9e4dae7d89e3580",
+    "src/openciv3/history.rs": "e64251710bb27c47d101c6250d6393eeec32fce7c82e14fde78c5ea34fc501bf",
+    "src/openciv3/hydrology.rs": "accc6bf94c3b96534bcaf4632a0405c073fbc2ad5d6325fbab8a0bd3bba6cdf1",
+    "src/openciv3/inflows.rs": "5567c662f287fed3b3cbf50ae366c75f3f275348d307a020e2f0864addaf3daf",
     "src/openciv3/json_io.rs": "31036f03a53ea4d6f33dfd6cf71d5f7b876a5355e6f455863283780a6c81127a",
-    "src/openciv3/json_rules.rs": "1da124c2e841538d2eb3609af94a5608cf89149140ae10ef3fe5cc354701b9b9",
-    "src/openciv3/mod.rs": "b3152529c2ae092beb6a801dca5d494a62eafae7dd1dc1049ce7df558da7a5e3",
-    "src/openciv3/naval_risk.rs": "aa92e554004a89e676d59a8d0e97e806cdc142cab0025951e3d55a2437854aee",
-    "src/openciv3/pathfinding.rs": "ca6e3933f8cf34f7369d70ce118df47d1515394f197479ffc31fe90d306dc8c9",
-    "src/openciv3/player_economy.rs": "cd870431e40eca0af34817b0dd99ffa8aa3a1b9de2c8f7f3acdc64cefb76b8a1",
-    "src/openciv3/players.rs": "5de981aa88b462a4283e128038bad1535a95c26efdb1be9ab8040296e19215b3",
-    "src/openciv3/production_cost.rs": "023209ae24e84f74154f12cd738cd097c496aa0e144c4173fdcd25ccdf432ab6",
-    "src/openciv3/production_eligibility.rs": "1ee62cebb1065c7ee455fd0c652cb8de79c81a9c4eb5b82348e81d295a903087",
-    "src/openciv3/recurring_deals.rs": "1df2d6d6bfb4f7051678118d04c634af0d480d1b8b411251fa570e87263d3d7e",
-    "src/openciv3/research.rs": "d903c3e2f1192a04e79bd3e2f44a0b9e7bec80e70a99f587254c1df4524e6cfe",
-    "src/openciv3/rules.rs": "7db81ef129a7f75630fb4cc00a0a7fef232a6a80d1e3430b9058ed9b581976ad",
-    "src/openciv3/scenario.rs": "81b3032593c4be45d1a8378eeae08a399f0b889df995435ddc1c3e3e894e5879",
-    "src/openciv3/scenario_model.rs": "5dc2b9a9e3853a27d54f6b5756b0da19fcb6de8852a82e58d2b57beb25d16f28",
-    "src/openciv3/standalone.rs": "fe17fab4256cbdc23b9da77a8f6d07f5251fe87dd8ecd620abbd12b06bd2205f",
-    "src/openciv3/starting_bonus.rs": "91d4ae2837ceb748edc93aeb69fa4869aefd099c6022fcf996bc04e6797f60ef",
-    "src/openciv3/trade_network.rs": "e7833868f89367cab244e316a7ae70b8d7b1293bd0958a922e2690f0477b6bf5",
-    "src/openciv3/trading.rs": "6d448c01f43f5e6f876d960f85f9a3897bc9c83dda02636a24adcf70009c8c46",
-    "src/openciv3/treasury.rs": "d1f41c422b8bc49fd8703e3ed142c77ae9bf88691cb6e54510a755853279d283",
-    "src/openciv3/turn_controller.rs": "06c51fe887f5207c6f43f27dcc455cf7041cd2a1ad2732a0b7cced3bb89897f8",
-    "src/openciv3/turn_phases.rs": "9ba988f60eca5643169b21d3d63832bdfc1282fd78cce46e6a863c76dee80f30",
-    "src/openciv3/unit_animation.rs": "059ae8fde8e5e47bc4be266869cc7116b120c9e6ad5bf3b21ff231583ff60c5d",
-    "src/openciv3/unit_entry.rs": "62df0fa071d7a86cf91f18de01f4eeb166871966343e365274003f560478521f",
-    "src/openciv3/unit_lifecycle.rs": "5581bffb3cf1b0846e82b4a3abc6e7476f2280075b8094ec7b16a711143fa8ee",
-    "src/openciv3/unit_missions.rs": "69b3becf6e5813b175b64c708e172032bf5b6816b87eb22ce898d0e478800fa1",
-    "src/openciv3/unit_movement.rs": "c74adbfc6b74783b601a1e1b76e4bf94b3f9cad74be34469c1466cb9d9272429",
-    "src/openciv3/unit_rules.rs": "01bc02513acce771deb227e2b94a4a041bfc19e6bce2707c6d2ec88251b1a429",
-    "src/openciv3/unit_turns.rs": "f343e75dfcecb17bcb743bc8c426768efbaf5f09fda1b060740dca73dafbecc3",
-    "src/openciv3/units.rs": "ecd0b4f341eedbeaf8e801c60a497951a1c7e582bd5f9c17d5fe848f874ed2bc",
-    "src/openciv3/victory.rs": "1bae3009629ce3fe03d7a9eaa558a0e73b08d022cc0620e995fb47425f0c5ea6",
-    "src/openciv3/visibility.rs": "716f283260b24b3e99bc3489c8588368f415cc65bde8889d6ae78d63f5964620",
-    "src/openciv3/worker_jobs.rs": "cc0ee9d905981e948dcfe756ba0b643c9577e81c26244c606cb2e6fe4d1af093",
-    "src/openciv3/worker_rules.rs": "42f8b64127a936c709582a8de4b6f94d01f8f21cade11a1ce8c7dbb841e00227",
-    "src/openciv3/world.rs": "a45ee521b2eacd199acbef1fe24a75a821431de3d85905acdb2c4b12e9ee4b96",
-    "src/openciv3/world_elevation.rs": "ed1fee747a48c3983d56d986c9bc4c93b6f84ef26ba3db77a40c1efaad1c3722",
-    "src/openciv3/world_size.rs": "575210090e3f81235e3948deb0033b6c23b026ec38bc9653febdbb1dd5796537",
-    "src/openciv3/world_vegetation.rs": "2925cdcea950e7d73c41d444eefe3d589db0fae693d39e5ba9c65a4a6f1aa845",
-    "src/openciv3/yields.rs": "79d1a11aa0f1cfb20f7135aef1d0fae039c7fe392f747af1d71cc425b0672542",
+    "src/openciv3/json_rules.rs": "6d1fc482cbf825929b7f891f69477e22a71ee1a3d1589cc2ed5d11db5407825e",
+    "src/openciv3/mod.rs": "aeda3bb2dd8ffa24fd2741c44317ae0c9a5d9de26413ba257b34fa32047a96c9",
+    "src/openciv3/naval_risk.rs": "a35e984eb6678b87b3af41397d55654b12feb8f6bc3aab501481c31a4e415ae8",
+    "src/openciv3/pathfinding.rs": "f53ff396ab3c0f2db1ca8582e87347f654fab845bbdf33bd7e75dd128a284e06",
+    "src/openciv3/player_economy.rs": "0fddf2e0e9794d1d53de3df4dd3ccf13420e7338b44ba39d1e83f373c040c110",
+    "src/openciv3/players.rs": "dadc58e2fbb7414e451161bb343269152abf1cb5d8fb0dfad109cdbb75cefede",
+    "src/openciv3/production_cost.rs": "2b8a271802a4353df03f6567dbc0deef516c5027163e8f4238d7af73e6ac5ae3",
+    "src/openciv3/production_eligibility.rs": "1b9f680682b9c06760a44ddfb71a5d975a910c3c159af3fa6f2c8494aa578369",
+    "src/openciv3/recurring_deals.rs": "a2ed1636351fa4af520f922760ccb27dee09f1e859c2de04eab9ea33f7ca8635",
+    "src/openciv3/research.rs": "361f511e8f934ddf22641311601b261970b2d58de040e1d9a5689e9556b44920",
+    "src/openciv3/rules.rs": "66eb79e0c95e7807c5a51667a582984cb2086126d9b54d66cc65688f04bf8730",
+    "src/openciv3/scenario.rs": "fba0171841dee59f81929dda5e9ac0b749fabbdd277de1aa9652b2e392ee0966",
+    "src/openciv3/scenario_model.rs": "ad2e34591ca29141f7b5e0aa04fadc6e5d1132c9a15af909f9a2aea739cac688",
+    "src/openciv3/standalone.rs": "67075f888296ded7aaf0e9087ac3c0d9eefe3478c971e7b91170ff736e0754bd",
+    "src/openciv3/starting_bonus.rs": "eeadc30f0b76f01a43883d40dcdba6a4cda210d4b603c071b8de169c6e9085bd",
+    "src/openciv3/trade_network.rs": "de6f1171a984da33fbb66f46fe5b904cd3cb04547979acaaf7e5e453784f9582",
+    "src/openciv3/trading.rs": "a6c62f05a76aebce3d2976dab4a0906460200e6e75df94767e442332440beea3",
+    "src/openciv3/treasury.rs": "239df2148104ca90474d782c8a8ac0032d5a1f495c307a827e0fef3f59cd3d85",
+    "src/openciv3/turn_controller.rs": "55c20ed8dd3fbd1d578b672d0c5100a360619ef8c976ff9d4e9d840bdf94011f",
+    "src/openciv3/turn_phases.rs": "6f40825fa04fdbc52986a6445fe8b2f94196c5d062ff1bf7f126d5895c0c1d45",
+    "src/openciv3/unit_animation.rs": "d5dc17cb93bd5a3505f74996c50fdeffcda78e0e5b24aeb3ba7ce414ed6c8e9e",
+    "src/openciv3/unit_entry.rs": "c6d7295e0f26e2c06cd84ba428a4370e064fcca2b02e58569bda42b53d1948ce",
+    "src/openciv3/unit_lifecycle.rs": "c1f22523fd619de73fa0df5b1373334c6b34243a658a07b8021cb393f587c34b",
+    "src/openciv3/unit_missions.rs": "1dd5d8cb3314785b95ead9ad189f2bd805ab987ff0248680fe0345e8080791c0",
+    "src/openciv3/unit_movement.rs": "d6fd311f19c888e8f2174085abb8fd15eecdb1f5501470804d7ce8d82bceca47",
+    "src/openciv3/unit_rules.rs": "f3e52f72ef8249ed2e00ddf104c33aaa27193b7b5d83bef986a37d406cc84809",
+    "src/openciv3/unit_turns.rs": "6943bf4f733c407101ba1cbd0770bc399653570b14668c4636d52c02df0dbcce",
+    "src/openciv3/units.rs": "3141388e1332ebc9d12d5abfb1bc2e4d7fc1b21c02a38daf25ed9385a124744d",
+    "src/openciv3/victory.rs": "ba3049fd99595df89426112feca4f4740f49fb528c45142063c6d7c65c3b3716",
+    "src/openciv3/visibility.rs": "053b4f0b34ca4c20a9e50e7793450639211856bf223437157fd7b9db38ca1c4f",
+    "src/openciv3/worker_jobs.rs": "ced5748285dcc85a13961c4340b8b5484cb1c1dd80a7ccb65b33163388a2f391",
+    "src/openciv3/worker_rules.rs": "d6dc679b4358bb1535b21b8146ff400b1a17ab0ee486eac051a0a0ad76d078ff",
+    "src/openciv3/world.rs": "499aa9fa4723abc244d11fccf9222c36f784dbb7f49fcea3278c05ece547108e",
+    "src/openciv3/world_elevation.rs": "a60720721beaca02129f596f0ccf6f32f38583e1b3aa3fb7834410357b569250",
+    "src/openciv3/world_size.rs": "b7e7b5050a95f8b13ba082855fef57bac7578140c1491480c19807fd6ae7d8bf",
+    "src/openciv3/world_vegetation.rs": "3d3d8a69280cbe0aa05fabcb003aadc9117b55351d4f6ccb7134281f128bf233",
+    "src/openciv3/yields.rs": "f9d2a6c2899a06d20db1da7ca39f23fc2c1dea5b0f4d51c74332977ba507ec12",
     "src/strategy/_noise_tables.rs": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
-    "src/strategy/grid.rs": "5632028d3f393dc815ff897371ef4d58dcd520ffb3a92d65f69328c53b225786",
-    "src/strategy/height_map.rs": "7e5bba23ec36b2a3ca8b02953742eab55e38855eadaa85cbcea8cc80c921bc0d",
-    "src/strategy/interfaces.rs": "5e8ef7efe3b6ed853e84be030522d47acac7a0d57fc013547c6bb2d8a47df4a6",
+    "src/strategy/grid.rs": "236e1ff06fb9e3fa458d7bfa07e43e811deede6d9236a36a250d00cc5e747fd1",
+    "src/strategy/height_map.rs": "70d7d2af2e2f8ab5f785fe6247b1af45f76de8b789b1532d17e1ee7622168ace",
+    "src/strategy/interfaces.rs": "9d5da24df14e46453fec2dc55b488dcd7c0dd2bd7b2bf067ed40106a6dbb7624",
     "src/strategy/mod.rs": "036bb4cfce55f3c2eca870e4954dcefaa7869daf1d62bb9e9959563be79b01af",
-    "src/strategy/noise.rs": "3d3296eb50df4686878c83722305748fe8e05730ae1b3fe8833285702b341614",
-    "src/strategy/random.rs": "37855d83c8f51c3f107112278aff874fae75ae9625f16b73cd6079f329be7d9e",
+    "src/strategy/noise.rs": "9bd94af8dd04682857dc7edc5f1c7ea0ac30a658eab7573259e0e1e5f6aa5012",
+    "src/strategy/random.rs": "118bfb76d090efd247bcbee3d7786eb79fef0104b99312a691f5a6c95c0b7801",
     "src/strategy/wrapping.rs": "b8684b28a3ddb0214a9fc6adc835f7fc98ce87337c501c9861d7377f498f183a"
   },
   "format": 2,
@@ -250,20 +297,26 @@
     },
     "crate::civ3_ai::barbarian_ai::play_barbarian_turn": {
       "file": "civ3_ai/barbarian_ai.py",
-      "line": 88,
+      "line": 97,
       "name": "play_barbarian_turn",
       "rust": "src/civ3_ai/barbarian_ai.rs"
     },
     "crate::civ3_ai::barbarian_ai::play_barbarian_turn_state": {
       "file": "civ3_ai/barbarian_ai.py",
-      "line": 93,
+      "line": 102,
       "name": "play_barbarian_turn_state",
       "rust": "src/civ3_ai/barbarian_ai.rs"
     },
     "crate::civ3_ai::barbarian_ai::play_barbarian_unit": {
       "file": "civ3_ai/barbarian_ai.py",
-      "line": 41,
+      "line": 92,
       "name": "play_barbarian_unit",
+      "rust": "src/civ3_ai/barbarian_ai.rs"
+    },
+    "crate::civ3_ai::barbarian_ai::play_barbarian_unit_state": {
+      "file": "civ3_ai/barbarian_ai.py",
+      "line": 41,
+      "name": "play_barbarian_unit_state",
       "rust": "src/civ3_ai/barbarian_ai.rs"
     },
     "crate::civ3_ai::barbarian_ai::should_wake": {
@@ -274,44 +327,50 @@
     },
     "crate::civ3_ai::civilization_ai::AITradePause": {
       "file": "civ3_ai/civilization_ai.py",
-      "line": 56,
+      "line": 64,
       "name": "AITradePause",
       "rust": "src/civ3_ai/civilization_ai.rs"
     },
     "crate::civ3_ai::civilization_ai::AIUnitTurn": {
       "file": "civ3_ai/civilization_ai.py",
-      "line": 48,
+      "line": 56,
       "name": "AIUnitTurn",
       "rust": "src/civ3_ai/civilization_ai.rs"
     },
     "crate::civ3_ai::civilization_ai::CivilizationAI": {
       "file": "civ3_ai/civilization_ai.py",
-      "line": 118,
+      "line": 126,
       "name": "CivilizationAI",
       "rust": "src/civ3_ai/civilization_ai.rs"
     },
     "crate::civ3_ai::civilization_ai::MissionTask": {
       "file": "civ3_ai/civilization_ai.py",
-      "line": 39,
+      "line": 40,
       "name": "MissionTask",
       "rust": "src/civ3_ai/civilization_ai.rs"
     },
     "crate::civ3_ai::civilization_ai::_TradeSession": {
       "file": "civ3_ai/civilization_ai.py",
-      "line": 61,
+      "line": 69,
       "name": "_TradeSession",
       "rust": "src/civ3_ai/civilization_ai.rs"
     },
     "crate::civ3_ai::civilization_ai::_forward_airbase": {
       "file": "civ3_ai/civilization_ai.py",
-      "line": 101,
+      "line": 109,
       "name": "_forward_airbase",
       "rust": "src/civ3_ai/civilization_ai.rs"
     },
     "crate::civ3_ai::civilization_ai::_play_aircraft": {
       "file": "civ3_ai/civilization_ai.py",
-      "line": 71,
+      "line": 79,
       "name": "_play_aircraft",
+      "rust": "src/civ3_ai/civilization_ai.rs"
+    },
+    "crate::civ3_ai::civilization_ai::_store_unit": {
+      "file": "civ3_ai/civilization_ai.py",
+      "line": 48,
+      "name": "_store_unit",
       "rust": "src/civ3_ai/civilization_ai.rs"
     },
     "crate::civ3_ai::combat_ai::CombatPlan": {
@@ -328,49 +387,49 @@
     },
     "crate::civ3_ai::combat_ai::_enemies": {
       "file": "civ3_ai/combat_ai.py",
-      "line": 59,
+      "line": 60,
       "name": "_enemies",
       "rust": "src/civ3_ai/combat_ai.rs"
     },
     "crate::civ3_ai::combat_ai::_known_camp": {
       "file": "civ3_ai/combat_ai.py",
-      "line": 35,
+      "line": 36,
       "name": "_known_camp",
       "rust": "src/civ3_ai/combat_ai.rs"
     },
     "crate::civ3_ai::combat_ai::advance_combat_plan": {
       "file": "civ3_ai/combat_ai.py",
-      "line": 126,
+      "line": 127,
       "name": "advance_combat_plan",
       "rust": "src/civ3_ai/combat_ai.rs"
     },
     "crate::civ3_ai::combat_ai::plan_camp_attack": {
       "file": "civ3_ai/combat_ai.py",
-      "line": 42,
+      "line": 43,
       "name": "plan_camp_attack",
       "rust": "src/civ3_ai/combat_ai.rs"
     },
     "crate::civ3_ai::combat_ai::plan_combat": {
       "file": "civ3_ai/combat_ai.py",
-      "line": 97,
+      "line": 98,
       "name": "plan_combat",
       "rust": "src/civ3_ai/combat_ai.rs"
     },
     "crate::civ3_ai::combat_ai::score_target": {
       "file": "civ3_ai/combat_ai.py",
-      "line": 69,
+      "line": 70,
       "name": "score_target",
       "rust": "src/civ3_ai/combat_ai.rs"
     },
     "crate::civ3_ai::defender_ai::DefensePlan": {
       "file": "civ3_ai/defender_ai.py",
-      "line": 15,
+      "line": 14,
       "name": "DefensePlan",
       "rust": "src/civ3_ai/defender_ai.rs"
     },
     "crate::civ3_ai::defender_ai::DefenseStep": {
       "file": "civ3_ai/defender_ai.py",
-      "line": 21,
+      "line": 20,
       "name": "DefenseStep",
       "rust": "src/civ3_ai/defender_ai.rs"
     },
@@ -418,37 +477,37 @@
     },
     "crate::civ3_ai::explorer_ai::ExplorationPlan": {
       "file": "civ3_ai/explorer_ai.py",
-      "line": 18,
+      "line": 19,
       "name": "ExplorationPlan",
       "rust": "src/civ3_ai/explorer_ai.rs"
     },
     "crate::civ3_ai::explorer_ai::ExplorationStep": {
       "file": "civ3_ai/explorer_ai.py",
-      "line": 24,
+      "line": 25,
       "name": "ExplorationStep",
       "rust": "src/civ3_ai/explorer_ai.rs"
     },
     "crate::civ3_ai::explorer_ai::_safe_naval_route": {
       "file": "civ3_ai/explorer_ai.py",
-      "line": 52,
+      "line": 55,
       "name": "_safe_naval_route",
       "rust": "src/civ3_ai/explorer_ai.rs"
     },
     "crate::civ3_ai::explorer_ai::advance_exploration_plan": {
       "file": "civ3_ai/explorer_ai.py",
-      "line": 99,
+      "line": 102,
       "name": "advance_exploration_plan",
       "rust": "src/civ3_ai/explorer_ai.rs"
     },
     "crate::civ3_ai::explorer_ai::exploration_score": {
       "file": "civ3_ai/explorer_ai.py",
-      "line": 29,
+      "line": 32,
       "name": "exploration_score",
       "rust": "src/civ3_ai/explorer_ai.rs"
     },
     "crate::civ3_ai::explorer_ai::plan_exploration": {
       "file": "civ3_ai/explorer_ai.py",
-      "line": 71,
+      "line": 74,
       "name": "plan_exploration",
       "rust": "src/civ3_ai/explorer_ai.rs"
     },
@@ -460,67 +519,79 @@
     },
     "crate::civ3_ai::production_ai::choose_production": {
       "file": "civ3_ai/production_ai.py",
-      "line": 57,
+      "line": 58,
       "name": "choose_production",
       "rust": "src/civ3_ai/production_ai.rs"
     },
     "crate::civ3_ai::production_ai::score_building": {
       "file": "civ3_ai/production_ai.py",
-      "line": 177,
+      "line": 179,
       "name": "score_building",
       "rust": "src/civ3_ai/production_ai.rs"
     },
     "crate::civ3_ai::production_ai::score_unit": {
       "file": "civ3_ai/production_ai.py",
-      "line": 99,
+      "line": 101,
       "name": "score_unit",
       "rust": "src/civ3_ai/production_ai.rs"
     },
     "crate::civ3_ai::production_ai::weak_economy": {
       "file": "civ3_ai/production_ai.py",
-      "line": 173,
+      "line": 175,
       "name": "weak_economy",
       "rust": "src/civ3_ai/production_ai.rs"
     },
     "crate::civ3_ai::production_ai::worker_production_types": {
       "file": "civ3_ai/production_ai.py",
-      "line": 239,
+      "line": 241,
       "name": "worker_production_types",
       "rust": "src/civ3_ai/production_ai.rs"
     },
     "crate::civ3_ai::settler_ai::SettlerStatus": {
       "file": "civ3_ai/settler_ai.py",
-      "line": 24,
+      "line": 33,
       "name": "SettlerStatus",
       "rust": "src/civ3_ai/settler_ai.rs"
     },
     "crate::civ3_ai::settler_ai::SettlerStep": {
       "file": "civ3_ai/settler_ai.py",
-      "line": 34,
+      "line": 43,
       "name": "SettlerStep",
+      "rust": "src/civ3_ai/settler_ai.rs"
+    },
+    "crate::civ3_ai::settler_ai::_move_settler": {
+      "file": "civ3_ai/settler_ai.py",
+      "line": 24,
+      "name": "_move_settler",
       "rust": "src/civ3_ai/settler_ai.rs"
     },
     "crate::civ3_ai::settler_ai::_retarget": {
       "file": "civ3_ai/settler_ai.py",
-      "line": 41,
+      "line": 51,
       "name": "_retarget",
       "rust": "src/civ3_ai/settler_ai.rs"
     },
     "crate::civ3_ai::settler_ai::advance_settler": {
       "file": "civ3_ai/settler_ai.py",
-      "line": 51,
+      "line": 61,
       "name": "advance_settler",
       "rust": "src/civ3_ai/settler_ai.rs"
     },
     "crate::civ3_ai::settler_ai::play_escort": {
       "file": "civ3_ai/settler_ai.py",
-      "line": 119,
+      "line": 166,
       "name": "play_escort",
+      "rust": "src/civ3_ai/settler_ai.rs"
+    },
+    "crate::civ3_ai::settler_ai::play_escort_state": {
+      "file": "civ3_ai/settler_ai.py",
+      "line": 129,
+      "name": "play_escort_state",
       "rust": "src/civ3_ai/settler_ai.rs"
     },
     "crate::civ3_ai::settler_ai::recruit_escort": {
       "file": "civ3_ai/settler_ai.py",
-      "line": 107,
+      "line": 117,
       "name": "recruit_escort",
       "rust": "src/civ3_ai/settler_ai.rs"
     },
@@ -532,7 +603,7 @@
     },
     "crate::civ3_ai::settler_locations::count_open_sites": {
       "file": "civ3_ai/settler_locations.py",
-      "line": 103,
+      "line": 100,
       "name": "count_open_sites",
       "rust": "src/civ3_ai/settler_locations.rs"
     },
@@ -574,8 +645,14 @@
     },
     "crate::civ3_ai::strategic_ai::reevaluate_priorities": {
       "file": "civ3_ai/strategic_ai.py",
-      "line": 89,
+      "line": 120,
       "name": "reevaluate_priorities",
+      "rust": "src/civ3_ai/strategic_ai.rs"
+    },
+    "crate::civ3_ai::strategic_ai::reevaluate_priorities_state": {
+      "file": "civ3_ai/strategic_ai.py",
+      "line": 89,
+      "name": "reevaluate_priorities_state",
       "rust": "src/civ3_ai/strategic_ai.rs"
     },
     "crate::civ3_ai::worker_ai::WorkerPlan": {
@@ -592,31 +669,31 @@
     },
     "crate::civ3_ai::worker_ai::advance_worker_plan": {
       "file": "civ3_ai/worker_ai.py",
-      "line": 122,
+      "line": 124,
       "name": "advance_worker_plan",
       "rust": "src/civ3_ai/worker_ai.rs"
     },
     "crate::civ3_ai::worker_ai::choose_improvement": {
       "file": "civ3_ai/worker_ai.py",
-      "line": 79,
+      "line": 81,
       "name": "choose_improvement",
       "rust": "src/civ3_ai/worker_ai.rs"
     },
     "crate::civ3_ai::worker_ai::important_resource": {
       "file": "civ3_ai/worker_ai.py",
-      "line": 48,
+      "line": 50,
       "name": "important_resource",
       "rust": "src/civ3_ai/worker_ai.rs"
     },
     "crate::civ3_ai::worker_ai::improvement_score": {
       "file": "civ3_ai/worker_ai.py",
-      "line": 56,
+      "line": 58,
       "name": "improvement_score",
       "rust": "src/civ3_ai/worker_ai.rs"
     },
     "crate::civ3_ai::worker_ai::plan_worker": {
       "file": "civ3_ai/worker_ai.py",
-      "line": 93,
+      "line": 95,
       "name": "plan_worker",
       "rust": "src/civ3_ai/worker_ai.rs"
     },
@@ -850,13 +927,13 @@
     },
     "crate::openciv3::cities::built_great_wonders": {
       "file": "openciv3/cities.py",
-      "line": 131,
+      "line": 134,
       "name": "built_great_wonders",
       "rust": "src/openciv3/cities.rs"
     },
     "crate::openciv3::cities::initialize_cities": {
       "file": "openciv3/cities.py",
-      "line": 87,
+      "line": 90,
       "name": "initialize_cities",
       "rust": "src/openciv3/cities.rs"
     },
@@ -898,8 +975,14 @@
     },
     "crate::openciv3::city_culture::advance_city_culture": {
       "file": "openciv3/city_culture.py",
-      "line": 61,
+      "line": 78,
       "name": "advance_city_culture",
+      "rust": "src/openciv3/city_culture.rs"
+    },
+    "crate::openciv3::city_culture::advance_city_culture_state": {
+      "file": "openciv3/city_culture.py",
+      "line": 61,
+      "name": "advance_city_culture_state",
       "rust": "src/openciv3/city_culture.rs"
     },
     "crate::openciv3::city_culture::refresh_ownership": {
@@ -1102,8 +1185,14 @@
     },
     "crate::openciv3::city_production::advance_unit_production": {
       "file": "openciv3/city_production.py",
-      "line": 117,
+      "line": 145,
       "name": "advance_unit_production",
+      "rust": "src/openciv3/city_production.rs"
+    },
+    "crate::openciv3::city_production::advance_unit_production_state": {
+      "file": "openciv3/city_production.py",
+      "line": 117,
+      "name": "advance_unit_production_state",
       "rust": "src/openciv3/city_production.rs"
     },
     "crate::openciv3::city_production::create_city_unit": {
@@ -1144,31 +1233,31 @@
     },
     "crate::openciv3::combat::_capture_defeated_unit": {
       "file": "openciv3/combat.py",
-      "line": 82,
+      "line": 84,
       "name": "_capture_defeated_unit",
       "rust": "src/openciv3/combat.rs"
     },
     "crate::openciv3::combat::fight": {
       "file": "openciv3/combat.py",
-      "line": 96,
+      "line": 98,
       "name": "fight",
       "rust": "src/openciv3/combat.rs"
     },
     "crate::openciv3::combat::promote": {
       "file": "openciv3/combat.py",
-      "line": 56,
+      "line": 58,
       "name": "promote",
       "rust": "src/openciv3/combat.rs"
     },
     "crate::openciv3::combat::retreat_chance": {
       "file": "openciv3/combat.py",
-      "line": 49,
+      "line": 51,
       "name": "retreat_chance",
       "rust": "src/openciv3/combat.rs"
     },
     "crate::openciv3::combat::roll_promotion": {
       "file": "openciv3/combat.py",
-      "line": 64,
+      "line": 66,
       "name": "roll_promotion",
       "rust": "src/openciv3/combat.rs"
     },
@@ -1228,14 +1317,26 @@
     },
     "crate::openciv3::deal_lifecycle::expire_deals": {
       "file": "openciv3/deal_lifecycle.py",
-      "line": 38,
+      "line": 81,
       "name": "expire_deals",
+      "rust": "src/openciv3/deal_lifecycle.rs"
+    },
+    "crate::openciv3::deal_lifecycle::expire_deals_state": {
+      "file": "openciv3/deal_lifecycle.py",
+      "line": 47,
+      "name": "expire_deals_state",
       "rust": "src/openciv3/deal_lifecycle.rs"
     },
     "crate::openciv3::deal_lifecycle::register_deal": {
       "file": "openciv3/deal_lifecycle.py",
-      "line": 7,
+      "line": 43,
       "name": "register_deal",
+      "rust": "src/openciv3/deal_lifecycle.rs"
+    },
+    "crate::openciv3::deal_lifecycle::register_deal_state": {
+      "file": "openciv3/deal_lifecycle.py",
+      "line": 7,
+      "name": "register_deal_state",
       "rust": "src/openciv3/deal_lifecycle.rs"
     },
     "crate::openciv3::diplomacy::Diplomacy": {
@@ -1258,7 +1359,7 @@
     },
     "crate::openciv3::diplomacy_actions::WarDeclaration": {
       "file": "openciv3/diplomacy_actions.py",
-      "line": 39,
+      "line": 60,
       "name": "WarDeclaration",
       "rust": "src/openciv3/diplomacy_actions.rs"
     },
@@ -1270,38 +1371,62 @@
     },
     "crate::openciv3::diplomacy_actions::accepts_contact": {
       "file": "openciv3/diplomacy_actions.py",
-      "line": 102,
+      "line": 134,
       "name": "accepts_contact",
       "rust": "src/openciv3/diplomacy_actions.rs"
     },
     "crate::openciv3::diplomacy_actions::declare_war": {
       "file": "openciv3/diplomacy_actions.py",
-      "line": 47,
+      "line": 107,
       "name": "declare_war",
+      "rust": "src/openciv3/diplomacy_actions.rs"
+    },
+    "crate::openciv3::diplomacy_actions::declare_war_state": {
+      "file": "openciv3/diplomacy_actions.py",
+      "line": 68,
+      "name": "declare_war_state",
       "rust": "src/openciv3/diplomacy_actions.rs"
     },
     "crate::openciv3::diplomacy_actions::establish_contact": {
       "file": "openciv3/diplomacy_actions.py",
-      "line": 17,
+      "line": 36,
       "name": "establish_contact",
+      "rust": "src/openciv3/diplomacy_actions.rs"
+    },
+    "crate::openciv3::diplomacy_actions::establish_contact_state": {
+      "file": "openciv3/diplomacy_actions.py",
+      "line": 17,
+      "name": "establish_contact_state",
       "rust": "src/openciv3/diplomacy_actions.rs"
     },
     "crate::openciv3::diplomacy_actions::honor_mutual_protection": {
       "file": "openciv3/diplomacy_actions.py",
-      "line": 80,
+      "line": 112,
       "name": "honor_mutual_protection",
       "rust": "src/openciv3/diplomacy_actions.rs"
     },
     "crate::openciv3::diplomacy_actions::set_right_of_passage": {
       "file": "openciv3/diplomacy_actions.py",
-      "line": 28,
+      "line": 55,
       "name": "set_right_of_passage",
+      "rust": "src/openciv3/diplomacy_actions.rs"
+    },
+    "crate::openciv3::diplomacy_actions::set_right_of_passage_state": {
+      "file": "openciv3/diplomacy_actions.py",
+      "line": 40,
+      "name": "set_right_of_passage_state",
       "rust": "src/openciv3/diplomacy_actions.rs"
     },
     "crate::openciv3::diplomacy_actions::sign_peace": {
       "file": "openciv3/diplomacy_actions.py",
-      "line": 112,
+      "line": 159,
       "name": "sign_peace",
+      "rust": "src/openciv3/diplomacy_actions.rs"
+    },
+    "crate::openciv3::diplomacy_actions::sign_peace_state": {
+      "file": "openciv3/diplomacy_actions.py",
+      "line": 144,
+      "name": "sign_peace_state",
       "rust": "src/openciv3/diplomacy_actions.rs"
     },
     "crate::openciv3::game_state::GameState": {
@@ -1348,8 +1473,14 @@
     },
     "crate::openciv3::history::record_player_history": {
       "file": "openciv3/history.py",
-      "line": 46,
+      "line": 65,
       "name": "record_player_history",
+      "rust": "src/openciv3/history.rs"
+    },
+    "crate::openciv3::history::record_player_history_state": {
+      "file": "openciv3/history.py",
+      "line": 46,
+      "name": "record_player_history_state",
       "rust": "src/openciv3/history.rs"
     },
     "crate::openciv3::history::turn_score": {
@@ -1702,14 +1833,20 @@
     },
     "crate::openciv3::research::_single": {
       "file": "openciv3/research.py",
-      "line": 209,
+      "line": 232,
       "name": "_single",
       "rust": "src/openciv3/research.rs"
     },
     "crate::openciv3::research::acquire_technologies": {
       "file": "openciv3/research.py",
-      "line": 86,
+      "line": 115,
       "name": "acquire_technologies",
+      "rust": "src/openciv3/research.rs"
+    },
+    "crate::openciv3::research::acquire_technologies_state": {
+      "file": "openciv3/research.py",
+      "line": 103,
+      "name": "acquire_technologies_state",
       "rust": "src/openciv3/research.rs"
     },
     "crate::openciv3::research::acquire_technology": {
@@ -1726,67 +1863,79 @@
     },
     "crate::openciv3::research::advance_research": {
       "file": "openciv3/research.py",
-      "line": 97,
+      "line": 119,
       "name": "advance_research",
       "rust": "src/openciv3/research.rs"
     },
     "crate::openciv3::research::advance_research_result": {
       "file": "openciv3/research.py",
-      "line": 102,
+      "line": 124,
       "name": "advance_research_result",
       "rust": "src/openciv3/research.rs"
     },
     "crate::openciv3::research::available_technologies": {
       "file": "openciv3/research.py",
-      "line": 193,
+      "line": 215,
       "name": "available_technologies",
       "rust": "src/openciv3/research.rs"
     },
     "crate::openciv3::research::claim_free_technology": {
       "file": "openciv3/research.py",
-      "line": 52,
+      "line": 64,
       "name": "claim_free_technology",
+      "rust": "src/openciv3/research.rs"
+    },
+    "crate::openciv3::research::claim_free_technology_state": {
+      "file": "openciv3/research.py",
+      "line": 52,
+      "name": "claim_free_technology_state",
       "rust": "src/openciv3/research.rs"
     },
     "crate::openciv3::research::estimate_research_turns": {
       "file": "openciv3/research.py",
-      "line": 237,
+      "line": 260,
       "name": "estimate_research_turns",
       "rust": "src/openciv3/research.rs"
     },
     "crate::openciv3::research::pick_ai_research": {
       "file": "openciv3/research.py",
-      "line": 64,
+      "line": 99,
       "name": "pick_ai_research",
+      "rust": "src/openciv3/research.rs"
+    },
+    "crate::openciv3::research::pick_ai_research_state": {
+      "file": "openciv3/research.py",
+      "line": 69,
+      "name": "pick_ai_research_state",
       "rust": "src/openciv3/research.rs"
     },
     "crate::openciv3::research::queue_research": {
       "file": "openciv3/research.py",
-      "line": 179,
+      "line": 201,
       "name": "queue_research",
       "rust": "src/openciv3/research.rs"
     },
     "crate::openciv3::research::remaining_research_cost": {
       "file": "openciv3/research.py",
-      "line": 214,
+      "line": 237,
       "name": "remaining_research_cost",
       "rust": "src/openciv3/research.rs"
     },
     "crate::openciv3::research::research_path": {
       "file": "openciv3/research.py",
-      "line": 137,
+      "line": 159,
       "name": "research_path",
       "rust": "src/openciv3/research.rs"
     },
     "crate::openciv3::research::select_research": {
       "file": "openciv3/research.py",
-      "line": 201,
+      "line": 223,
       "name": "select_research",
       "rust": "src/openciv3/research.rs"
     },
     "crate::openciv3::research::start_queued_research": {
       "file": "openciv3/research.py",
-      "line": 169,
+      "line": 191,
       "name": "start_queued_research",
       "rust": "src/openciv3/research.rs"
     },
@@ -1990,8 +2139,14 @@
     },
     "crate::openciv3::trading::execute_deal": {
       "file": "openciv3/trading.py",
-      "line": 178,
+      "line": 218,
       "name": "execute_deal",
+      "rust": "src/openciv3/trading.rs"
+    },
+    "crate::openciv3::trading::execute_deal_state": {
+      "file": "openciv3/trading.py",
+      "line": 178,
+      "name": "execute_deal_state",
       "rust": "src/openciv3/trading.rs"
     },
     "crate::openciv3::trading::proposal_values": {
@@ -2002,13 +2157,13 @@
     },
     "crate::openciv3::trading::propose_resource_trade": {
       "file": "openciv3/trading.py",
-      "line": 274,
+      "line": 281,
       "name": "propose_resource_trade",
       "rust": "src/openciv3/trading.rs"
     },
     "crate::openciv3::trading::propose_technology_trade": {
       "file": "openciv3/trading.py",
-      "line": 215,
+      "line": 222,
       "name": "propose_technology_trade",
       "rust": "src/openciv3/trading.rs"
     },
@@ -2074,43 +2229,43 @@
     },
     "crate::openciv3::turn_phases::MovementEnd": {
       "file": "openciv3/turn_phases.py",
-      "line": 41,
+      "line": 42,
       "name": "MovementEnd",
       "rust": "src/openciv3/turn_phases.rs"
     },
     "crate::openciv3::turn_phases::PlayerRound": {
       "file": "openciv3/turn_phases.py",
-      "line": 28,
+      "line": 29,
       "name": "PlayerRound",
       "rust": "src/openciv3/turn_phases.rs"
     },
     "crate::openciv3::turn_phases::_sink_exposed_ships": {
       "file": "openciv3/turn_phases.py",
-      "line": 46,
+      "line": 47,
       "name": "_sink_exposed_ships",
       "rust": "src/openciv3/turn_phases.rs"
     },
     "crate::openciv3::turn_phases::advance_economic_round": {
       "file": "openciv3/turn_phases.py",
-      "line": 84,
+      "line": 89,
       "name": "advance_economic_round",
       "rust": "src/openciv3/turn_phases.rs"
     },
     "crate::openciv3::turn_phases::advance_economic_round_state": {
       "file": "openciv3/turn_phases.py",
-      "line": 89,
+      "line": 94,
       "name": "advance_economic_round_state",
       "rust": "src/openciv3/turn_phases.rs"
     },
     "crate::openciv3::turn_phases::end_player_movement": {
       "file": "openciv3/turn_phases.py",
-      "line": 63,
+      "line": 64,
       "name": "end_player_movement",
       "rust": "src/openciv3/turn_phases.rs"
     },
     "crate::openciv3::turn_phases::end_player_movement_state": {
       "file": "openciv3/turn_phases.py",
-      "line": 68,
+      "line": 69,
       "name": "end_player_movement_state",
       "rust": "src/openciv3/turn_phases.rs"
     },
@@ -2266,13 +2421,19 @@
     },
     "crate::openciv3::unit_missions::assign_escort": {
       "file": "openciv3/unit_missions.py",
-      "line": 48,
+      "line": 64,
       "name": "assign_escort",
+      "rust": "src/openciv3/unit_missions.rs"
+    },
+    "crate::openciv3::unit_missions::assign_escort_state": {
+      "file": "openciv3/unit_missions.py",
+      "line": 48,
+      "name": "assign_escort_state",
       "rust": "src/openciv3/unit_missions.rs"
     },
     "crate::openciv3::unit_missions::clear_unit_missions": {
       "file": "openciv3/unit_missions.py",
-      "line": 62,
+      "line": 68,
       "name": "clear_unit_missions",
       "rust": "src/openciv3/unit_missions.rs"
     },
@@ -2308,13 +2469,13 @@
     },
     "crate::openciv3::unit_movement::PathProgress": {
       "file": "openciv3/unit_movement.py",
-      "line": 214,
+      "line": 224,
       "name": "PathProgress",
       "rust": "src/openciv3/unit_movement.rs"
     },
     "crate::openciv3::unit_movement::_combat_move": {
       "file": "openciv3/unit_movement.py",
-      "line": 163,
+      "line": 164,
       "name": "_combat_move",
       "rust": "src/openciv3/unit_movement.rs"
     },
@@ -2330,9 +2491,15 @@
       "name": "_enter_tile",
       "rust": "src/openciv3/unit_movement.rs"
     },
+    "crate::openciv3::unit_movement::apply_move_result": {
+      "file": "openciv3/unit_movement.py",
+      "line": 215,
+      "name": "apply_move_result",
+      "rust": "src/openciv3/unit_movement.rs"
+    },
     "crate::openciv3::unit_movement::follow_path": {
       "file": "openciv3/unit_movement.py",
-      "line": 221,
+      "line": 231,
       "name": "follow_path",
       "rust": "src/openciv3/unit_movement.rs"
     },
@@ -2350,20 +2517,38 @@
     },
     "crate::openciv3::unit_turns::begin_player_unit_turn": {
       "file": "openciv3/unit_turns.py",
-      "line": 83,
+      "line": 113,
       "name": "begin_player_unit_turn",
+      "rust": "src/openciv3/unit_turns.rs"
+    },
+    "crate::openciv3::unit_turns::begin_player_unit_turn_state": {
+      "file": "openciv3/unit_turns.py",
+      "line": 101,
+      "name": "begin_player_unit_turn_state",
       "rust": "src/openciv3/unit_turns.rs"
     },
     "crate::openciv3::unit_turns::begin_unit_turn": {
       "file": "openciv3/unit_turns.py",
-      "line": 62,
+      "line": 95,
       "name": "begin_unit_turn",
+      "rust": "src/openciv3/unit_turns.rs"
+    },
+    "crate::openciv3::unit_turns::begin_unit_turn_state": {
+      "file": "openciv3/unit_turns.py",
+      "line": 74,
+      "name": "begin_unit_turn_state",
       "rust": "src/openciv3/unit_turns.rs"
     },
     "crate::openciv3::unit_turns::fortify_unit": {
       "file": "openciv3/unit_turns.py",
-      "line": 54,
+      "line": 59,
       "name": "fortify_unit",
+      "rust": "src/openciv3/unit_turns.rs"
+    },
+    "crate::openciv3::unit_turns::fortify_unit_state": {
+      "file": "openciv3/unit_turns.py",
+      "line": 54,
+      "name": "fortify_unit_state",
       "rust": "src/openciv3/unit_turns.rs"
     },
     "crate::openciv3::unit_turns::healing_rate": {
@@ -2386,8 +2571,14 @@
     },
     "crate::openciv3::unit_turns::wake_unit": {
       "file": "openciv3/unit_turns.py",
-      "line": 58,
+      "line": 69,
       "name": "wake_unit",
+      "rust": "src/openciv3/unit_turns.rs"
+    },
+    "crate::openciv3::unit_turns::wake_unit_state": {
+      "file": "openciv3/unit_turns.py",
+      "line": 64,
+      "name": "wake_unit_state",
       "rust": "src/openciv3/unit_turns.rs"
     },
     "crate::openciv3::units::Unit": {
@@ -2486,15 +2677,21 @@
       "name": "_height",
       "rust": "src/openciv3/visibility.rs"
     },
+    "crate::openciv3::visibility::empty_tile_knowledge": {
+      "file": "openciv3/visibility.py",
+      "line": 102,
+      "name": "empty_tile_knowledge",
+      "rust": "src/openciv3/visibility.rs"
+    },
     "crate::openciv3::visibility::unit_sight": {
       "file": "openciv3/visibility.py",
-      "line": 70,
+      "line": 72,
       "name": "unit_sight",
       "rust": "src/openciv3/visibility.rs"
     },
     "crate::openciv3::visibility::update_visibility": {
       "file": "openciv3/visibility.py",
-      "line": 100,
+      "line": 106,
       "name": "update_visibility",
       "rust": "src/openciv3/visibility.rs"
     },
@@ -2506,14 +2703,26 @@
     },
     "crate::openciv3::worker_jobs::_complete": {
       "file": "openciv3/worker_jobs.py",
-      "line": 101,
+      "line": 175,
       "name": "_complete",
+      "rust": "src/openciv3/worker_jobs.rs"
+    },
+    "crate::openciv3::worker_jobs::_complete_state": {
+      "file": "openciv3/worker_jobs.py",
+      "line": 118,
+      "name": "_complete_state",
       "rust": "src/openciv3/worker_jobs.rs"
     },
     "crate::openciv3::worker_jobs::_forest_shields": {
       "file": "openciv3/worker_jobs.py",
-      "line": 69,
+      "line": 113,
       "name": "_forest_shields",
+      "rust": "src/openciv3/worker_jobs.rs"
+    },
+    "crate::openciv3::worker_jobs::_forest_shields_state": {
+      "file": "openciv3/worker_jobs.py",
+      "line": 77,
+      "name": "_forest_shields_state",
       "rust": "src/openciv3/worker_jobs.rs"
     },
     "crate::openciv3::worker_jobs::_workers": {
@@ -2524,14 +2733,32 @@
     },
     "crate::openciv3::worker_jobs::advance_worker": {
       "file": "openciv3/worker_jobs.py",
-      "line": 155,
+      "line": 208,
       "name": "advance_worker",
+      "rust": "src/openciv3/worker_jobs.rs"
+    },
+    "crate::openciv3::worker_jobs::advance_worker_game_state": {
+      "file": "openciv3/worker_jobs.py",
+      "line": 180,
+      "name": "advance_worker_game_state",
+      "rust": "src/openciv3/worker_jobs.rs"
+    },
+    "crate::openciv3::worker_jobs::advance_worker_state": {
+      "file": "openciv3/worker_jobs.py",
+      "line": 203,
+      "name": "advance_worker_state",
       "rust": "src/openciv3/worker_jobs.rs"
     },
     "crate::openciv3::worker_jobs::assign_worker_job": {
       "file": "openciv3/worker_jobs.py",
-      "line": 51,
+      "line": 72,
       "name": "assign_worker_job",
+      "rust": "src/openciv3/worker_jobs.rs"
+    },
+    "crate::openciv3::worker_jobs::assign_worker_job_state": {
+      "file": "openciv3/worker_jobs.py",
+      "line": 51,
+      "name": "assign_worker_job_state",
       "rust": "src/openciv3/worker_jobs.rs"
     },
     "crate::openciv3::worker_jobs::cancel_worker_job": {
@@ -2602,38 +2829,44 @@
     },
     "crate::openciv3::world::PlacedCity": {
       "file": "openciv3/world.py",
-      "line": 110,
+      "line": 111,
       "name": "PlacedCity",
       "rust": "src/openciv3/world.rs"
     },
     "crate::openciv3::world::PlacedUnit": {
       "file": "openciv3/world.py",
-      "line": 91,
+      "line": 92,
       "name": "PlacedUnit",
       "rust": "src/openciv3/world.rs"
     },
     "crate::openciv3::world::StartingLocation": {
       "file": "openciv3/world.py",
-      "line": 137,
+      "line": 138,
       "name": "StartingLocation",
       "rust": "src/openciv3/world.rs"
     },
     "crate::openciv3::world::Tile": {
       "file": "openciv3/world.py",
-      "line": 43,
+      "line": 44,
       "name": "Tile",
       "rust": "src/openciv3/world.rs"
     },
     "crate::openciv3::world::WorldMap": {
       "file": "openciv3/world.py",
-      "line": 145,
+      "line": 146,
       "name": "WorldMap",
       "rust": "src/openciv3/world.rs"
     },
     "crate::openciv3::world::resolve_owner": {
       "file": "openciv3/world.py",
-      "line": 226,
+      "line": 234,
       "name": "resolve_owner",
+      "rust": "src/openciv3/world.rs"
+    },
+    "crate::openciv3::world::shuffled_tiles": {
+      "file": "openciv3/world.py",
+      "line": 227,
+      "name": "shuffled_tiles",
       "rust": "src/openciv3/world.rs"
     },
     "crate::openciv3::world_elevation::add_elevation": {
@@ -2798,6 +3031,18 @@
       "name": "seed32",
       "rust": "src/strategy/random.rs"
     },
+    "crate::strategy::random::shuffled_indices": {
+      "file": "strategy/random.py",
+      "line": 83,
+      "name": "shuffled_indices",
+      "rust": "src/strategy/random.rs"
+    },
+    "crate::strategy::random::shuffled_points": {
+      "file": "strategy/random.py",
+      "line": 90,
+      "name": "shuffled_points",
+      "rust": "src/strategy/random.rs"
+    },
     "crate::strategy::wrapping::wrapping_add": {
       "file": "strategy/wrapping.py",
       "line": 13,
@@ -2824,7 +3069,7 @@
     },
     "py__civ3_ai__civilization_ai__UnitPlan": {
       "file": "civ3_ai/civilization_ai.py",
-      "line": 44,
+      "line": 45,
       "name": "UnitPlan"
     },
     "py__civ3_ai__escaped_5f5f616c6c5f5f": {
@@ -3204,17 +3449,17 @@
     },
     "py__openciv3__world__OVERLAY_KEYS": {
       "file": "openciv3/world.py",
-      "line": 32,
+      "line": 33,
       "name": "OVERLAY_KEYS"
     },
     "py__openciv3__world__Overlay": {
       "file": "openciv3/world.py",
-      "line": 16,
+      "line": 17,
       "name": "Overlay"
     },
     "py__openciv3__world__OwnerKind": {
       "file": "openciv3/world.py",
-      "line": 9,
+      "line": 10,
       "name": "OwnerKind"
     },
     "py__openciv3__world_elevation__HILLS": {

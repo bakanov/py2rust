@@ -1,17 +1,17 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
-pub(crate) enum Climate {
+pub enum Climate {
     ARID,
     NORMAL,
     WET,
 }
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct VegetationRules {
-    pub(crate) forest: std::collections::BTreeSet<i64>,
-    pub(crate) jungle: std::collections::BTreeSet<i64>,
-    pub(crate) marsh: std::collections::BTreeSet<i64>,
+pub struct VegetationRules {
+    pub forest: std::collections::BTreeSet<i64>,
+    pub jungle: std::collections::BTreeSet<i64>,
+    pub marsh: std::collections::BTreeSet<i64>,
 }
 
 // Python: openciv3/world_vegetation.py:37

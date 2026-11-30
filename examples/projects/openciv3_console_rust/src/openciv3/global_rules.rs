@@ -1,85 +1,85 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct HealingRates {
-    pub(crate) friendly: i64,
-    pub(crate) neutral: i64,
-    pub(crate) hostile: i64,
-    pub(crate) city: i64,
+pub struct HealingRates {
+    pub friendly: i64,
+    pub neutral: i64,
+    pub hostile: i64,
+    pub city: i64,
 }
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct GlobalRules {
-    pub(crate) city_size_names: (String, String, String),
-    pub(crate) spaceship_parts: Vec<i64>,
-    pub(crate) advanced_barbarian_unit_type: i64,
-    pub(crate) basic_barbarian_unit_type: i64,
-    pub(crate) barbarian_sea_unit_type: i64,
-    pub(crate) cities_needed_to_support_an_army: i64,
-    pub(crate) chance_of_rioting: i64,
-    pub(crate) turn_penalty_for_each_drafted_citizen: i64,
-    pub(crate) shields_cost_per_gold: i64,
-    pub(crate) fortress_defensive_bonus: i64,
-    pub(crate) citizens_affected_by_each_happy_face: i64,
-    pub(crate) forest_value_in_shields: i64,
-    pub(crate) shield_value_in_gold: i64,
-    pub(crate) citizen_value_in_shields: i64,
-    pub(crate) default_difficulty_level: i64,
-    pub(crate) battle_created_unit: i64,
-    pub(crate) build_army_unit: i64,
-    pub(crate) building_defensive_bonus: i64,
-    pub(crate) citizen_defensive_bonus: i64,
-    pub(crate) default_money_resource: i64,
-    pub(crate) chance_to_intercept_enemy_air_missions: i64,
-    pub(crate) chance_to_intercept_enemy_stealth_missions: i64,
-    pub(crate) starting_treasury: i64,
-    pub(crate) food_consumption_per_citizen: i64,
-    pub(crate) river_defensive_bonus: i64,
-    pub(crate) turn_penalty_for_each_hurry_sacrifice: i64,
-    pub(crate) scout: i64,
-    pub(crate) slave: i64,
-    pub(crate) movement_along_roads: i64,
-    pub(crate) start_unit_type1: i64,
-    pub(crate) start_unit_type2: i64,
-    pub(crate) minimum_population_for_we_love_the_king: i64,
-    pub(crate) town_defense_bonus: i64,
-    pub(crate) city_defense_bonus: i64,
-    pub(crate) metropolis_defense_bonus: i64,
-    pub(crate) maximum_level1_city_size: i64,
-    pub(crate) maximum_level2_city_size: i64,
-    pub(crate) fortifications_defensive_bonus: i64,
-    pub(crate) culture_levels: Vec<String>,
-    pub(crate) border_expansion_multiplier: i64,
-    pub(crate) border_factor: i64,
-    pub(crate) future_tech_cost: i64,
-    pub(crate) golden_age_duration: i64,
-    pub(crate) maximum_research_time: i64,
-    pub(crate) minimum_research_time: i64,
-    pub(crate) flag_unit_type: i64,
-    pub(crate) upgrade_cost: i64,
-    pub(crate) barbarian_camp_gold: i64,
-    pub(crate) radar_tile_visibility: i64,
-    pub(crate) shield_rate_for_disbanding: f64,
-    pub(crate) allow_lesser_unit_production: bool,
-    pub(crate) food_boxes: (i64, i64, i64),
-    pub(crate) treasury_interest_rate: f64,
-    pub(crate) max_interest: i64,
-    pub(crate) capital_neighbor_distance: i64,
-    pub(crate) building_discount_for_civ_traits: f64,
-    pub(crate) max_rank_of_workable_tiles: i64,
-    pub(crate) max_rank_of_barbarian_camp_tiles: i64,
-    pub(crate) default_deal_duration: i64,
-    pub(crate) barbarian_spawn_hit_points: i64,
-    pub(crate) default_unit_experience: i64,
-    pub(crate) healing_rates: HealingRates,
-    pub(crate) road_movement_cost: f64,
-    pub(crate) railroad_movement_cost: f64,
-    pub(crate) railroad_development_bonus: bool,
-    pub(crate) fortress_defense: f64,
-    pub(crate) barricade_defense: f64,
-    pub(crate) extra_improvement_defenses: Vec<(i64, String, f64)>,
-    pub(crate) wealth: crate::openciv3::inflows::WealthRule,
-    pub(crate) improvement_draw_order: Vec<(String, i64)>,
+pub struct GlobalRules {
+    pub city_size_names: (String, String, String),
+    pub spaceship_parts: Vec<i64>,
+    pub advanced_barbarian_unit_type: i64,
+    pub basic_barbarian_unit_type: i64,
+    pub barbarian_sea_unit_type: i64,
+    pub cities_needed_to_support_an_army: i64,
+    pub chance_of_rioting: i64,
+    pub turn_penalty_for_each_drafted_citizen: i64,
+    pub shields_cost_per_gold: i64,
+    pub fortress_defensive_bonus: i64,
+    pub citizens_affected_by_each_happy_face: i64,
+    pub forest_value_in_shields: i64,
+    pub shield_value_in_gold: i64,
+    pub citizen_value_in_shields: i64,
+    pub default_difficulty_level: i64,
+    pub battle_created_unit: i64,
+    pub build_army_unit: i64,
+    pub building_defensive_bonus: i64,
+    pub citizen_defensive_bonus: i64,
+    pub default_money_resource: i64,
+    pub chance_to_intercept_enemy_air_missions: i64,
+    pub chance_to_intercept_enemy_stealth_missions: i64,
+    pub starting_treasury: i64,
+    pub food_consumption_per_citizen: i64,
+    pub river_defensive_bonus: i64,
+    pub turn_penalty_for_each_hurry_sacrifice: i64,
+    pub scout: i64,
+    pub slave: i64,
+    pub movement_along_roads: i64,
+    pub start_unit_type1: i64,
+    pub start_unit_type2: i64,
+    pub minimum_population_for_we_love_the_king: i64,
+    pub town_defense_bonus: i64,
+    pub city_defense_bonus: i64,
+    pub metropolis_defense_bonus: i64,
+    pub maximum_level1_city_size: i64,
+    pub maximum_level2_city_size: i64,
+    pub fortifications_defensive_bonus: i64,
+    pub culture_levels: Vec<String>,
+    pub border_expansion_multiplier: i64,
+    pub border_factor: i64,
+    pub future_tech_cost: i64,
+    pub golden_age_duration: i64,
+    pub maximum_research_time: i64,
+    pub minimum_research_time: i64,
+    pub flag_unit_type: i64,
+    pub upgrade_cost: i64,
+    pub barbarian_camp_gold: i64,
+    pub radar_tile_visibility: i64,
+    pub shield_rate_for_disbanding: f64,
+    pub allow_lesser_unit_production: bool,
+    pub food_boxes: (i64, i64, i64),
+    pub treasury_interest_rate: f64,
+    pub max_interest: i64,
+    pub capital_neighbor_distance: i64,
+    pub building_discount_for_civ_traits: f64,
+    pub max_rank_of_workable_tiles: i64,
+    pub max_rank_of_barbarian_camp_tiles: i64,
+    pub default_deal_duration: i64,
+    pub barbarian_spawn_hit_points: i64,
+    pub default_unit_experience: i64,
+    pub healing_rates: HealingRates,
+    pub road_movement_cost: f64,
+    pub railroad_movement_cost: f64,
+    pub railroad_development_bonus: bool,
+    pub fortress_defense: f64,
+    pub barricade_defense: f64,
+    pub extra_improvement_defenses: Vec<(i64, String, f64)>,
+    pub wealth: crate::openciv3::inflows::WealthRule,
+    pub improvement_draw_order: Vec<(String, i64)>,
 }
 
 // Python: openciv3/global_rules.py:18
@@ -128,17 +128,17 @@ pub(crate) fn GlobalRules__from_record(
                 crate::openciv3::binary::Record__text(record, 68i64, 32i64)?,
             ),
             spaceship_parts: ({
-                let mut __comprehension_result_258: Vec<i64> = Vec::new();
-                let __comprehension_source_257 = ((0i64..parts).collect::<Vec<i64>>());
-                for i in __comprehension_source_257.iter().cloned() {
-                    __comprehension_result_258.push(crate::openciv3::binary::Record__integer(
+                let mut __comprehension_result_264: Vec<i64> = Vec::new();
+                let __comprehension_source_263 = ((0i64..parts).collect::<Vec<i64>>());
+                for i in __comprehension_source_263.into_iter() {
+                    __comprehension_result_264.push(crate::openciv3::binary::Record__integer(
                         record,
                         (104i64)
                             .checked_add((i).checked_mul(4i64).ok_or("integer overflow")?)
                             .ok_or("integer overflow")?,
                     )?);
                 }
-                __comprehension_result_258
+                __comprehension_result_264
             })
             .iter()
             .cloned()
@@ -289,10 +289,10 @@ pub(crate) fn GlobalRules__from_record(
                 (middle).checked_add(156i64).ok_or("integer overflow")?,
             )?,
             culture_levels: ({
-                let mut __comprehension_result_260: Vec<String> = Vec::new();
-                let __comprehension_source_259 = ((0i64..levels).collect::<Vec<i64>>());
-                for i in __comprehension_source_259.iter().cloned() {
-                    __comprehension_result_260.push(crate::openciv3::binary::Record__text(
+                let mut __comprehension_result_266: Vec<String> = Vec::new();
+                let __comprehension_source_265 = ((0i64..levels).collect::<Vec<i64>>());
+                for i in __comprehension_source_265.into_iter() {
+                    __comprehension_result_266.push(crate::openciv3::binary::Record__text(
                         record,
                         ((middle).checked_add(164i64).ok_or("integer overflow")?)
                             .checked_add((i).checked_mul(64i64).ok_or("integer overflow")?)
@@ -300,7 +300,7 @@ pub(crate) fn GlobalRules__from_record(
                         64i64,
                     )?);
                 }
-                __comprehension_result_260
+                __comprehension_result_266
             })
             .iter()
             .cloned()

@@ -1,12 +1,12 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct JobCompletion {
-    pub(crate) job: i64,
-    pub(crate) point: (i64, i64),
-    pub(crate) workers: Vec<i64>,
-    pub(crate) shield_city: Option<i64>,
-    pub(crate) shields: i64,
+pub struct JobCompletion {
+    pub job: i64,
+    pub point: (i64, i64),
+    pub workers: Vec<i64>,
+    pub shield_city: Option<i64>,
+    pub shields: i64,
 }
 
 // Python: openciv3/worker_jobs.py:32
@@ -23,16 +23,16 @@ pub(crate) fn _workers(
     mut job: i64,
 ) -> rt::Result<Vec<crate::openciv3::units::Unit>> {
     Ok({
-        let mut __comprehension_result_442: Vec<crate::openciv3::units::Unit> = Vec::new();
-        let __comprehension_source_441 = ((game).units.clone());
-        for other in __comprehension_source_441.iter().cloned() {
+        let mut __comprehension_result_454: Vec<crate::openciv3::units::Unit> = Vec::new();
+        let __comprehension_source_453 = (&(game).units);
+        for other in __comprehension_source_453.iter() {
             if (((other).worker_job.clone() == Some(job))
                 && (((other).x, (other).y) == ((unit).x, (unit).y)))
             {
-                __comprehension_result_442.push(other.clone());
+                __comprehension_result_454.push((*other).clone());
             }
         }
-        __comprehension_result_442
+        __comprehension_result_454
     })
 }
 
@@ -51,15 +51,15 @@ pub(crate) fn turns_to_finish(
     let mut speed: f64 = rt::finite(
         crate::openciv3::worker_rules::worker_speed(game, unit)?
             + ({
-                let mut __comprehension_result_444: Vec<f64> = Vec::new();
-                let __comprehension_source_443 = (workers.clone());
-                for other in __comprehension_source_443.iter().cloned() {
+                let mut __comprehension_result_456: Vec<f64> = Vec::new();
+                let __comprehension_source_455 = (workers.clone());
+                for other in __comprehension_source_455.into_iter() {
                     if ((other).id != (unit).id) {
-                        __comprehension_result_444
+                        __comprehension_result_456
                             .push(crate::openciv3::worker_rules::worker_speed(game, &other)?);
                     }
                 }
-                __comprehension_result_444
+                __comprehension_result_456
             })
             .into_iter()
             .sum::<f64>(),
@@ -67,7 +67,7 @@ pub(crate) fn turns_to_finish(
     let mut remaining: Box<dyn std::any::Any> = Box::new(rt::finite(
         ((crate::openciv3::worker_rules::worker_job_cost(
             game,
-            &((*(tile).as_ref().ok_or("expected a value")?).clone()),
+            (&tile).as_ref().ok_or("expected a value")?,
             {
                 let __source = &(&(&(game).scenario).rules).worker_jobs;
                 let __key = job;
@@ -75,24 +75,27 @@ pub(crate) fn turns_to_finish(
             },
         )?) as f64)
             - ({
-                let mut __comprehension_result_446: Vec<f64> = Vec::new();
-                let __comprehension_source_445 = (workers.clone());
-                for other in __comprehension_source_445.iter().cloned() {
-                    __comprehension_result_446.push((other).worker_progress);
+                let mut __comprehension_result_458: Vec<f64> = Vec::new();
+                let __comprehension_source_457 = (&workers);
+                for other in __comprehension_source_457.iter() {
+                    __comprehension_result_458.push((other).worker_progress);
                 }
-                __comprehension_result_446
+                __comprehension_result_458
             })
             .into_iter()
             .sum::<f64>(),
     )?) as Box<dyn std::any::Any>;
     Ok((if (speed > ((0i64) as f64)) {
         Some((0i64).max(rt::ceil(rt::float_true_div(
-            if let Some(__value) = (&(remaining)).downcast_ref::<f64>() {
-                *__value
-            } else if let Some(__value) = (&(remaining)).downcast_ref::<i64>() {
-                *__value as f64
-            } else {
-                return Err("numeric union mismatch".into());
+            {
+                let __union_value = &(remaining);
+                if let Some(__value) = (__union_value).downcast_ref::<f64>() {
+                    *__value
+                } else if let Some(__value) = (__union_value).downcast_ref::<i64>() {
+                    *__value as f64
+                } else {
+                    return Err("numeric union mismatch".into());
+                }
             },
             speed,
         )?)?))
@@ -102,22 +105,26 @@ pub(crate) fn turns_to_finish(
 }
 
 // Python: openciv3/worker_jobs.py:51
-pub(crate) fn assign_worker_job(
-    game: &crate::openciv3::game_state::GameState,
+pub(crate) fn assign_worker_job_state(
+    mut game: crate::openciv3::game_state::GameState,
     mut unit: crate::openciv3::units::Unit,
     mut job: i64,
-) -> rt::Result<Option<JobCompletion>> {
+) -> rt::Result<(
+    crate::openciv3::game_state::GameState,
+    crate::openciv3::units::Unit,
+    Option<JobCompletion>,
+)> {
     if (!(({
-        let mut __comprehension_result_448: Vec<bool> = Vec::new();
-        let __comprehension_source_447 = ((game).units.clone());
-        for other in __comprehension_source_447.iter().cloned() {
-            __comprehension_result_448.push(((other).id == (unit).id));
+        let mut __comprehension_result_460: Vec<bool> = Vec::new();
+        let __comprehension_source_459 = (&(game).units);
+        for other in __comprehension_source_459.iter() {
+            __comprehension_result_460.push(((other).id == (unit).id));
         }
-        __comprehension_result_448
+        __comprehension_result_460
     })
     .into_iter()
     .any(|__value| __value))
-        || !(crate::openciv3::worker_rules::can_work(game, &unit, job, None, &None, &None)?))
+        || !(crate::openciv3::worker_rules::can_work(&game, &unit, job, None, &None, &None)?))
     {
         return Err("Worker cannot perform this job".to_string().into());
     }
@@ -132,80 +139,92 @@ pub(crate) fn assign_worker_job(
     if !((tile).is_some()) {
         rt::assertion(false, &("".to_string()))?;
     }
-    let mut workers: Vec<crate::openciv3::units::Unit> = _workers(game, &unit, job)?;
-    let mut pending: Box<dyn std::any::Any> = Box::new(
-        ({
-            let mut __comprehension_result_450: Vec<f64> = Vec::new();
-            let __comprehension_source_449 = (workers.clone());
-            for other in __comprehension_source_449.iter().cloned() {
-                __comprehension_result_450.push(rt::finite(
+    let mut workers: Vec<crate::openciv3::units::Unit> = _workers(&game, &unit, job)?;
+    let mut pending: f64 = 0.0f64;
+    for mut other in workers {
+        pending = rt::finite(
+            pending
+                + rt::finite(
                     (other).worker_progress
-                        + crate::openciv3::worker_rules::worker_speed(game, &other)?,
-                )?);
-            }
-            __comprehension_result_450
-        })
-        .into_iter()
-        .sum::<f64>(),
-    ) as Box<dyn std::any::Any>;
-    if ((*(&(pending))
-        .downcast_ref::<i64>()
-        .ok_or("union type mismatch")?)
-    .clone()
-        == crate::openciv3::worker_rules::worker_job_cost(
-            game,
-            &((*(tile.clone()).as_ref().ok_or("expected a value")?).clone()),
+                        + crate::openciv3::worker_rules::worker_speed(&game, &other)?,
+                )?,
+        )?;
+    }
+    if (pending
+        == ((crate::openciv3::worker_rules::worker_job_cost(
+            &game,
+            (&tile).as_ref().ok_or("expected a value")?,
             {
                 let __source = &(&(&(game).scenario).rules).worker_jobs;
                 let __key = job;
                 &__source[rt::index(__source.len(), __key)?]
             },
-        )?)
+        )?) as f64))
     {
-        return Ok(Some(_complete(
-            (*game).clone(),
-            &unit,
-            job,
-            &((*(tile).as_ref().ok_or("expected a value")?).clone()),
-        )?));
+        let (mut game, mut completion): (crate::openciv3::game_state::GameState, JobCompletion) =
+            _complete_state(
+                game.clone(),
+                &unit,
+                job,
+                (&tile).as_ref().ok_or("expected a value")?,
+            )?;
+        return Ok((game, unit, Some(completion)));
     }
-    Ok(None)
+    Ok((game, unit, None))
 }
 
-// Python: openciv3/worker_jobs.py:69
-pub(crate) fn _forest_shields(
+// Python: openciv3/worker_jobs.py:72
+pub(crate) fn assign_worker_job(
+    game: &crate::openciv3::game_state::GameState,
+    unit: &crate::openciv3::units::Unit,
+    mut job: i64,
+) -> rt::Result<Option<JobCompletion>> {
+    let (_, _, mut completion): (
+        crate::openciv3::game_state::GameState,
+        crate::openciv3::units::Unit,
+        Option<JobCompletion>,
+    ) = assign_worker_job_state((*game).clone(), (*unit).clone(), job)?;
+    Ok(completion)
+}
+
+// Python: openciv3/worker_jobs.py:77
+pub(crate) fn _forest_shields_state(
     mut game: crate::openciv3::game_state::GameState,
     tile: &crate::openciv3::world::Tile,
-) -> rt::Result<(Option<i64>, i64)> {
+) -> rt::Result<(crate::openciv3::game_state::GameState, Option<i64>, i64)> {
     let mut point: (i64, i64) = ((tile).x, (tile).y);
     if {
         let __needle = point.clone();
         let __container = &(game).cleared_forests;
         __container.contains(&__needle)
     } {
-        return Ok((None, 0i64));
+        return Ok((game, None, 0i64));
     }
-    ((game).cleared_forests).insert(point.clone());
+    let mut cleared: std::collections::BTreeSet<(i64, i64)> = game.cleared_forests;
+    {
+        cleared.insert(point.clone());
+    };
+    game.cleared_forests = cleared;
     if {
         let __needle = point;
         let __container = &(game).ownership;
         !__container.contains_key(&__needle)
     } {
-        return Ok((None, 0i64));
+        return Ok((game, None, 0i64));
     }
     let mut cities: indexmap::IndexMap<(i64, i64), crate::openciv3::cities::City> = {
-        let mut __comprehension_result_452: indexmap::IndexMap<
+        let mut __comprehension_result_462: indexmap::IndexMap<
             (i64, i64),
             crate::openciv3::cities::City,
         > = indexmap::IndexMap::new();
-        let __comprehension_source_451 = ((game).cities.clone());
-        for city in __comprehension_source_451.iter().cloned() {
+        let __comprehension_source_461 = (&(game).cities);
+        for city in __comprehension_source_461.iter() {
             {
-                let (__key, __value) = (((city).x, (city).y), city.clone());
-                __comprehension_result_452.insert(__key, __value);
+                let (__key, __value) = (((city).x, (city).y), (*city).clone());
+                __comprehension_result_462.insert(__key, __value);
             }
         }
-        __comprehension_result_452
+        __comprehension_result_462
     };
     let mut rules: crate::openciv3::rules::RuleCatalog = (&(game).scenario).rules.clone();
     for mut nearby in crate::strategy::grid::within_rank(
@@ -244,7 +263,7 @@ pub(crate) fn _forest_shields(
             }
             cost = crate::openciv3::production_cost::city_building_cost(
                 &game,
-                &((*(city.clone()).as_ref().ok_or("expected a value")?).clone()),
+                (&city).as_ref().ok_or("expected a value")?,
                 &building,
             )?;
         } else {
@@ -290,22 +309,58 @@ pub(crate) fn _forest_shields(
                 (((*(city.clone()).as_ref().ok_or("expected a value")?).clone()).shields_stored)
                     .checked_add(award)
                     .ok_or("integer overflow")?;
+            let mut city_index: i64 = (&({
+                let mut __comprehension_result_464: Vec<i64> = Vec::new();
+                let __comprehension_source_463 = (((game).cities.clone())
+                    .into_iter()
+                    .enumerate()
+                    .map(|(__index, __value)| (__index as i64 + 0i64, __value))
+                    .collect::<Vec<_>>());
+                for (index, candidate) in __comprehension_source_463.into_iter() {
+                    if ((candidate).id
+                        == ((*(city.clone()).as_ref().ok_or("expected a value")?).clone()).id)
+                    {
+                        __comprehension_result_464.push(index);
+                    }
+                }
+                __comprehension_result_464
+            }))
+                .iter()
+                .next()
+                .cloned()
+                .ok_or("StopIteration")?;
+            {
+                let __index = rt::index(game.cities.len(), city_index)?;
+                game.cities[__index] =
+                    (*(city.clone()).as_ref().ok_or("expected a value")?).clone();
+            }
             return Ok((
+                game,
                 Some(((*(city).as_ref().ok_or("expected a value")?).clone()).id),
                 award,
             ));
         }
     }
-    Ok((None, 0i64))
+    Ok((game, None, 0i64))
 }
 
-// Python: openciv3/worker_jobs.py:101
-pub(crate) fn _complete(
+// Python: openciv3/worker_jobs.py:113
+pub(crate) fn _forest_shields(
+    game: &crate::openciv3::game_state::GameState,
+    tile: &crate::openciv3::world::Tile,
+) -> rt::Result<(Option<i64>, i64)> {
+    let (_, mut city, mut shields): (crate::openciv3::game_state::GameState, Option<i64>, i64) =
+        _forest_shields_state((*game).clone(), tile)?;
+    Ok((city, shields))
+}
+
+// Python: openciv3/worker_jobs.py:118
+pub(crate) fn _complete_state(
     mut game: crate::openciv3::game_state::GameState,
     unit: &crate::openciv3::units::Unit,
     mut job: i64,
     tile: &crate::openciv3::world::Tile,
-) -> rt::Result<JobCompletion> {
+) -> rt::Result<(crate::openciv3::game_state::GameState, JobCompletion)> {
     let mut worker_job: crate::openciv3::rules::WorkerJob =
         rt::at(&(&(&(game).scenario).rules).worker_jobs, job)?;
     let mut key: String = crate::openciv3::worker_rules::order_key(&worker_job)?;
@@ -356,7 +411,11 @@ pub(crate) fn _complete(
     });
     for mut effect in effects {
         if (effect) == (crate::openciv3::rules::WorkerEffect::CLEAR_FOREST) {
-            let (mut city, mut awarded): (Option<i64>, i64) = _forest_shields(game.clone(), tile)?;
+            let mut forest_state: (crate::openciv3::game_state::GameState, Option<i64>, i64) =
+                _forest_shields_state(game, tile)?;
+            game = (forest_state).0.clone();
+            let mut city: Option<i64> = (forest_state).1.clone();
+            let mut awarded: i64 = (forest_state).2.clone();
             if (city).is_some() {
                 (shield_city, shields) = (city.clone(), awarded);
             }
@@ -415,18 +474,18 @@ pub(crate) fn _complete(
     game.world = {
         let mut __replacement = ((game).world.clone()).clone();
         __replacement.tiles = ({
-            let mut __comprehension_result_454: Vec<crate::openciv3::world::Tile> = Vec::new();
-            let __comprehension_source_453 = ((&(game).world).tiles.clone());
-            for other in __comprehension_source_453.iter().cloned() {
-                __comprehension_result_454.push(
-                    (if (other.clone() == (*tile).clone()) {
+            let mut __comprehension_result_466: Vec<crate::openciv3::world::Tile> = Vec::new();
+            let __comprehension_source_465 = (&(&(game).world).tiles);
+            for other in __comprehension_source_465.iter() {
+                __comprehension_result_466.push(
+                    (if ((*other).clone() == (*tile).clone()) {
                         updated.clone()
                     } else {
-                        other.clone()
+                        (*other).clone()
                     }),
                 );
             }
-            __comprehension_result_454
+            __comprehension_result_466
         })
         .iter()
         .cloned()
@@ -442,32 +501,32 @@ pub(crate) fn _complete(
         __container.contains(&__needle)
     } {
         let mut cities: indexmap::IndexMap<(i64, i64), i64> = {
-            let mut __comprehension_result_456: indexmap::IndexMap<(i64, i64), i64> =
+            let mut __comprehension_result_468: indexmap::IndexMap<(i64, i64), i64> =
                 indexmap::IndexMap::new();
-            let __comprehension_source_455 = ((game).cities.clone());
-            for city in __comprehension_source_455.iter().cloned() {
+            let __comprehension_source_467 = (&(game).cities);
+            for city in __comprehension_source_467.iter() {
                 {
                     let (__key, __value) = (((city).x, (city).y), (city).owner);
-                    __comprehension_result_456.insert(__key, __value);
+                    __comprehension_result_468.insert(__key, __value);
                 }
             }
-            __comprehension_result_456
+            __comprehension_result_468
         };
         let mut center: Option<crate::openciv3::world::Tile> = {
-            let __find_source_457 =
+            let __find_source_469 =
                 crate::openciv3::world::WorldMap__neighbors(&(game).world, &updated)?;
-            let mut __find_result_457: Option<crate::openciv3::world::Tile> = None;
-            for neighbor in __find_source_457.iter().cloned() {
+            let mut __find_result_469: Option<crate::openciv3::world::Tile> = None;
+            for neighbor in __find_source_469.into_iter() {
                 if {
                     let __needle = ((neighbor).x, (neighbor).y);
                     let __container = &cities;
                     __container.contains_key(&__needle)
                 } {
-                    __find_result_457 = Some(neighbor.clone());
+                    __find_result_469 = Some(neighbor.clone());
                     break;
                 }
             }
-            __find_result_457
+            __find_result_469
         };
         if (center).is_some() {
             let mut route: i64 =
@@ -487,7 +546,7 @@ pub(crate) fn _complete(
                 && crate::openciv3::worker_rules::meets_job_requirements(
                     &game,
                     owner,
-                    &((*(center.clone()).as_ref().ok_or("expected a value")?).clone()),
+                    (&center).as_ref().ok_or("expected a value")?,
                     &worker_job,
                     None,
                 )?)
@@ -505,11 +564,11 @@ pub(crate) fn _complete(
                 game.world = {
                     let mut __replacement = ((game).world.clone()).clone();
                     __replacement.tiles = ({
-                        let mut __comprehension_result_459: Vec<crate::openciv3::world::Tile> =
+                        let mut __comprehension_result_471: Vec<crate::openciv3::world::Tile> =
                             Vec::new();
-                        let __comprehension_source_458 = ((&(game).world).tiles.clone());
-                        for other in __comprehension_source_458.iter().cloned() {
-                            __comprehension_result_459.push(
+                        let __comprehension_source_470 = (&(&(game).world).tiles);
+                        for other in __comprehension_source_470.iter() {
+                            __comprehension_result_471.push(
                                 (if (((other).x, (other).y)
                                     == (
                                         ((*(center.clone()).as_ref().ok_or("expected a value")?)
@@ -522,11 +581,11 @@ pub(crate) fn _complete(
                                 {
                                     connected.clone()
                                 } else {
-                                    other.clone()
+                                    (*other).clone()
                                 }),
                             );
                         }
-                        __comprehension_result_459
+                        __comprehension_result_471
                     })
                     .iter()
                     .cloned()
@@ -555,41 +614,60 @@ pub(crate) fn _complete(
             &None,
         )?;
     }
-    Ok(JobCompletion {
-        job: job,
-        point: ((tile).x, (tile).y),
-        workers: ({
-            let mut __comprehension_result_461: Vec<i64> = Vec::new();
-            let __comprehension_source_460 = (workers.clone());
-            for other in __comprehension_source_460.iter().cloned() {
-                __comprehension_result_461.push((other).id);
-            }
-            __comprehension_result_461
-        })
-        .iter()
-        .cloned()
-        .collect::<Vec<_>>(),
-        shield_city: shield_city,
-        shields: shields,
-    })
+    Ok((
+        game,
+        JobCompletion {
+            job: job,
+            point: ((tile).x, (tile).y),
+            workers: ({
+                let mut __comprehension_result_473: Vec<i64> = Vec::new();
+                let __comprehension_source_472 = (&workers);
+                for other in __comprehension_source_472.iter() {
+                    __comprehension_result_473.push((other).id);
+                }
+                __comprehension_result_473
+            })
+            .iter()
+            .cloned()
+            .collect::<Vec<_>>(),
+            shield_city: shield_city,
+            shields: shields,
+        },
+    ))
+}
+
+// Python: openciv3/worker_jobs.py:175
+pub(crate) fn _complete(
+    game: &crate::openciv3::game_state::GameState,
+    unit: &crate::openciv3::units::Unit,
+    mut job: i64,
+    tile: &crate::openciv3::world::Tile,
+) -> rt::Result<JobCompletion> {
+    let (_, mut completion): (crate::openciv3::game_state::GameState, JobCompletion) =
+        _complete_state((*game).clone(), unit, job, tile)?;
+    Ok(completion)
 }
 
 /// Contribute once at this unit's end-of-turn phase.
-// Python: openciv3/worker_jobs.py:155
-pub(crate) fn advance_worker(
-    game: &crate::openciv3::game_state::GameState,
+// Python: openciv3/worker_jobs.py:180
+pub(crate) fn advance_worker_game_state(
+    mut game: crate::openciv3::game_state::GameState,
     mut unit: crate::openciv3::units::Unit,
-) -> rt::Result<Option<JobCompletion>> {
+) -> rt::Result<(
+    crate::openciv3::game_state::GameState,
+    crate::openciv3::units::Unit,
+    Option<JobCompletion>,
+)> {
     if (&(unit).worker_job).is_none() {
-        return Ok(None);
+        return Ok((game, unit, None));
     }
     let mut job: i64 = (*((unit).worker_job.clone())
         .as_ref()
         .ok_or("expected a value")?)
     .clone();
-    if !(crate::openciv3::worker_rules::can_work(game, &unit, job, None, &None, &None)?) {
-        cancel_worker_job(unit)?;
-        return Ok(None);
+    if !(crate::openciv3::worker_rules::can_work(&game, &unit, job, None, &None, &None)?) {
+        cancel_worker_job(unit.clone())?;
+        return Ok((game, unit, None));
     }
     let mut tile: Option<crate::openciv3::world::Tile> =
         crate::openciv3::world::WorldMap__tile_at(&(game).world, (unit).x, (unit).y)?;
@@ -597,35 +675,64 @@ pub(crate) fn advance_worker(
         rt::assertion(false, &("".to_string()))?;
     }
     unit.worker_progress = rt::finite(
-        (unit).worker_progress + crate::openciv3::worker_rules::worker_speed(game, &unit)?,
+        (unit).worker_progress + crate::openciv3::worker_rules::worker_speed(&game, &unit)?,
     )?;
     unit.movement_remaining = 0.0f64;
-    if (rt::int_float(
-        ({
-            let mut __comprehension_result_465: Vec<f64> = Vec::new();
-            let __comprehension_source_464 = (_workers(game, &unit, job)?);
-            for other in __comprehension_source_464.iter().cloned() {
-                __comprehension_result_465.push((other).worker_progress);
-            }
-            __comprehension_result_465
-        })
-        .into_iter()
-        .sum::<f64>(),
-    )? >= crate::openciv3::worker_rules::worker_job_cost(
-        game,
-        &((*(tile.clone()).as_ref().ok_or("expected a value")?).clone()),
-        {
-            let __source = &(&(&(game).scenario).rules).worker_jobs;
-            let __key = job;
-            &__source[rt::index(__source.len(), __key)?]
-        },
-    )?) {
-        return Ok(Some(_complete(
-            (*game).clone(),
-            &unit,
-            job,
-            &((*(tile).as_ref().ok_or("expected a value")?).clone()),
-        )?));
+    let mut progress: f64 = 0.0f64;
+    for mut other in _workers(&game, &unit, job)? {
+        progress = rt::finite(
+            progress
+                + (if ((other).id == (unit).id) {
+                    (unit).worker_progress
+                } else {
+                    (other).worker_progress
+                }),
+        )?;
     }
-    Ok(None)
+    if (rt::int_float(progress)?
+        >= crate::openciv3::worker_rules::worker_job_cost(
+            &game,
+            (&tile).as_ref().ok_or("expected a value")?,
+            {
+                let __source = &(&(&(game).scenario).rules).worker_jobs;
+                let __key = job;
+                &__source[rt::index(__source.len(), __key)?]
+            },
+        )?)
+    {
+        let (mut game, mut completion): (crate::openciv3::game_state::GameState, JobCompletion) =
+            _complete_state(
+                game.clone(),
+                &unit,
+                job,
+                (&tile).as_ref().ok_or("expected a value")?,
+            )?;
+        unit.worker_job = None;
+        unit.worker_progress = 0.0f64;
+        return Ok((game, unit, Some(completion)));
+    }
+    Ok((game, unit, None))
+}
+
+// Python: openciv3/worker_jobs.py:203
+pub(crate) fn advance_worker_state(
+    game: &crate::openciv3::game_state::GameState,
+    mut unit: crate::openciv3::units::Unit,
+) -> rt::Result<(crate::openciv3::units::Unit, Option<JobCompletion>)> {
+    let (_, mut unit, mut completion): (
+        crate::openciv3::game_state::GameState,
+        crate::openciv3::units::Unit,
+        Option<JobCompletion>,
+    ) = advance_worker_game_state((*game).clone(), unit.clone())?;
+    Ok((unit, completion))
+}
+
+// Python: openciv3/worker_jobs.py:208
+pub(crate) fn advance_worker(
+    game: &crate::openciv3::game_state::GameState,
+    unit: &crate::openciv3::units::Unit,
+) -> rt::Result<Option<JobCompletion>> {
+    let (_, mut completion): (crate::openciv3::units::Unit, Option<JobCompletion>) =
+        advance_worker_state(game, (*unit).clone())?;
+    Ok(completion)
 }

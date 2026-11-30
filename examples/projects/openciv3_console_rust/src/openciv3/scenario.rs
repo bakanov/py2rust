@@ -1,12 +1,12 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct Scenario {
-    pub(crate) title: String,
-    pub(crate) description: String,
-    pub(crate) sections: indexmap::IndexMap<String, Vec<Vec<u8>>>,
-    pub(crate) encoding: String,
-    pub(crate) world: Option<crate::openciv3::world::WorldMap>,
+pub struct Scenario {
+    pub title: String,
+    pub description: String,
+    pub sections: indexmap::IndexMap<String, Vec<Vec<u8>>>,
+    pub encoding: String,
+    pub world: Option<crate::openciv3::world::WorldMap>,
 }
 
 // Python: openciv3/scenario.py:13

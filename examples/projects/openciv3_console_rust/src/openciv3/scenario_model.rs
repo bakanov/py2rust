@@ -1,123 +1,123 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct Civilization {
-    pub(crate) index: i64,
-    pub(crate) name: String,
-    pub(crate) noun: String,
-    pub(crate) adjective: String,
-    pub(crate) leader: String,
-    pub(crate) leader_title: String,
-    pub(crate) civilopedia_entry: String,
-    pub(crate) city_names: Vec<String>,
-    pub(crate) great_leaders: Vec<String>,
-    pub(crate) scientific_leaders: Vec<String>,
-    pub(crate) era_animations: Vec<(String, String)>,
-    pub(crate) culture_group: i64,
-    pub(crate) leader_gender: i64,
-    pub(crate) civilization_gender: i64,
-    pub(crate) aggression: i64,
-    pub(crate) shunned_government: i64,
-    pub(crate) favorite_government: i64,
-    pub(crate) primary_color: i64,
-    pub(crate) secondary_color: i64,
-    pub(crate) starting_techs: Vec<i64>,
-    pub(crate) traits: Vec<String>,
-    pub(crate) governor_flags: Vec<u8>,
-    pub(crate) plurality: i64,
-    pub(crate) king_unit: i64,
-    pub(crate) flavors: i64,
-    pub(crate) diplomacy_text_index: i64,
+pub struct Civilization {
+    pub index: i64,
+    pub name: String,
+    pub noun: String,
+    pub adjective: String,
+    pub leader: String,
+    pub leader_title: String,
+    pub civilopedia_entry: String,
+    pub city_names: Vec<String>,
+    pub great_leaders: Vec<String>,
+    pub scientific_leaders: Vec<String>,
+    pub era_animations: Vec<(String, String)>,
+    pub culture_group: i64,
+    pub leader_gender: i64,
+    pub civilization_gender: i64,
+    pub aggression: i64,
+    pub shunned_government: i64,
+    pub favorite_government: i64,
+    pub primary_color: i64,
+    pub secondary_color: i64,
+    pub starting_techs: Vec<i64>,
+    pub traits: Vec<String>,
+    pub governor_flags: Vec<u8>,
+    pub plurality: i64,
+    pub king_unit: i64,
+    pub flavors: i64,
+    pub diplomacy_text_index: i64,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct Difficulty {
-    pub(crate) name: String,
-    pub(crate) content_citizens: i64,
-    pub(crate) max_ai_anarchy_turns: i64,
-    pub(crate) ai_defensive_units: i64,
-    pub(crate) ai_offensive_units: i64,
-    pub(crate) extra_start_unit_1: i64,
-    pub(crate) extra_start_unit_2: i64,
-    pub(crate) additional_free_support: i64,
-    pub(crate) support_per_settlement: i64,
-    pub(crate) barbarian_attack_bonus: i64,
-    pub(crate) ai_cost_factor: i64,
-    pub(crate) optimal_cities_percent: i64,
-    pub(crate) ai_trade_rate: i64,
-    pub(crate) corruption_percent: i64,
-    pub(crate) military_law: i64,
-    pub(crate) human_cost_factor: i64,
+pub struct Difficulty {
+    pub name: String,
+    pub content_citizens: i64,
+    pub max_ai_anarchy_turns: i64,
+    pub ai_defensive_units: i64,
+    pub ai_offensive_units: i64,
+    pub extra_start_unit_1: i64,
+    pub extra_start_unit_2: i64,
+    pub additional_free_support: i64,
+    pub support_per_settlement: i64,
+    pub barbarian_attack_bonus: i64,
+    pub ai_cost_factor: i64,
+    pub optimal_cities_percent: i64,
+    pub ai_trade_rate: i64,
+    pub corruption_percent: i64,
+    pub military_law: i64,
+    pub human_cost_factor: i64,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct PlayerSlot {
-    pub(crate) custom_civ_data: bool,
-    pub(crate) human_allowed: bool,
-    pub(crate) name: String,
-    pub(crate) starting_units: Vec<(i64, i64)>,
-    pub(crate) leader_gender: i64,
-    pub(crate) starting_techs: Vec<i64>,
-    pub(crate) difficulty: i64,
-    pub(crate) era: i64,
-    pub(crate) cash: i64,
-    pub(crate) government: i64,
-    pub(crate) civilization: i64,
-    pub(crate) color: i64,
-    pub(crate) skip_first_turn: bool,
-    pub(crate) start_embassies: bool,
+pub struct PlayerSlot {
+    pub custom_civ_data: bool,
+    pub human_allowed: bool,
+    pub name: String,
+    pub starting_units: Vec<(i64, i64)>,
+    pub leader_gender: i64,
+    pub starting_techs: Vec<i64>,
+    pub difficulty: i64,
+    pub era: i64,
+    pub cash: i64,
+    pub government: i64,
+    pub civilization: i64,
+    pub color: i64,
+    pub skip_first_turn: bool,
+    pub start_embassies: bool,
 }
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct ScenarioOptions {
-    pub(crate) allowed_civilizations: Vec<i64>,
-    pub(crate) mod_paths: Vec<String>,
-    pub(crate) victory_flags: i64,
-    pub(crate) start_year: i64,
-    pub(crate) time_unit: i64,
-    pub(crate) turn_limit: i64,
-    pub(crate) alliance_ids: Vec<i64>,
-    pub(crate) alliance_names: Vec<String>,
-    pub(crate) alliance_wars: std::collections::BTreeSet<(i64, i64)>,
-    pub(crate) alliance_victory_type: i64,
-    pub(crate) map_visible: bool,
-    pub(crate) start_month: i64,
-    pub(crate) start_week: i64,
-    pub(crate) time_scale: Vec<(i64, i64)>,
-    pub(crate) start_day: i64,
-    pub(crate) start_hour: i64,
-    pub(crate) negative_label: String,
-    pub(crate) positive_label: String,
+pub struct ScenarioOptions {
+    pub allowed_civilizations: Vec<i64>,
+    pub mod_paths: Vec<String>,
+    pub victory_flags: i64,
+    pub start_year: i64,
+    pub time_unit: i64,
+    pub turn_limit: i64,
+    pub alliance_ids: Vec<i64>,
+    pub alliance_names: Vec<String>,
+    pub alliance_wars: std::collections::BTreeSet<(i64, i64)>,
+    pub alliance_victory_type: i64,
+    pub map_visible: bool,
+    pub start_month: i64,
+    pub start_week: i64,
+    pub time_scale: Vec<(i64, i64)>,
+    pub start_day: i64,
+    pub start_hour: i64,
+    pub negative_label: String,
+    pub positive_label: String,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct VictoryPointRules {
-    pub(crate) limit: i64,
-    pub(crate) wonder: i64,
-    pub(crate) unit: i64,
-    pub(crate) research: i64,
-    pub(crate) city: i64,
-    pub(crate) location: i64,
+pub struct VictoryPointRules {
+    pub limit: i64,
+    pub wonder: i64,
+    pub unit: i64,
+    pub research: i64,
+    pub city: i64,
+    pub location: i64,
 }
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct ScenarioDefinition {
-    pub(crate) source: String,
-    pub(crate) scenario: crate::openciv3::scenario::Scenario,
-    pub(crate) defaults: crate::openciv3::scenario::Scenario,
-    pub(crate) civilizations: Vec<Civilization>,
-    pub(crate) difficulties: Vec<Difficulty>,
-    pub(crate) slots: Vec<PlayerSlot>,
-    pub(crate) options: ScenarioOptions,
-    pub(crate) assigned_civilizations: Vec<i64>,
-    pub(crate) playable: Vec<Civilization>,
-    pub(crate) seed: i64,
-    pub(crate) world: Option<crate::openciv3::world::WorldMap>,
-    pub(crate) rules: crate::openciv3::rules::RuleCatalog,
-    pub(crate) selected_civilization: String,
-    pub(crate) selected_difficulty: String,
-    pub(crate) portrait_paths: indexmap::IndexMap<String, String>,
-    pub(crate) world_size: Option<crate::openciv3::world_size::WorldSize>,
+pub struct ScenarioDefinition {
+    pub source: String,
+    pub scenario: crate::openciv3::scenario::Scenario,
+    pub defaults: crate::openciv3::scenario::Scenario,
+    pub civilizations: Vec<Civilization>,
+    pub difficulties: Vec<Difficulty>,
+    pub slots: Vec<PlayerSlot>,
+    pub options: ScenarioOptions,
+    pub assigned_civilizations: Vec<i64>,
+    pub playable: Vec<Civilization>,
+    pub seed: i64,
+    pub world: Option<crate::openciv3::world::WorldMap>,
+    pub rules: crate::openciv3::rules::RuleCatalog,
+    pub selected_civilization: String,
+    pub selected_difficulty: String,
+    pub portrait_paths: indexmap::IndexMap<String, String>,
+    pub world_size: Option<crate::openciv3::world_size::WorldSize>,
 }
 
 // Python: openciv3/scenario_model.py:55
@@ -133,10 +133,10 @@ pub(crate) fn Civilization__from_record(
 ) -> rt::Result<Civilization> {
     let mut cities_count: i64 = crate::openciv3::binary::Record__count(record, 4i64, 24i64)?;
     let mut cities: Vec<String> = ({
-        let mut __comprehension_result_121: Vec<String> = Vec::new();
-        let __comprehension_source_120 = ((0i64..cities_count).collect::<Vec<i64>>());
-        for i in __comprehension_source_120.iter().cloned() {
-            __comprehension_result_121.push(crate::openciv3::binary::Record__text(
+        let mut __comprehension_result_126: Vec<String> = Vec::new();
+        let __comprehension_source_125 = ((0i64..cities_count).collect::<Vec<i64>>());
+        for i in __comprehension_source_125.into_iter() {
+            __comprehension_result_126.push(crate::openciv3::binary::Record__text(
                 record,
                 (8i64)
                     .checked_add((i).checked_mul(24i64).ok_or("integer overflow")?)
@@ -144,7 +144,7 @@ pub(crate) fn Civilization__from_record(
                 24i64,
             )?);
         }
-        __comprehension_result_121
+        __comprehension_result_126
     })
     .iter()
     .cloned()
@@ -158,10 +158,10 @@ pub(crate) fn Civilization__from_record(
         .ok_or("integer overflow")?;
     let mut leader_count: i64 = crate::openciv3::binary::Record__count(record, offset, 32i64)?;
     let mut great_leaders: Vec<String> = ({
-        let mut __comprehension_result_123: Vec<String> = Vec::new();
-        let __comprehension_source_122 = ((0i64..leader_count).collect::<Vec<i64>>());
-        for i in __comprehension_source_122.iter().cloned() {
-            __comprehension_result_123.push(crate::openciv3::binary::Record__text(
+        let mut __comprehension_result_128: Vec<String> = Vec::new();
+        let __comprehension_source_127 = ((0i64..leader_count).collect::<Vec<i64>>());
+        for i in __comprehension_source_127.into_iter() {
+            __comprehension_result_128.push(crate::openciv3::binary::Record__text(
                 record,
                 ((offset).checked_add(4i64).ok_or("integer overflow")?)
                     .checked_add((i).checked_mul(32i64).ok_or("integer overflow")?)
@@ -169,7 +169,7 @@ pub(crate) fn Civilization__from_record(
                 32i64,
             )?);
         }
-        __comprehension_result_123
+        __comprehension_result_128
     })
     .iter()
     .cloned()
@@ -182,10 +182,10 @@ pub(crate) fn Civilization__from_record(
         )
         .ok_or("integer overflow")?;
     let mut animations: Vec<(String, String)> = ({
-        let mut __comprehension_result_125: Vec<(String, String)> = Vec::new();
-        let __comprehension_source_124 = ((0i64..eras).collect::<Vec<i64>>());
-        for i in __comprehension_source_124.iter().cloned() {
-            __comprehension_result_125.push((
+        let mut __comprehension_result_130: Vec<(String, String)> = Vec::new();
+        let __comprehension_source_129 = ((0i64..eras).collect::<Vec<i64>>());
+        for i in __comprehension_source_129.into_iter() {
+            __comprehension_result_130.push((
                 crate::openciv3::binary::Record__text(
                     record,
                     ((text).checked_add(208i64).ok_or("integer overflow")?)
@@ -202,7 +202,7 @@ pub(crate) fn Civilization__from_record(
                 )?,
             ));
         }
-        __comprehension_result_125
+        __comprehension_result_130
     })
     .iter()
     .cloned()
@@ -211,17 +211,17 @@ pub(crate) fn Civilization__from_record(
         .checked_add((eras).checked_mul(520i64).ok_or("integer overflow")?)
         .ok_or("integer overflow")?;
     let mut values: Vec<i64> = ({
-        let mut __comprehension_result_127: Vec<i64> = Vec::new();
-        let __comprehension_source_126 = ((0i64..13i64).collect::<Vec<i64>>());
-        for i in __comprehension_source_126.iter().cloned() {
-            __comprehension_result_127.push(crate::openciv3::binary::Record__integer(
+        let mut __comprehension_result_132: Vec<i64> = Vec::new();
+        let __comprehension_source_131 = ((0i64..13i64).collect::<Vec<i64>>());
+        for i in __comprehension_source_131.into_iter() {
+            __comprehension_result_132.push(crate::openciv3::binary::Record__integer(
                 record,
                 (attributes)
                     .checked_add((i).checked_mul(4i64).ok_or("integer overflow")?)
                     .ok_or("integer overflow")?,
             )?);
         }
-        __comprehension_result_127
+        __comprehension_result_132
     })
     .iter()
     .cloned()
@@ -240,10 +240,10 @@ pub(crate) fn Civilization__from_record(
         32i64,
     )?;
     let mut scientists: Vec<String> = ({
-        let mut __comprehension_result_129: Vec<String> = Vec::new();
-        let __comprehension_source_128 = ((0i64..scientists_count).collect::<Vec<i64>>());
-        for i in __comprehension_source_128.iter().cloned() {
-            __comprehension_result_129.push(crate::openciv3::binary::Record__text(
+        let mut __comprehension_result_134: Vec<String> = Vec::new();
+        let __comprehension_source_133 = ((0i64..scientists_count).collect::<Vec<i64>>());
+        for i in __comprehension_source_133.into_iter() {
+            __comprehension_result_134.push(crate::openciv3::binary::Record__text(
                 record,
                 ((attributes).checked_add(92i64).ok_or("integer overflow")?)
                     .checked_add((i).checked_mul(32i64).ok_or("integer overflow")?)
@@ -251,7 +251,7 @@ pub(crate) fn Civilization__from_record(
                 32i64,
             )?);
         }
-        __comprehension_result_129
+        __comprehension_result_134
     })
     .iter()
     .cloned()
@@ -297,21 +297,21 @@ pub(crate) fn Civilization__from_record(
         primary_color: rt::at(&values, 7i64)?,
         secondary_color: rt::at(&values, 8i64)?,
         starting_techs: ({
-            let mut __comprehension_result_131: Vec<i64> = Vec::new();
-            let __comprehension_source_130 = (rt::list_slice(&values, 9i64, 13i64));
-            for tech in __comprehension_source_130.iter().cloned() {
+            let mut __comprehension_result_136: Vec<i64> = Vec::new();
+            let __comprehension_source_135 = (rt::list_slice(&values, 9i64, 13i64));
+            for tech in __comprehension_source_135.into_iter() {
                 if (tech >= 0i64) {
-                    __comprehension_result_131.push(tech);
+                    __comprehension_result_136.push(tech);
                 }
             }
-            __comprehension_result_131
+            __comprehension_result_136
         })
         .iter()
         .cloned()
         .collect::<Vec<_>>(),
         traits: ({
-            let mut __comprehension_result_133: Vec<String> = Vec::new();
-            let __comprehension_source_132 = (({
+            let mut __comprehension_result_138: Vec<String> = Vec::new();
+            let __comprehension_source_137 = (({
                 static __CONSTANT_py__openciv3__scenario_model__TRAITS: std::sync::OnceLock<
                     Vec<String>,
                 > = std::sync::OnceLock::new();
@@ -340,12 +340,12 @@ pub(crate) fn Civilization__from_record(
             .enumerate()
             .map(|(__index, __value)| (__index as i64 + 0i64, __value))
             .collect::<Vec<_>>());
-            for (bit, name) in __comprehension_source_132.iter().cloned() {
+            for (bit, name) in __comprehension_source_137.into_iter() {
                 if ((trait_flags & rt::int_lshift(1i64, bit)?) != 0i64) {
-                    __comprehension_result_133.push(name.clone());
+                    __comprehension_result_138.push(name.clone());
                 }
             }
-            __comprehension_result_133
+            __comprehension_result_138
         })
         .iter()
         .cloned()
@@ -380,17 +380,17 @@ pub(crate) fn Difficulty__from_record(
 ) -> rt::Result<Difficulty> {
     Ok({
         let __record_args: Vec<i64> = {
-            let mut __comprehension_result_135: Vec<i64> = Vec::new();
-            let __comprehension_source_134 = ((0i64..14i64).collect::<Vec<i64>>());
-            for i in __comprehension_source_134.iter().cloned() {
-                __comprehension_result_135.push(crate::openciv3::binary::Record__integer(
+            let mut __comprehension_result_140: Vec<i64> = Vec::new();
+            let __comprehension_source_139 = ((0i64..14i64).collect::<Vec<i64>>());
+            for i in __comprehension_source_139.into_iter() {
+                __comprehension_result_140.push(crate::openciv3::binary::Record__integer(
                     record,
                     (68i64)
                         .checked_add((i).checked_mul(4i64).ok_or("integer overflow")?)
                         .ok_or("integer overflow")?,
                 )?);
             }
-            __comprehension_result_135
+            __comprehension_result_140
         };
         if !(0..=15).contains(&__record_args.len()) {
             return Err("wrong dataclass argument count".into());
@@ -426,10 +426,10 @@ pub(crate) fn PlayerSlot__from_record(
 ) -> rt::Result<PlayerSlot> {
     let mut units_count: i64 = crate::openciv3::binary::Record__count(record, 52i64, 8i64)?;
     let mut units: Vec<(i64, i64)> = ({
-        let mut __comprehension_result_137: Vec<(i64, i64)> = Vec::new();
-        let __comprehension_source_136 = ((0i64..units_count).collect::<Vec<i64>>());
-        for i in __comprehension_source_136.iter().cloned() {
-            __comprehension_result_137.push((
+        let mut __comprehension_result_142: Vec<(i64, i64)> = Vec::new();
+        let __comprehension_source_141 = ((0i64..units_count).collect::<Vec<i64>>());
+        for i in __comprehension_source_141.into_iter() {
+            __comprehension_result_142.push((
                 crate::openciv3::binary::Record__integer(
                     record,
                     (56i64)
@@ -444,7 +444,7 @@ pub(crate) fn PlayerSlot__from_record(
                 )?,
             ));
         }
-        __comprehension_result_137
+        __comprehension_result_142
     })
     .iter()
     .cloned()
@@ -458,17 +458,17 @@ pub(crate) fn PlayerSlot__from_record(
         4i64,
     )?;
     let mut techs: Vec<i64> = ({
-        let mut __comprehension_result_139: Vec<i64> = Vec::new();
-        let __comprehension_source_138 = ((0i64..tech_count).collect::<Vec<i64>>());
-        for i in __comprehension_source_138.iter().cloned() {
-            __comprehension_result_139.push(crate::openciv3::binary::Record__integer(
+        let mut __comprehension_result_144: Vec<i64> = Vec::new();
+        let __comprehension_source_143 = ((0i64..tech_count).collect::<Vec<i64>>());
+        for i in __comprehension_source_143.into_iter() {
+            __comprehension_result_144.push(crate::openciv3::binary::Record__integer(
                 record,
                 ((offset).checked_add(8i64).ok_or("integer overflow")?)
                     .checked_add((i).checked_mul(4i64).ok_or("integer overflow")?)
                     .ok_or("integer overflow")?,
             )?);
         }
-        __comprehension_result_139
+        __comprehension_result_144
     })
     .iter()
     .cloned()
@@ -562,17 +562,17 @@ pub(crate) fn ScenarioOptions__from_record(
     let mut count: i64 = crate::openciv3::binary::Record__count(record, 12i64, 4i64)?;
     let mut civs: Vec<i64> = (if (count != 0i64) {
         ({
-            let mut __comprehension_result_141: Vec<i64> = Vec::new();
-            let __comprehension_source_140 = ((0i64..count).collect::<Vec<i64>>());
-            for i in __comprehension_source_140.iter().cloned() {
-                __comprehension_result_141.push(crate::openciv3::binary::Record__integer(
+            let mut __comprehension_result_146: Vec<i64> = Vec::new();
+            let __comprehension_source_145 = ((0i64..count).collect::<Vec<i64>>());
+            for i in __comprehension_source_145.into_iter() {
+                __comprehension_result_146.push(crate::openciv3::binary::Record__integer(
                     record,
                     (16i64)
                         .checked_add((i).checked_mul(4i64).ok_or("integer overflow")?)
                         .ok_or("integer overflow")?,
                 )?);
             }
-            __comprehension_result_141
+            __comprehension_result_146
         })
         .iter()
         .cloned()
@@ -584,12 +584,12 @@ pub(crate) fn ScenarioOptions__from_record(
             .collect::<Vec<_>>()
     });
     if ({
-        let mut __comprehension_result_143: Vec<bool> = Vec::new();
-        let __comprehension_source_142 = (civs.clone());
-        for civ in __comprehension_source_142.iter().cloned() {
-            __comprehension_result_143.push(((civ < 0i64) || (civ >= civilization_count)));
+        let mut __comprehension_result_148: Vec<bool> = Vec::new();
+        let __comprehension_source_147 = (&civs);
+        for civ in __comprehension_source_147.iter().copied() {
+            __comprehension_result_148.push(((civ < 0i64) || (civ >= civilization_count)));
         }
-        __comprehension_result_143
+        __comprehension_result_148
     })
     .into_iter()
     .any(|__value| __value)
@@ -605,26 +605,26 @@ pub(crate) fn ScenarioOptions__from_record(
         5200i64,
     )?;
     let mut alliances: Vec<i64> = ({
-        let mut __comprehension_result_145: Vec<i64> = Vec::new();
-        let __comprehension_source_144 = ((0i64..count).collect::<Vec<i64>>());
-        for i in __comprehension_source_144.iter().cloned() {
-            __comprehension_result_145.push(crate::openciv3::binary::Record__integer(
+        let mut __comprehension_result_150: Vec<i64> = Vec::new();
+        let __comprehension_source_149 = ((0i64..count).collect::<Vec<i64>>());
+        for i in __comprehension_source_149.into_iter() {
+            __comprehension_result_150.push(crate::openciv3::binary::Record__integer(
                 record,
                 ((5320i64).checked_add(offset).ok_or("integer overflow")?)
                     .checked_add((i).checked_mul(4i64).ok_or("integer overflow")?)
                     .ok_or("integer overflow")?,
             )?);
         }
-        __comprehension_result_145
+        __comprehension_result_150
     })
     .iter()
     .cloned()
     .collect::<Vec<_>>();
     if ({
-        let mut __comprehension_result_147: Vec<bool> = Vec::new();
-        let __comprehension_source_146 = (alliances.clone());
-        for alliance in __comprehension_source_146.iter().cloned() {
-            __comprehension_result_147.push(
+        let mut __comprehension_result_152: Vec<bool> = Vec::new();
+        let __comprehension_source_151 = (&alliances);
+        for alliance in __comprehension_source_151.iter().copied() {
+            __comprehension_result_152.push(
                 !({
                     let __compare_0 = 0i64;
                     let __compare_1 = alliance;
@@ -637,7 +637,7 @@ pub(crate) fn ScenarioOptions__from_record(
                 }),
             );
         }
-        __comprehension_result_147
+        __comprehension_result_152
     })
     .into_iter()
     .any(|__value| __value)
@@ -646,10 +646,10 @@ pub(crate) fn ScenarioOptions__from_record(
     }
     let mut tail: i64 = (count).checked_mul(8i64).ok_or("integer overflow")?;
     let mut names: Vec<String> = ({
-        let mut __comprehension_result_149: Vec<String> = Vec::new();
-        let __comprehension_source_148 = ((0i64..5i64).collect::<Vec<i64>>());
-        for i in __comprehension_source_148.iter().cloned() {
-            __comprehension_result_149.push(crate::openciv3::binary::Record__text(
+        let mut __comprehension_result_154: Vec<String> = Vec::new();
+        let __comprehension_source_153 = ((0i64..5i64).collect::<Vec<i64>>());
+        for i in __comprehension_source_153.into_iter() {
+            __comprehension_result_154.push(crate::openciv3::binary::Record__text(
                 record,
                 ((5373i64).checked_add(tail).ok_or("integer overflow")?)
                     .checked_add((i).checked_mul(256i64).ok_or("integer overflow")?)
@@ -657,7 +657,7 @@ pub(crate) fn ScenarioOptions__from_record(
                 256i64,
             )?);
         }
-        __comprehension_result_149
+        __comprehension_result_154
     })
     .iter()
     .cloned()
@@ -666,12 +666,12 @@ pub(crate) fn ScenarioOptions__from_record(
         let mut __result: std::collections::BTreeSet<(i64, i64)> =
             std::collections::BTreeSet::new();
         for __item in ({
-            let mut __comprehension_result_152: std::collections::BTreeSet<(i64, i64)> =
+            let mut __comprehension_result_157: std::collections::BTreeSet<(i64, i64)> =
                 std::collections::BTreeSet::new();
-            let __comprehension_source_150 = ((1i64..5i64).collect::<Vec<i64>>());
-            for a in __comprehension_source_150.iter().cloned() {
-                let __comprehension_source_151 = ((1i64..5i64).collect::<Vec<i64>>());
-                for b in __comprehension_source_151.iter().cloned() {
+            let __comprehension_source_155 = ((1i64..5i64).collect::<Vec<i64>>());
+            for a in __comprehension_source_155.into_iter() {
+                let __comprehension_source_156 = ((1i64..5i64).collect::<Vec<i64>>());
+                for b in __comprehension_source_156.into_iter() {
                     if ((a != b)
                         && (crate::openciv3::binary::Record__integer(
                             record,
@@ -686,11 +686,11 @@ pub(crate) fn ScenarioOptions__from_record(
                                 .ok_or("integer overflow")?,
                         )?) != 0)
                     {
-                        __comprehension_result_152.insert(((a).min(b), (a).max(b)));
+                        __comprehension_result_157.insert(((a).min(b), (a).max(b)));
                     }
                 }
             }
-            __comprehension_result_152
+            __comprehension_result_157
         })
         .into_iter()
         {
@@ -701,14 +701,14 @@ pub(crate) fn ScenarioOptions__from_record(
     Ok(ScenarioOptions {
         allowed_civilizations: civs,
         mod_paths: ({
-            let mut __comprehension_result_154: Vec<String> = Vec::new();
-            let __comprehension_source_153 = (rt::str_split(&search, ";")?);
-            for path in __comprehension_source_153.iter().cloned() {
+            let mut __comprehension_result_159: Vec<String> = Vec::new();
+            let __comprehension_source_158 = (rt::str_split(&search, ";")?);
+            for path in __comprehension_source_158.into_iter() {
                 if (((rt::str_strip(&path)).chars().count() as i64) != 0i64) {
-                    __comprehension_result_154.push(rt::str_strip(&path));
+                    __comprehension_result_159.push(rt::str_strip(&path));
                 }
             }
-            __comprehension_result_154
+            __comprehension_result_159
         })
         .iter()
         .cloned()
@@ -751,10 +751,10 @@ pub(crate) fn ScenarioOptions__from_record(
             (48i64).checked_add(offset).ok_or("integer overflow")?,
         )?,
         time_scale: ({
-            let mut __comprehension_result_156: Vec<(i64, i64)> = Vec::new();
-            let __comprehension_source_155 = ((0i64..7i64).collect::<Vec<i64>>());
-            for i in __comprehension_source_155.iter().cloned() {
-                __comprehension_result_156.push((
+            let mut __comprehension_result_161: Vec<(i64, i64)> = Vec::new();
+            let __comprehension_source_160 = ((0i64..7i64).collect::<Vec<i64>>());
+            for i in __comprehension_source_160.into_iter() {
+                __comprehension_result_161.push((
                     crate::openciv3::binary::Record__integer(
                         record,
                         ((64i64).checked_add(offset).ok_or("integer overflow")?)
@@ -769,7 +769,7 @@ pub(crate) fn ScenarioOptions__from_record(
                     )?,
                 ));
             }
-            __comprehension_result_156
+            __comprehension_result_161
         })
         .iter()
         .cloned()
@@ -823,7 +823,7 @@ pub(crate) fn ScenarioDefinition__colony_owners(
         let mut owner: Option<i64> = crate::openciv3::world::resolve_owner(
             crate::openciv3::binary::Record__integer(&record, 4i64)?,
             crate::openciv3::binary::Record__integer(&record, 8i64)?,
-            &((self_).assigned_civilizations.clone()),
+            &(self_).assigned_civilizations,
             ((&(self_).civilizations).len() as i64),
         )?;
         if (owner).is_some() {
@@ -1084,17 +1084,17 @@ pub(crate) fn ScenarioDefinition__victory_point_rules(
     )?;
     Ok(Some({
         let __record_args: Vec<i64> = {
-            let mut __comprehension_result_158: Vec<i64> = Vec::new();
-            let __comprehension_source_157 = (rt::range_values(5344i64, 5364i64, 4i64)?);
-            for field in __comprehension_source_157.iter().cloned() {
-                __comprehension_result_158.push((0i64).max(
+            let mut __comprehension_result_163: Vec<i64> = Vec::new();
+            let __comprehension_source_162 = (rt::range_values(5344i64, 5364i64, 4i64)?);
+            for field in __comprehension_source_162.into_iter() {
+                __comprehension_result_163.push((0i64).max(
                     crate::openciv3::binary::Record__integer(
                         &record,
                         (field).checked_add(offset).ok_or("integer overflow")?,
                     )?,
                 ));
             }
-            __comprehension_result_158
+            __comprehension_result_163
         };
         if !(0..=5).contains(&__record_args.len()) {
             return Err("wrong dataclass argument count".into());
@@ -1325,12 +1325,12 @@ pub(crate) fn ScenarioDefinition__era_count(self_: &ScenarioDefinition) -> rt::R
     }
     Ok(('__extreme: {
         let __values = &({
-            let mut __comprehension_result_160: Vec<i64> = Vec::new();
-            let __comprehension_source_159 = ((&(self_).rules).technologies.clone());
-            for technology in __comprehension_source_159.iter().cloned() {
-                __comprehension_result_160.push((technology).era);
+            let mut __comprehension_result_165: Vec<i64> = Vec::new();
+            let __comprehension_source_164 = (&(&(self_).rules).technologies);
+            for technology in __comprehension_source_164.iter() {
+                __comprehension_result_165.push((technology).era);
             }
-            __comprehension_result_160
+            __comprehension_result_165
         });
         let mut __items = __values.iter();
         let Some(mut __best) = __items.next() else {
@@ -1365,13 +1365,13 @@ pub(crate) fn ScenarioDefinition__select(
     if {
         let __needle = civilization.to_owned();
         let __container = &({
-            let mut __comprehension_result_162: std::collections::BTreeSet<String> =
+            let mut __comprehension_result_167: std::collections::BTreeSet<String> =
                 std::collections::BTreeSet::new();
-            let __comprehension_source_161 = ((self_).playable.clone());
-            for civ in __comprehension_source_161.iter().cloned() {
-                __comprehension_result_162.insert((civ).name.clone());
+            let __comprehension_source_166 = (&(self_).playable);
+            for civ in __comprehension_source_166.iter() {
+                __comprehension_result_167.insert((civ).name.clone());
             }
-            __comprehension_result_162
+            __comprehension_result_167
         });
         !__container.contains(&__needle)
     } {
@@ -1388,13 +1388,13 @@ pub(crate) fn ScenarioDefinition__select(
     if {
         let __needle = difficulty.to_owned();
         let __container = &({
-            let mut __comprehension_result_164: std::collections::BTreeSet<String> =
+            let mut __comprehension_result_169: std::collections::BTreeSet<String> =
                 std::collections::BTreeSet::new();
-            let __comprehension_source_163 = ((self_).difficulties.clone());
-            for level in __comprehension_source_163.iter().cloned() {
-                __comprehension_result_164.insert((level).name.clone());
+            let __comprehension_source_168 = (&(self_).difficulties);
+            for level in __comprehension_source_168.iter() {
+                __comprehension_result_169.insert((level).name.clone());
             }
-            __comprehension_result_164
+            __comprehension_result_169
         });
         !__container.contains(&__needle)
     } {
@@ -1429,17 +1429,17 @@ pub(crate) fn ScenarioDefinition__load(
             crate::openciv3::scenario::Scenario__load(default_path, encoding)?
         });
     Ok({
-        let __call_165_0 = path;
-        let __call_165_1 = &scenario;
-        let __call_165_2 = &defaults;
-        let __call_165_3 = seed;
-        let __call_165_default_4 = true;
+        let __call_170_0 = path;
+        let __call_170_1 = &scenario;
+        let __call_170_2 = &defaults;
+        let __call_170_3 = seed;
+        let __call_170_default_4 = true;
         ScenarioDefinition__from_scenarios(
-            __call_165_0,
-            __call_165_1,
-            __call_165_2,
-            __call_165_3,
-            __call_165_default_4,
+            __call_170_0,
+            __call_170_1,
+            __call_170_2,
+            __call_170_3,
+            __call_170_default_4,
         )
     }?)
 }
@@ -1455,39 +1455,39 @@ pub(crate) fn ScenarioDefinition__from_scenarios(
     let mut maps: Option<Vec<Vec<u8>>>;
 
     let mut eras: i64 = {
-        let __boolean_123705982121808 =
+        let __boolean_171 =
             ((ScenarioDefinition__from_scenarios__records(scenario, defaults, "ERAS")?).len()
                 as i64);
-        if (__boolean_123705982121808) != 0 {
-            __boolean_123705982121808
+        if (__boolean_171) != 0 {
+            __boolean_171
         } else {
             4i64
         }
     };
     let mut civilizations: Vec<Civilization> = ({
-        let mut __comprehension_result_167: Vec<Civilization> = Vec::new();
-        let __comprehension_source_166 =
+        let mut __comprehension_result_173: Vec<Civilization> = Vec::new();
+        let __comprehension_source_172 =
             ((ScenarioDefinition__from_scenarios__records(scenario, defaults, "RACE")?)
                 .into_iter()
                 .enumerate()
                 .map(|(__index, __value)| (__index as i64 + 0i64, __value))
                 .collect::<Vec<_>>());
-        for (index, record) in __comprehension_source_166.iter().cloned() {
-            __comprehension_result_167.push(Civilization__from_record(&record, index, eras)?);
+        for (index, record) in __comprehension_source_172.into_iter() {
+            __comprehension_result_173.push(Civilization__from_record(&record, index, eras)?);
         }
-        __comprehension_result_167
+        __comprehension_result_173
     })
     .iter()
     .cloned()
     .collect::<Vec<_>>();
     let mut difficulties: Vec<Difficulty> = ({
-        let mut __comprehension_result_169: Vec<Difficulty> = Vec::new();
-        let __comprehension_source_168 =
+        let mut __comprehension_result_175: Vec<Difficulty> = Vec::new();
+        let __comprehension_source_174 =
             (ScenarioDefinition__from_scenarios__records(scenario, defaults, "DIFF")?);
-        for record in __comprehension_source_168.iter().cloned() {
-            __comprehension_result_169.push(Difficulty__from_record(&record)?);
+        for record in __comprehension_source_174.into_iter() {
+            __comprehension_result_175.push(Difficulty__from_record(&record)?);
         }
-        __comprehension_result_169
+        __comprehension_result_175
     })
     .iter()
     .cloned()
@@ -1502,16 +1502,22 @@ pub(crate) fn ScenarioDefinition__from_scenarios(
     if !(((games).len() as i64) != 0i64) {
         return Err("Missing GAME section".to_string().into());
     }
-    let mut options: ScenarioOptions =
-        ScenarioOptions__from_record(&(rt::at(&games, 0i64)?), ((civilizations).len() as i64))?;
+    let mut options: ScenarioOptions = ScenarioOptions__from_record(
+        {
+            let __source = &games;
+            let __key = 0i64;
+            &__source[rt::index(__source.len(), __key)?]
+        },
+        ((civilizations).len() as i64),
+    )?;
     let mut slots: Vec<PlayerSlot> = ({
-        let mut __comprehension_result_171: Vec<PlayerSlot> = Vec::new();
-        let __comprehension_source_170 =
+        let mut __comprehension_result_177: Vec<PlayerSlot> = Vec::new();
+        let __comprehension_source_176 =
             (ScenarioDefinition__from_scenarios__records(scenario, defaults, "LEAD")?);
-        for record in __comprehension_source_170.iter().cloned() {
-            __comprehension_result_171.push(PlayerSlot__from_record(&record)?);
+        for record in __comprehension_source_176.into_iter() {
+            __comprehension_result_177.push(PlayerSlot__from_record(&record)?);
         }
-        __comprehension_result_171
+        __comprehension_result_177
     })
     .iter()
     .cloned()
@@ -1562,23 +1568,23 @@ pub(crate) fn ScenarioDefinition__from_scenarios(
         }
     }
     let mut fixed: std::collections::BTreeSet<i64> = {
-        let mut __comprehension_result_173: std::collections::BTreeSet<i64> =
+        let mut __comprehension_result_179: std::collections::BTreeSet<i64> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_172 = (slots.clone());
-        for slot in __comprehension_source_172.iter().cloned() {
+        let __comprehension_source_178 = (&slots);
+        for slot in __comprehension_source_178.iter() {
             if ((slot).civilization >= 0i64) {
-                __comprehension_result_173.insert((slot).civilization);
+                __comprehension_result_179.insert((slot).civilization);
             }
         }
-        __comprehension_result_173
+        __comprehension_result_179
     };
     if ({
-        let mut __comprehension_result_175: Vec<bool> = Vec::new();
-        let __comprehension_source_174 = (fixed.clone());
-        for index in __comprehension_source_174.iter().cloned() {
-            __comprehension_result_175.push((index >= ((civilizations).len() as i64)));
+        let mut __comprehension_result_181: Vec<bool> = Vec::new();
+        let __comprehension_source_180 = (&fixed);
+        for index in __comprehension_source_180.iter().copied() {
+            __comprehension_result_181.push((index >= ((civilizations).len() as i64)));
         }
-        __comprehension_result_175
+        __comprehension_result_181
     })
     .into_iter()
     .any(|__value| __value)
@@ -1588,18 +1594,18 @@ pub(crate) fn ScenarioDefinition__from_scenarios(
             .into());
     }
     let mut available: Vec<i64> = {
-        let mut __comprehension_result_177: Vec<i64> = Vec::new();
-        let __comprehension_source_176 = ((options).allowed_civilizations.clone());
-        for index in __comprehension_source_176.iter().cloned() {
+        let mut __comprehension_result_183: Vec<i64> = Vec::new();
+        let __comprehension_source_182 = (&(options).allowed_civilizations);
+        for index in __comprehension_source_182.iter().copied() {
             if {
                 let __needle = index;
                 let __container = &fixed;
                 !__container.contains(&__needle)
             } {
-                __comprehension_result_177.push(index);
+                __comprehension_result_183.push(index);
             }
         }
-        __comprehension_result_177
+        __comprehension_result_183
     };
     {
         let __random = rt::random_new(seed);
@@ -1611,10 +1617,10 @@ pub(crate) fn ScenarioDefinition__from_scenarios(
     };
     let mut pool: Vec<i64> = available;
     let mut assigned: Vec<i64> = ({
-        let mut __comprehension_result_179: Vec<i64> = Vec::new();
-        let __comprehension_source_178 = (slots.clone());
-        for slot in __comprehension_source_178.iter().cloned() {
-            __comprehension_result_179.push(
+        let mut __comprehension_result_185: Vec<i64> = Vec::new();
+        let __comprehension_source_184 = (slots.clone());
+        for slot in __comprehension_source_184.into_iter() {
+            __comprehension_result_185.push(
                 (if ((slot).civilization >= 0i64) {
                     (slot).civilization
                 } else {
@@ -1625,7 +1631,7 @@ pub(crate) fn ScenarioDefinition__from_scenarios(
                 }),
             );
         }
-        __comprehension_result_179
+        __comprehension_result_185
     })
     .iter()
     .cloned()
@@ -1633,9 +1639,9 @@ pub(crate) fn ScenarioDefinition__from_scenarios(
     let mut human_ids: std::collections::BTreeSet<i64> = std::collections::BTreeSet::new();
     if (((slots).len() as i64) != 0i64) {
         human_ids = {
-            let mut __comprehension_result_181: std::collections::BTreeSet<i64> =
+            let mut __comprehension_result_187: std::collections::BTreeSet<i64> =
                 std::collections::BTreeSet::new();
-            let __comprehension_source_180 = ({
+            let __comprehension_source_186 = ({
                 let __left = assigned.clone();
                 let __right = slots.clone();
                 if false && __left.len() != __right.len() {
@@ -1650,12 +1656,12 @@ pub(crate) fn ScenarioDefinition__from_scenarios(
                 }
                 __result
             });
-            for (index, slot) in __comprehension_source_180.iter().cloned() {
+            for (index, slot) in __comprehension_source_186.into_iter() {
                 if ((index > 0i64) && (slot).human_allowed) {
-                    __comprehension_result_181.insert(index);
+                    __comprehension_result_187.insert(index);
                 }
             }
-            __comprehension_result_181
+            __comprehension_result_187
         };
     } else {
         human_ids = {
@@ -1678,18 +1684,18 @@ pub(crate) fn ScenarioDefinition__from_scenarios(
         assigned = (options).allowed_civilizations.clone();
     }
     let mut playable: Vec<Civilization> = ({
-        let mut __comprehension_result_183: Vec<Civilization> = Vec::new();
-        let __comprehension_source_182 = (civilizations.clone());
-        for civ in __comprehension_source_182.iter().cloned() {
+        let mut __comprehension_result_189: Vec<Civilization> = Vec::new();
+        let __comprehension_source_188 = (&civilizations);
+        for civ in __comprehension_source_188.iter() {
             if {
                 let __needle = (civ).index;
                 let __container = &human_ids;
                 __container.contains(&__needle)
             } {
-                __comprehension_result_183.push(civ.clone());
+                __comprehension_result_189.push((*civ).clone());
             }
         }
-        __comprehension_result_183
+        __comprehension_result_189
     })
     .iter()
     .cloned()
@@ -1700,16 +1706,16 @@ pub(crate) fn ScenarioDefinition__from_scenarios(
             .into());
     }
     let mut sizes: Vec<crate::openciv3::world_size::WorldSize> = ({
-        let mut __comprehension_result_185: Vec<crate::openciv3::world_size::WorldSize> =
+        let mut __comprehension_result_191: Vec<crate::openciv3::world_size::WorldSize> =
             Vec::new();
-        let __comprehension_source_184 =
+        let __comprehension_source_190 =
             (ScenarioDefinition__from_scenarios__records(scenario, defaults, "WSIZ")?);
-        for record in __comprehension_source_184.iter().cloned() {
-            __comprehension_result_185.push(crate::openciv3::world_size::WorldSize__from_record(
+        for record in __comprehension_source_190.into_iter() {
+            __comprehension_result_191.push(crate::openciv3::world_size::WorldSize__from_record(
                 &record,
             )?);
         }
-        __comprehension_result_185
+        __comprehension_result_191
     })
     .iter()
     .cloned()
@@ -1780,20 +1786,20 @@ pub(crate) fn ScenarioDefinition__from_scenarios__records(
         (*defaults).clone()
     });
     Ok({
-        let mut __comprehension_result_187: Vec<crate::openciv3::binary::Record> = Vec::new();
-        let __comprehension_source_186 = ({
+        let mut __comprehension_result_193: Vec<crate::openciv3::binary::Record> = Vec::new();
+        let __comprehension_source_192 = ({
             let __mapping = &(source).sections;
             let __key = section.to_owned();
             let __default = vec![];
             __mapping.get(&__key).cloned().unwrap_or(__default)
         });
-        for data in __comprehension_source_186.iter().cloned() {
-            __comprehension_result_187.push(crate::openciv3::binary::Record {
+        for data in __comprehension_source_192.into_iter() {
+            __comprehension_result_193.push(crate::openciv3::binary::Record {
                 data: data.clone(),
                 section: section.to_owned(),
                 encoding: (source).encoding.clone(),
             });
         }
-        __comprehension_result_187
+        __comprehension_result_193
     })
 }

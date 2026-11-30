@@ -103,13 +103,13 @@ pub(crate) fn adjusted_optimal_cities(
         return Err("Invalid government corruption type".to_string().into());
     }
     let mut wonders: i64 = ({
-        let mut __comprehension_result_631: Vec<bool> = Vec::new();
-        let __comprehension_source_629 = ((game).cities.clone());
-        for city in __comprehension_source_629.iter().cloned() {
+        let mut __comprehension_result_645: Vec<bool> = Vec::new();
+        let __comprehension_source_643 = ((game).cities.clone());
+        for city in __comprehension_source_643.into_iter() {
             if ((city).owner == owner) {
-                let __comprehension_source_630 = ((city).buildings.clone());
-                for item in __comprehension_source_630.iter().cloned() {
-                    __comprehension_result_631.push(
+                let __comprehension_source_644 = ((city).buildings.clone());
+                for item in __comprehension_source_644.into_iter() {
+                    __comprehension_result_645.push(
                         (({
                             let __source = &(rules).buildings;
                             let __key = (item).building;
@@ -122,7 +122,7 @@ pub(crate) fn adjusted_optimal_cities(
                 }
             }
         }
-        __comprehension_result_631
+        __comprehension_result_645
     })
     .into_iter()
     .map(|value| value as i64)
@@ -179,14 +179,14 @@ pub(crate) fn corruption_levels(
         [].into_iter().collect::<indexmap::IndexMap<_, _>>();
     for mut player in (&(game).players).iter() {
         let mut cities: Vec<crate::openciv3::cities::City> = {
-            let mut __comprehension_result_633: Vec<crate::openciv3::cities::City> = Vec::new();
-            let __comprehension_source_632 = ((game).cities.clone());
-            for city in __comprehension_source_632.iter().cloned() {
+            let mut __comprehension_result_647: Vec<crate::openciv3::cities::City> = Vec::new();
+            let __comprehension_source_646 = (&(game).cities);
+            for city in __comprehension_source_646.iter() {
                 if ((city).owner == (player).civilization) {
-                    __comprehension_result_633.push(city.clone());
+                    __comprehension_result_647.push((*city).clone());
                 }
             }
-            __comprehension_result_633
+            __comprehension_result_647
         };
         if !(((cities).len() as i64) != 0i64) {
             continue;
@@ -206,35 +206,35 @@ pub(crate) fn corruption_levels(
         }
 
         let mut capital: crate::openciv3::cities::City = {
-            let __find_source_634 = cities.clone();
-            let mut __find_result_634: crate::openciv3::cities::City = rt::at(&cities, 0i64)?;
-            for city in __find_source_634.iter().cloned() {
+            let __find_source_648 = &cities;
+            let mut __find_result_648: crate::openciv3::cities::City = rt::at(&cities, 0i64)?;
+            for city in __find_source_648.iter() {
                 if (city).capital {
-                    __find_result_634 = city.clone();
+                    __find_result_648 = (*city).clone();
                     break;
                 }
             }
-            __find_result_634
+            __find_result_648
         };
         let mut palaces: Vec<crate::openciv3::cities::City> = {
-            let mut __comprehension_result_636: Vec<crate::openciv3::cities::City> = Vec::new();
-            let __comprehension_source_635 = (cities.clone());
-            for city in __comprehension_source_635.iter().cloned() {
+            let mut __comprehension_result_650: Vec<crate::openciv3::cities::City> = Vec::new();
+            let __comprehension_source_649 = (cities.clone());
+            for city in __comprehension_source_649.into_iter() {
                 if ((city).capital
                     || (corruption_levels__wonder_count(&cities, &rules, (city).id)?) != 0)
                 {
-                    __comprehension_result_636.push(city.clone());
+                    __comprehension_result_650.push(city.clone());
                 }
             }
-            __comprehension_result_636
+            __comprehension_result_650
         };
         if !(({
-            let mut __comprehension_result_638: Vec<bool> = Vec::new();
-            let __comprehension_source_637 = (cities.clone());
-            for city in __comprehension_source_637.iter().cloned() {
-                __comprehension_result_638.push((city).capital);
+            let mut __comprehension_result_652: Vec<bool> = Vec::new();
+            let __comprehension_source_651 = (&cities);
+            for city in __comprehension_source_651.iter() {
+                __comprehension_result_652.push((city).capital);
             }
-            __comprehension_result_638
+            __comprehension_result_652
         })
         .into_iter()
         .any(|__value| __value))
@@ -287,10 +287,10 @@ pub(crate) fn corruption_levels(
                     &rules,
                 )?;
             let mut reducers: i64 = ({
-                let mut __comprehension_result_640: Vec<bool> = Vec::new();
-                let __comprehension_source_639 = (buildings.clone());
-                for item in __comprehension_source_639.iter().cloned() {
-                    __comprehension_result_640.push(
+                let mut __comprehension_result_654: Vec<bool> = Vec::new();
+                let __comprehension_source_653 = (buildings.clone());
+                for item in __comprehension_source_653.into_iter() {
+                    __comprehension_result_654.push(
                         (({
                             let __source = &(rules).buildings;
                             let __key = (item).building;
@@ -301,16 +301,16 @@ pub(crate) fn corruption_levels(
                             != 0,
                     );
                 }
-                __comprehension_result_640
+                __comprehension_result_654
             })
             .into_iter()
             .map(|value| value as i64)
             .sum::<i64>();
             let mut local_wonders: i64 = ({
-                let mut __comprehension_result_642: Vec<bool> = Vec::new();
-                let __comprehension_source_641 = (buildings.clone());
-                for item in __comprehension_source_641.iter().cloned() {
-                    __comprehension_result_642.push(
+                let mut __comprehension_result_656: Vec<bool> = Vec::new();
+                let __comprehension_source_655 = (buildings.clone());
+                for item in __comprehension_source_655.into_iter() {
+                    __comprehension_result_656.push(
                         (({
                             let __source = &(rules).buildings;
                             let __key = (item).building;
@@ -321,23 +321,23 @@ pub(crate) fn corruption_levels(
                             != 0,
                     );
                 }
-                __comprehension_result_642
+                __comprehension_result_656
             })
             .into_iter()
             .map(|value| value as i64)
             .sum::<i64>();
             let mut nearest: i64 = {
                 let __values = &({
-                    let mut __comprehension_result_644: Vec<i64> = Vec::new();
-                    let __comprehension_source_643 = (palaces.clone());
-                    for palace in __comprehension_source_643.iter().cloned() {
-                        __comprehension_result_644.push(corruption_levels__distance(
+                    let mut __comprehension_result_658: Vec<i64> = Vec::new();
+                    let __comprehension_source_657 = (palaces.clone());
+                    for palace in __comprehension_source_657.into_iter() {
+                        __comprehension_result_658.push(corruption_levels__distance(
                             game,
                             &(((city).x, (city).y)),
                             &(((palace).x, (palace).y)),
                         )?);
                     }
-                    __comprehension_result_644
+                    __comprehension_result_658
                 });
                 let mut __items = __values.iter();
                 let mut __best = __items.next().ok_or("min() arg is an empty sequence")?;
@@ -379,13 +379,13 @@ pub(crate) fn corruption_levels__wonder_count(
     mut city_id: i64,
 ) -> rt::Result<i64> {
     Ok(({
-        let mut __comprehension_result_647: Vec<bool> = Vec::new();
-        let __comprehension_source_645 = (cities.to_vec());
-        for city in __comprehension_source_645.iter().cloned() {
+        let mut __comprehension_result_661: Vec<bool> = Vec::new();
+        let __comprehension_source_659 = (cities.to_vec());
+        for city in __comprehension_source_659.into_iter() {
             if ((city).id == city_id) {
-                let __comprehension_source_646 = ((city).buildings.clone());
-                for item in __comprehension_source_646.iter().cloned() {
-                    __comprehension_result_647.push(
+                let __comprehension_source_660 = ((city).buildings.clone());
+                for item in __comprehension_source_660.into_iter() {
+                    __comprehension_result_661.push(
                         (({
                             let __source = &(rules).buildings;
                             let __key = (item).building;
@@ -398,7 +398,7 @@ pub(crate) fn corruption_levels__wonder_count(
                 }
             }
         }
-        __comprehension_result_647
+        __comprehension_result_661
     })
     .into_iter()
     .map(|value| value as i64)
@@ -416,31 +416,31 @@ pub(crate) fn corruption_levels__distance(
         Option<crate::openciv3::world::Tile>,
     ) = (
         {
-            let __star_args_648: Vec<i64> = {
+            let __star_args_662: Vec<i64> = {
                 let __tuple_value = &((*first).clone());
                 vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
             };
-            if !(2..=2).contains(&__star_args_648.len()) {
+            if !(2..=2).contains(&__star_args_662.len()) {
                 return Err("wrong function argument count".into());
             }
             crate::openciv3::world::WorldMap__tile_at(
                 &(game).world,
-                rt::at(&__star_args_648, 0 as i64)?,
-                rt::at(&__star_args_648, 1 as i64)?,
+                rt::at(&__star_args_662, 0 as i64)?,
+                rt::at(&__star_args_662, 1 as i64)?,
             )?
         },
         {
-            let __star_args_649: Vec<i64> = {
+            let __star_args_663: Vec<i64> = {
                 let __tuple_value = &((*second).clone());
                 vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
             };
-            if !(2..=2).contains(&__star_args_649.len()) {
+            if !(2..=2).contains(&__star_args_663.len()) {
                 return Err("wrong function argument count".into());
             }
             crate::openciv3::world::WorldMap__tile_at(
                 &(game).world,
-                rt::at(&__star_args_649, 0 as i64)?,
-                rt::at(&__star_args_649, 1 as i64)?,
+                rt::at(&__star_args_663, 0 as i64)?,
+                rt::at(&__star_args_663, 1 as i64)?,
             )?
         },
     );
@@ -449,26 +449,32 @@ pub(crate) fn corruption_levels__distance(
     }
     crate::strategy::grid::rank_distance(
         &({
-            let __structural_value = (game).world.clone();
+            let __structural_value = &(game).world;
             crate::strategy::grid::DistanceMap {
-                width: (__structural_value).width.clone(),
-                height: (__structural_value).height.clone(),
-                wrap_x: (__structural_value).wrap_x.clone(),
-                wrap_y: (__structural_value).wrap_y.clone(),
+                width: (__structural_value).width,
+                height: (__structural_value).height,
+                wrap_x: (__structural_value).wrap_x,
+                wrap_y: (__structural_value).wrap_y,
             }
         }),
         &({
-            let __structural_value = (*(a).as_ref().ok_or("expected a value")?).clone();
-            crate::strategy::grid::GridPoint {
-                x: (__structural_value).x.clone(),
-                y: (__structural_value).y.clone(),
+            let __structural_optional = a;
+            {
+                let __structural_value = __structural_optional.ok_or("expected a value")?;
+                crate::strategy::grid::GridPoint {
+                    x: (__structural_value).x,
+                    y: (__structural_value).y,
+                }
             }
         }),
         &({
-            let __structural_value = (*(b).as_ref().ok_or("expected a value")?).clone();
-            crate::strategy::grid::GridPoint {
-                x: (__structural_value).x.clone(),
-                y: (__structural_value).y.clone(),
+            let __structural_optional = b;
+            {
+                let __structural_value = __structural_optional.ok_or("expected a value")?;
+                crate::strategy::grid::GridPoint {
+                    x: (__structural_value).x,
+                    y: (__structural_value).y,
+                }
             }
         }),
     )

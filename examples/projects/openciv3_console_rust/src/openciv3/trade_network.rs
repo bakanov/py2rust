@@ -1,77 +1,77 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct TradeNetworkSegment {
-    pub(crate) network_id: i64,
-    pub(crate) tiles: std::collections::BTreeSet<(i64, i64)>,
-    pub(crate) resource_counts: indexmap::IndexMap<i64, i64>,
-    pub(crate) has_airport: bool,
+pub struct TradeNetworkSegment {
+    pub network_id: i64,
+    pub tiles: std::collections::BTreeSet<(i64, i64)>,
+    pub resource_counts: indexmap::IndexMap<i64, i64>,
+    pub has_airport: bool,
 }
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct TradeNetwork {
-    pub(crate) game: crate::openciv3::game_state::GameState,
-    pub(crate) owner: Option<i64>,
-    pub(crate) trade_with: Option<i64>,
-    pub(crate) segments: indexmap::IndexMap<i64, indexmap::IndexMap<i64, TradeNetworkSegment>>,
-    pub(crate) _routed_deals: indexmap::IndexMap<(i64, i64, i64, i64, i64), i64>,
-    pub(crate) _delivered_deals: indexmap::IndexMap<(i64, i64, i64, i64, i64), i64>,
-    pub(crate) _domestic_stock: indexmap::IndexMap<i64, indexmap::IndexMap<i64, i64>>,
-    pub(crate) _resource_indexes: indexmap::IndexMap<String, i64>,
-    pub(crate) _embargoes: std::collections::BTreeSet<(i64, i64)>,
-    pub(crate) _capitals: indexmap::IndexMap<i64, TradeNetworkSegment>,
+pub struct TradeNetwork {
+    pub game: crate::openciv3::game_state::GameState,
+    pub owner: Option<i64>,
+    pub trade_with: Option<i64>,
+    pub segments: indexmap::IndexMap<i64, indexmap::IndexMap<i64, TradeNetworkSegment>>,
+    pub _routed_deals: indexmap::IndexMap<(i64, i64, i64, i64, i64), i64>,
+    pub _delivered_deals: indexmap::IndexMap<(i64, i64, i64, i64, i64), i64>,
+    pub _domestic_stock: indexmap::IndexMap<i64, indexmap::IndexMap<i64, i64>>,
+    pub _resource_indexes: indexmap::IndexMap<String, i64>,
+    pub _embargoes: std::collections::BTreeSet<(i64, i64)>,
+    pub _capitals: indexmap::IndexMap<i64, TradeNetworkSegment>,
 }
 
 // Python: openciv3/trade_network.py:42
 pub(crate) fn TradeNetwork____post_init__(mut self_: TradeNetwork) -> rt::Result<TradeNetwork> {
     let mut game: crate::openciv3::game_state::GameState = (self_).game.clone();
     self_._resource_indexes = {
-        let mut __comprehension_result_525: indexmap::IndexMap<String, i64> =
+        let mut __comprehension_result_536: indexmap::IndexMap<String, i64> =
             indexmap::IndexMap::new();
-        let __comprehension_source_523 = (((&(&(game).scenario).rules).resources.clone())
+        let __comprehension_source_534 = (((&(&(game).scenario).rules).resources.clone())
             .into_iter()
             .enumerate()
             .map(|(__index, __value)| (__index as i64 + 0i64, __value))
             .collect::<Vec<_>>());
-        for (index, item) in __comprehension_source_523.iter().cloned() {
-            let __comprehension_source_524 = ({
+        for (index, item) in __comprehension_source_534.into_iter() {
+            let __comprehension_source_535 = ({
                 let __tuple_value = &(((item).name.clone(), (item).civilopedia_entry.clone()));
                 vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
             });
-            for key in __comprehension_source_524.iter().cloned() {
+            for key in __comprehension_source_535.into_iter() {
                 if (((key).chars().count() as i64) != 0i64) {
                     {
                         let (__key, __value) = (rt::casefold(&key), index);
-                        __comprehension_result_525.insert(__key, __value);
+                        __comprehension_result_536.insert(__key, __value);
                     }
                 }
             }
         }
-        __comprehension_result_525
+        __comprehension_result_536
     };
     let mut owners: indexmap::IndexMap<i64, i64> = {
-        let mut __comprehension_result_527: indexmap::IndexMap<i64, i64> =
+        let mut __comprehension_result_538: indexmap::IndexMap<i64, i64> =
             indexmap::IndexMap::new();
-        let __comprehension_source_526 = ((game).cities.clone());
-        for city in __comprehension_source_526.iter().cloned() {
+        let __comprehension_source_537 = (&(game).cities);
+        for city in __comprehension_source_537.iter() {
             {
                 let (__key, __value) = ((city).id, (city).owner);
-                __comprehension_result_527.insert(__key, __value);
+                __comprehension_result_538.insert(__key, __value);
             }
         }
-        __comprehension_result_527
+        __comprehension_result_538
     };
     let mut center_owners: indexmap::IndexMap<(i64, i64), i64> = {
-        let mut __comprehension_result_529: indexmap::IndexMap<(i64, i64), i64> =
+        let mut __comprehension_result_540: indexmap::IndexMap<(i64, i64), i64> =
             indexmap::IndexMap::new();
-        let __comprehension_source_528 = ((game).cities.clone());
-        for city in __comprehension_source_528.iter().cloned() {
+        let __comprehension_source_539 = (&(game).cities);
+        for city in __comprehension_source_539.iter() {
             {
                 let (__key, __value) = (((city).x, (city).y), (city).owner);
-                __comprehension_result_529.insert(__key, __value);
+                __comprehension_result_540.insert(__key, __value);
             }
         }
-        __comprehension_result_529
+        __comprehension_result_540
     };
     let mut colonies: indexmap::IndexMap<(i64, i64), i64> =
         crate::openciv3::scenario_model::ScenarioDefinition__colony_owners(
@@ -82,13 +82,13 @@ pub(crate) fn TradeNetwork____post_init__(mut self_: TradeNetwork) -> rt::Result
     let mut routes: i64 = (1i64 | 2i64);
     let mut requested: std::collections::BTreeSet<i64> = (if (&(self_).owner).is_none() {
         {
-            let mut __comprehension_result_531: std::collections::BTreeSet<i64> =
+            let mut __comprehension_result_542: std::collections::BTreeSet<i64> =
                 std::collections::BTreeSet::new();
-            let __comprehension_source_530 = ((game).players.clone());
-            for player in __comprehension_source_530.iter().cloned() {
-                __comprehension_result_531.insert((player).civilization);
+            let __comprehension_source_541 = (&(game).players);
+            for player in __comprehension_source_541.iter() {
+                __comprehension_result_542.insert((player).civilization);
             }
-            __comprehension_result_531
+            __comprehension_result_542
         }
     } else {
         {
@@ -117,21 +117,21 @@ pub(crate) fn TradeNetwork____post_init__(mut self_: TradeNetwork) -> rt::Result
         (game).turn,
     )?;
     let mut deals: Vec<(i64, i64, crate::openciv3::recurring_deals::RecurringDeal)> = {
-        let mut __comprehension_result_534: Vec<(
+        let mut __comprehension_result_545: Vec<(
             i64,
             i64,
             crate::openciv3::recurring_deals::RecurringDeal,
         )> = Vec::new();
-        let __comprehension_source_532 = (((&(game).diplomacy).relationships.clone())
+        let __comprehension_source_543 = (((&(game).diplomacy).relationships.clone())
             .iter()
             .map(|(__key, __value)| (__key.clone(), __value.clone()))
             .collect::<Vec<_>>());
-        for ((left, right), relationship) in __comprehension_source_532.iter().cloned() {
+        for ((left, right), relationship) in __comprehension_source_543.into_iter() {
             if (!(crate::openciv3::diplomacy::Diplomacy__at_war(&(game).diplomacy, left, right)?)
                 && !(TradeNetwork__embargoed(&self_, left, right)?))
             {
-                let __comprehension_source_533 = ((relationship).deals.clone());
-                for deal in __comprehension_source_533.iter().cloned() {
+                let __comprehension_source_544 = ((relationship).deals.clone());
+                for deal in __comprehension_source_544.into_iter() {
                     if ({
                         let __needle = (deal).kind.clone();
                         let __container = &({
@@ -153,27 +153,27 @@ pub(crate) fn TradeNetwork____post_init__(mut self_: TradeNetwork) -> rt::Result
                             false
                         }
                     }) {
-                        __comprehension_result_534.push((left, right, deal.clone()));
+                        __comprehension_result_545.push((left, right, deal.clone()));
                     }
                 }
             }
         }
-        __comprehension_result_534
+        __comprehension_result_545
     };
     let mut trading: std::collections::BTreeSet<i64> = {
-        let mut __comprehension_result_537: std::collections::BTreeSet<i64> =
+        let mut __comprehension_result_548: std::collections::BTreeSet<i64> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_535 = (deals.clone());
-        for (left, right, _) in __comprehension_source_535.iter().cloned() {
-            let __comprehension_source_536 = ({
-                let __tuple_value = &((left, right));
+        let __comprehension_source_546 = (&deals);
+        for (left, right, _) in __comprehension_source_546.iter() {
+            let __comprehension_source_547 = ({
+                let __tuple_value = &(((*left).clone(), (*right).clone()));
                 vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
             });
-            for party in __comprehension_source_536.iter().cloned() {
-                __comprehension_result_537.insert(party);
+            for party in __comprehension_source_547.into_iter() {
+                __comprehension_result_548.insert(party);
             }
         }
-        __comprehension_result_537
+        __comprehension_result_548
     };
     if (requested.clone()).is_disjoint(&(trading.clone())) {
         deals.clear();
@@ -216,19 +216,19 @@ pub(crate) fn TradeNetwork____post_init__(mut self_: TradeNetwork) -> rt::Result
             continue;
         }
         let mut rivals: std::collections::BTreeSet<i64> = {
-            let mut __comprehension_result_539: std::collections::BTreeSet<i64> =
+            let mut __comprehension_result_550: std::collections::BTreeSet<i64> =
                 std::collections::BTreeSet::new();
-            let __comprehension_source_538 = ((game).players.clone());
-            for other in __comprehension_source_538.iter().cloned() {
+            let __comprehension_source_549 = ((game).players.clone());
+            for other in __comprehension_source_549.into_iter() {
                 if crate::openciv3::diplomacy::Diplomacy__at_war(
                     &(game).diplomacy,
                     (player).civilization,
                     (other).civilization,
                 )? {
-                    __comprehension_result_539.insert((other).civilization);
+                    __comprehension_result_550.insert((other).civilization);
                 }
             }
-            __comprehension_result_539
+            __comprehension_result_550
         };
         let mut ports: std::collections::BTreeSet<(i64, i64)> = std::collections::BTreeSet::new();
         let mut airports: std::collections::BTreeSet<(i64, i64)> =
@@ -305,10 +305,10 @@ pub(crate) fn TradeNetwork____post_init__(mut self_: TradeNetwork) -> rt::Result
                 }
             }
             blocked_water = {
-                let mut __comprehension_result_541: std::collections::BTreeSet<(i64, i64)> =
+                let mut __comprehension_result_552: std::collections::BTreeSet<(i64, i64)> =
                     std::collections::BTreeSet::new();
-                let __comprehension_source_540 = ((game).units.clone());
-                for unit in __comprehension_source_540.iter().cloned() {
+                let __comprehension_source_551 = (&(game).units);
+                for unit in __comprehension_source_551.iter() {
                     if ({
                         let __needle = (unit).owner;
                         let __container = &rivals;
@@ -323,10 +323,10 @@ pub(crate) fn TradeNetwork____post_init__(mut self_: TradeNetwork) -> rt::Result
                             .domain
                                 == 1i64))))
                     {
-                        __comprehension_result_541.insert(((unit).x, (unit).y));
+                        __comprehension_result_552.insert(((unit).x, (unit).y));
                     }
                 }
-                __comprehension_result_541
+                __comprehension_result_552
             };
         }
         for mut city in (centers.clone()).values().cloned().collect::<Vec<_>>() {
@@ -447,17 +447,17 @@ pub(crate) fn TradeNetwork____post_init__(mut self_: TradeNetwork) -> rt::Result
                         __sorted
                     } {
                         let mut destination: Option<crate::openciv3::world::Tile> = {
-                            let __star_args_542: Vec<i64> = {
+                            let __star_args_553: Vec<i64> = {
                                 let __tuple_value = &(airport.clone());
                                 vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
                             };
-                            if !(2..=2).contains(&__star_args_542.len()) {
+                            if !(2..=2).contains(&__star_args_553.len()) {
                                 return Err("wrong function argument count".into());
                             }
                             crate::openciv3::world::WorldMap__tile_at(
                                 &(game).world,
-                                rt::at(&__star_args_542, 0 as i64)?,
-                                rt::at(&__star_args_542, 1 as i64)?,
+                                rt::at(&__star_args_553, 0 as i64)?,
+                                rt::at(&__star_args_553, 1 as i64)?,
                             )?
                         };
                         if !((destination).is_some()) {
@@ -562,10 +562,10 @@ pub(crate) fn TradeNetwork____post_init__(mut self_: TradeNetwork) -> rt::Result
         self_.segments.insert((player).civilization, networks);
     }
     self_._capitals = {
-        let mut __comprehension_result_544: indexmap::IndexMap<i64, TradeNetworkSegment> =
+        let mut __comprehension_result_555: indexmap::IndexMap<i64, TradeNetworkSegment> =
             indexmap::IndexMap::new();
-        let __comprehension_source_543 = ((game).cities.clone());
-        for city in __comprehension_source_543.iter().cloned() {
+        let __comprehension_source_554 = (&(game).cities);
+        for city in __comprehension_source_554.iter() {
             if ((city).capital && {
                 let __needle = (city).owner;
                 let __container = &(self_).segments;
@@ -581,11 +581,11 @@ pub(crate) fn TradeNetwork____post_init__(mut self_: TradeNetwork) -> rt::Result
                         .ok_or("missing dict key")?
                         .clone(),
                     );
-                    __comprehension_result_544.insert(__key, __value);
+                    __comprehension_result_555.insert(__key, __value);
                 }
             }
         }
-        __comprehension_result_544
+        __comprehension_result_555
     };
     TradeNetwork___apply_resource_deals(self_.clone(), &deals)?;
     for mut partner in {
@@ -645,7 +645,7 @@ pub(crate) fn TradeNetwork___apply_resource_deals(
             || ((destination).is_none()
                 || !(TradeNetwork___connected_segments(
                     (*(origin.clone()).as_ref().ok_or("expected a value")?).clone(),
-                    &((*(destination.clone()).as_ref().ok_or("expected a value")?).clone()),
+                    (&destination).as_ref().ok_or("expected a value")?,
                 )?)))
         {
             continue;
@@ -680,13 +680,13 @@ pub(crate) fn TradeNetwork___apply_resource_deals(
         }
     }
     let mut stock: indexmap::IndexMap<i64, indexmap::IndexMap<i64, i64>> = {
-        let mut __comprehension_result_546: indexmap::IndexMap<i64, indexmap::IndexMap<i64, i64>> =
+        let mut __comprehension_result_557: indexmap::IndexMap<i64, indexmap::IndexMap<i64, i64>> =
             indexmap::IndexMap::new();
-        let __comprehension_source_545 = ((capitals.clone())
+        let __comprehension_source_556 = ((capitals.clone())
             .iter()
             .map(|(__key, __value)| (__key.clone(), __value.clone()))
             .collect::<Vec<_>>());
-        for (owner, segment) in __comprehension_source_545.iter().cloned() {
+        for (owner, segment) in __comprehension_source_556.into_iter() {
             {
                 let (__key, __value) = (owner, {
                     let mut __counts: indexmap::IndexMap<i64, i64> = indexmap::IndexMap::new();
@@ -700,10 +700,10 @@ pub(crate) fn TradeNetwork___apply_resource_deals(
                     }
                     __counts
                 });
-                __comprehension_result_546.insert(__key, __value);
+                __comprehension_result_557.insert(__key, __value);
             }
         }
-        __comprehension_result_546
+        __comprehension_result_557
     };
     self_._domestic_stock = stock.clone();
     self_._routed_deals = {
@@ -926,7 +926,7 @@ pub(crate) fn TradeNetwork__exportable_resources(
             )? || (TradeNetwork__embargoed(self_, seller, buyer)?
                 || !(TradeNetwork___connected_segments(
                     (*(source.clone()).as_ref().ok_or("expected a value")?).clone(),
-                    &((*(target.clone()).as_ref().ok_or("expected a value")?).clone()),
+                    (&target).as_ref().ok_or("expected a value")?,
                 )?)))))
     {
         return Ok(std::collections::BTreeSet::new());
@@ -940,13 +940,13 @@ pub(crate) fn TradeNetwork__exportable_resources(
         __mapping.get(&__key).cloned().unwrap_or(__default)
     };
     Ok({
-        let mut __comprehension_result_548: std::collections::BTreeSet<i64> =
+        let mut __comprehension_result_559: std::collections::BTreeSet<i64> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_547 = ((domestic.clone())
+        let __comprehension_source_558 = ((domestic.clone())
             .iter()
             .map(|(__key, __value)| (__key.clone(), __value.clone()))
             .collect::<Vec<_>>());
-        for (resource, copies) in __comprehension_source_547.iter().cloned() {
+        for (resource, copies) in __comprehension_source_558.into_iter() {
             if ((copies > 1i64)
                 && (!({
                     let __mapping = ((*(target.clone()).as_ref().ok_or("expected a value")?)
@@ -967,10 +967,10 @@ pub(crate) fn TradeNetwork__exportable_resources(
                         && (TradeNetwork___known(self_, seller, resource)?
                             && TradeNetwork___known(self_, buyer, resource)?))))
             {
-                __comprehension_result_548.insert(resource);
+                __comprehension_result_559.insert(resource);
             }
         }
-        __comprehension_result_548
+        __comprehension_result_559
     })
 }
 
@@ -1013,9 +1013,9 @@ pub(crate) fn TradeNetwork__resources_available(
     city: &crate::openciv3::cities::City,
 ) -> rt::Result<indexmap::IndexMap<i64, i64>> {
     Ok({
-        let mut __comprehension_result_550: indexmap::IndexMap<i64, i64> =
+        let mut __comprehension_result_561: indexmap::IndexMap<i64, i64> =
             indexmap::IndexMap::new();
-        let __comprehension_source_549 = (((((&(self_).segments)
+        let __comprehension_source_560 = (((((&(self_).segments)
             .get(&((city).owner))
             .ok_or("missing dict key")?)
         .get(&((city).id))
@@ -1025,15 +1025,15 @@ pub(crate) fn TradeNetwork__resources_available(
         .iter()
         .map(|(__key, __value)| (__key.clone(), __value.clone()))
         .collect::<Vec<_>>());
-        for (resource, count) in __comprehension_source_549.iter().cloned() {
+        for (resource, count) in __comprehension_source_560.into_iter() {
             if TradeNetwork___known(self_, (city).owner, resource)? {
                 {
                     let (__key, __value) = (resource, count);
-                    __comprehension_result_550.insert(__key, __value);
+                    __comprehension_result_561.insert(__key, __value);
                 }
             }
         }
-        __comprehension_result_550
+        __comprehension_result_561
     })
 }
 
@@ -1044,10 +1044,10 @@ pub(crate) fn TradeNetwork__luxury_count(
     city: &crate::openciv3::cities::City,
 ) -> rt::Result<i64> {
     Ok(({
-        let mut __comprehension_result_552: Vec<bool> = Vec::new();
-        let __comprehension_source_551 = (TradeNetwork__resources_available(self_, city)?);
-        for resource in __comprehension_source_551.keys().cloned() {
-            __comprehension_result_552.push(
+        let mut __comprehension_result_563: Vec<bool> = Vec::new();
+        let __comprehension_source_562 = (TradeNetwork__resources_available(self_, city)?);
+        for resource in __comprehension_source_562.keys().copied() {
+            __comprehension_result_563.push(
                 (({
                     let __source = &(&(&(&(self_).game).scenario).rules).resources;
                     let __key = resource;
@@ -1057,7 +1057,7 @@ pub(crate) fn TradeNetwork__luxury_count(
                     == 1i64),
             );
         }
-        __comprehension_result_552
+        __comprehension_result_563
     })
     .into_iter()
     .map(|value| value as i64)
@@ -1073,16 +1073,16 @@ pub(crate) fn TradeNetwork__has_trade_access(
 ) -> rt::Result<bool> {
     Ok((TradeNetwork___known(self_, player, resource)?
         && ({
-            let mut __comprehension_result_554: Vec<bool> = Vec::new();
-            let __comprehension_source_553 = (((&(self_).segments)
+            let mut __comprehension_result_565: Vec<bool> = Vec::new();
+            let __comprehension_source_564 = (((&(self_).segments)
                 .get(&(player))
                 .ok_or("missing dict key")?
                 .clone())
             .values()
             .cloned()
             .collect::<Vec<_>>());
-            for segment in __comprehension_source_553.iter().cloned() {
-                __comprehension_result_554.push(
+            for segment in __comprehension_source_564.into_iter() {
+                __comprehension_result_565.push(
                     ({
                         let __needle = (*point).clone();
                         let __container = &(segment).tiles;
@@ -1095,7 +1095,7 @@ pub(crate) fn TradeNetwork__has_trade_access(
                     } > 0i64)),
                 );
             }
-            __comprehension_result_554
+            __comprehension_result_565
         })
         .into_iter()
         .any(|__value| __value)))
@@ -1107,14 +1107,14 @@ pub(crate) fn TradeNetwork__connected_to_capital(
     city: &crate::openciv3::cities::City,
 ) -> rt::Result<bool> {
     let mut capital: crate::openciv3::cities::City = (&({
-        let mut __comprehension_result_556: Vec<crate::openciv3::cities::City> = Vec::new();
-        let __comprehension_source_555 = ((&(self_).game).cities.clone());
-        for other in __comprehension_source_555.iter().cloned() {
+        let mut __comprehension_result_567: Vec<crate::openciv3::cities::City> = Vec::new();
+        let __comprehension_source_566 = (&(&(self_).game).cities);
+        for other in __comprehension_source_566.iter() {
             if ((other).owner == (city).owner) {
-                __comprehension_result_556.push(other.clone());
+                __comprehension_result_567.push((*other).clone());
             }
         }
-        __comprehension_result_556
+        __comprehension_result_567
     }))
         .iter()
         .next()

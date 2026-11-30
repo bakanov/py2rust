@@ -116,9 +116,9 @@ pub(crate) fn tile_yield(
 ) -> rt::Result<crate::civ::economy::Yield> {
     let mut river_border: bool = (if (river).is_none() {
         ({
-            let __boolean_123705988560016 = ((tile).river_connections & 170i64);
-            if (__boolean_123705988560016) != 0 {
-                __boolean_123705988560016
+            let __boolean_323 = ((tile).river_connections & 170i64);
+            if (__boolean_323) != 0 {
+                __boolean_323
             } else {
                 ((tile).bonuses & 3840i64)
             }
@@ -170,13 +170,13 @@ pub(crate) fn tile_yield(
             let mut limits: crate::openciv3::global_rules::GlobalRules =
                 rt::at(&(rules).global_rules, 0i64)?;
             let mut size_level: i64 = (if (crate::openciv3::cities::City__size(
-                &((*((*center).clone()).as_ref().ok_or("expected a value")?).clone()),
+                (center).as_ref().ok_or("expected a value")?,
             )? <= (limits).maximum_level1_city_size)
             {
                 1i64
             } else {
                 (if (crate::openciv3::cities::City__size(
-                    &((*((*center).clone()).as_ref().ok_or("expected a value")?).clone()),
+                    (center).as_ref().ok_or("expected a value")?,
                 )? <= (limits).maximum_level2_city_size)
                 {
                     2i64
@@ -363,21 +363,21 @@ pub(crate) fn tile_yield(
             .ok_or("integer overflow")?;
     }
     Ok({
-        let __call_314_0 = &(crate::civ::economy::Yield {
+        let __call_324_0 = &(crate::civ::economy::Yield {
             food: food,
             shields: shields,
             commerce: commerce,
         });
-        let __call_314_1 = (government).tile_penalty;
-        let __call_314_2 = (government).trade_bonus;
-        let __call_314_3 = base_commerce;
-        let __call_314_4 = ((center).is_some() && (agricultural && freshwater));
+        let __call_324_1 = (government).tile_penalty;
+        let __call_324_2 = (government).trade_bonus;
+        let __call_324_3 = base_commerce;
+        let __call_324_4 = ((center).is_some() && (agricultural && freshwater));
         apply_government_yield(
-            __call_314_0,
-            __call_314_1,
-            __call_314_2,
-            __call_314_3,
-            __call_314_4,
+            __call_324_0,
+            __call_324_1,
+            __call_324_2,
+            __call_324_3,
+            __call_324_4,
         )
     }?)
 }

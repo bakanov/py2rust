@@ -9,17 +9,17 @@ pub(crate) fn allocate_citizens(
     workable_rank: &Option<i64>,
 ) -> rt::Result<()> {
     {
-        let __call_286_0 = definition;
-        let __call_286_1 = cities.to_vec();
-        let __call_286_2 = players;
-        let __call_286_3 = ownership;
-        let __call_286_4 = (*workable_rank).clone();
+        let __call_292_0 = definition;
+        let __call_292_1 = cities.to_vec();
+        let __call_292_2 = players;
+        let __call_292_3 = ownership;
+        let __call_292_4 = (*workable_rank).clone();
         allocate_citizens_result(
-            __call_286_0,
-            __call_286_1,
-            __call_286_2,
-            __call_286_3,
-            __call_286_4,
+            __call_292_0,
+            __call_292_1,
+            __call_292_2,
+            __call_292_3,
+            __call_292_4,
         )
     }?;
     Ok(())
@@ -46,38 +46,38 @@ pub(crate) fn allocate_citizens_result(
     }
     let mut hydro: crate::openciv3::hydrology::Hydrology =
         crate::openciv3::hydrology::Hydrology__from_world(
-            &((*(world.clone()).as_ref().ok_or("expected a value")?).clone()),
+            (&world).as_ref().ok_or("expected a value")?,
         )?;
     let mut city_ids: indexmap::IndexMap<i64, crate::openciv3::cities::City> = {
-        let mut __comprehension_result_288: indexmap::IndexMap<i64, crate::openciv3::cities::City> =
+        let mut __comprehension_result_294: indexmap::IndexMap<i64, crate::openciv3::cities::City> =
             indexmap::IndexMap::new();
-        let __comprehension_source_287 = (cities.clone());
-        for city in __comprehension_source_287.iter().cloned() {
+        let __comprehension_source_293 = (&cities);
+        for city in __comprehension_source_293.iter() {
             {
-                let (__key, __value) = ((city).id, city.clone());
-                __comprehension_result_288.insert(__key, __value);
+                let (__key, __value) = ((city).id, (*city).clone());
+                __comprehension_result_294.insert(__key, __value);
             }
         }
-        __comprehension_result_288
+        __comprehension_result_294
     };
     let mut centers: std::collections::BTreeSet<(i64, i64)> = {
-        let mut __comprehension_result_290: std::collections::BTreeSet<(i64, i64)> =
+        let mut __comprehension_result_296: std::collections::BTreeSet<(i64, i64)> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_289 = (cities.clone());
-        for city in __comprehension_source_289.iter().cloned() {
-            __comprehension_result_290.insert(((city).x, (city).y));
+        let __comprehension_source_295 = (&cities);
+        for city in __comprehension_source_295.iter() {
+            __comprehension_result_296.insert(((city).x, (city).y));
         }
-        __comprehension_result_290
+        __comprehension_result_296
     };
     let mut occupied: std::collections::BTreeSet<(i64, i64)> = {
-        let mut __comprehension_result_293: std::collections::BTreeSet<(i64, i64)> =
+        let mut __comprehension_result_299: std::collections::BTreeSet<(i64, i64)> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_291 = (cities.clone());
-        for city in __comprehension_source_291.iter().cloned() {
-            let __comprehension_source_292 = ((city).residents.clone());
-            for resident in __comprehension_source_292.iter().cloned() {
+        let __comprehension_source_297 = (&cities);
+        for city in __comprehension_source_297.iter() {
+            let __comprehension_source_298 = (&(city).residents);
+            for resident in __comprehension_source_298.iter() {
                 if (&(resident).tile_worked).is_some() {
-                    __comprehension_result_293.insert(
+                    __comprehension_result_299.insert(
                         (*((resident).tile_worked.clone())
                             .as_ref()
                             .ok_or("expected a value")?)
@@ -86,19 +86,19 @@ pub(crate) fn allocate_citizens_result(
                 }
             }
         }
-        __comprehension_result_293
+        __comprehension_result_299
     };
     for mut player in (players).iter() {
         let mut civilization: crate::openciv3::scenario_model::Civilization =
             rt::at(&(definition).civilizations, (player).civilization)?;
         let mut specialists: Vec<i64> = {
-            let mut __comprehension_result_295: Vec<i64> = Vec::new();
-            let __comprehension_source_294 = (((rules).citizens.clone())
+            let mut __comprehension_result_301: Vec<i64> = Vec::new();
+            let __comprehension_source_300 = (((rules).citizens.clone())
                 .into_iter()
                 .enumerate()
                 .map(|(__index, __value)| (__index as i64 + 0i64, __value))
                 .collect::<Vec<_>>());
-            for (i, citizen) in __comprehension_source_294.iter().cloned() {
+            for (i, citizen) in __comprehension_source_300.into_iter() {
                 if (!((citizen).default_citizen)
                     && (((citizen).prerequisite < 0i64) || {
                         let __needle = (citizen).prerequisite;
@@ -106,10 +106,10 @@ pub(crate) fn allocate_citizens_result(
                         __container.contains(&__needle)
                     }))
                 {
-                    __comprehension_result_295.push(i);
+                    __comprehension_result_301.push(i);
                 }
             }
-            __comprehension_result_295
+            __comprehension_result_301
         };
         for mut for_target_39_8 in (cities.clone())
             .into_iter()
@@ -123,7 +123,7 @@ pub(crate) fn allocate_citizens_result(
             }
             let mut center: Option<crate::openciv3::world::Tile> =
                 crate::openciv3::world::WorldMap__tile_at(
-                    &((*(world.clone()).as_ref().ok_or("expected a value")?).clone()),
+                    (&world).as_ref().ok_or("expected a value")?,
                     (city).x,
                     (city).y,
                 )?;
@@ -131,75 +131,75 @@ pub(crate) fn allocate_citizens_result(
                 return Err("City is outside the map".to_string().into());
             }
             let mut buildings: Vec<crate::openciv3::building_rules::Building> = {
-                let mut __comprehension_result_297: Vec<crate::openciv3::building_rules::Building> =
+                let mut __comprehension_result_303: Vec<crate::openciv3::building_rules::Building> =
                     Vec::new();
-                let __comprehension_source_296 =
+                let __comprehension_source_302 =
                     (crate::openciv3::building_effects::effective_buildings(
                         &city,
                         &cities,
                         players,
-                        &((*(world.clone()).as_ref().ok_or("expected a value")?).clone()),
+                        (&world).as_ref().ok_or("expected a value")?,
                         &rules,
                     )?);
-                for item in __comprehension_source_296.iter().cloned() {
-                    __comprehension_result_297.push(rt::at(&(rules).buildings, (item).building)?);
+                for item in __comprehension_source_302.into_iter() {
+                    __comprehension_result_303.push(rt::at(&(rules).buildings, (item).building)?);
                 }
-                __comprehension_result_297
+                __comprehension_result_303
             };
             let mut food: i64 = ({
-                let __call_298_0 =
+                let __call_304_0 =
                     &((*(center.clone()).as_ref().ok_or("expected a value")?).clone());
-                let __call_298_1 = &((*player).clone());
-                let __call_298_2 = &(Some(civilization.clone()));
-                let __call_298_3 = &(rules.clone());
-                let __call_298_4 = &(Some(city.clone()));
-                let __call_298_5 = crate::openciv3::hydrology::Hydrology__fresh_access(
+                let __call_304_1 = &((*player).clone());
+                let __call_304_2 = &(Some(civilization.clone()));
+                let __call_304_3 = &(rules.clone());
+                let __call_304_4 = &(Some(city.clone()));
+                let __call_304_5 = crate::openciv3::hydrology::Hydrology__fresh_access(
                     &hydro,
-                    &((*(world.clone()).as_ref().ok_or("expected a value")?).clone()),
-                    &((*(center.clone()).as_ref().ok_or("expected a value")?).clone()),
+                    (&world).as_ref().ok_or("expected a value")?,
+                    (&center).as_ref().ok_or("expected a value")?,
                 )?;
-                let __call_298_6 = crate::openciv3::hydrology::Hydrology__coastal(
+                let __call_304_6 = crate::openciv3::hydrology::Hydrology__coastal(
                     &hydro,
-                    &((*(world.clone()).as_ref().ok_or("expected a value")?).clone()),
-                    &((*(center.clone()).as_ref().ok_or("expected a value")?).clone()),
+                    (&world).as_ref().ok_or("expected a value")?,
+                    (&center).as_ref().ok_or("expected a value")?,
                 )?;
-                let __call_298_7 = &(buildings.clone());
-                let __call_298_8 = &(Some(
+                let __call_304_7 = &(buildings.clone());
+                let __call_304_8 = &(Some(
                     (crate::openciv3::hydrology::river_edges(
-                        &((*(world.clone()).as_ref().ok_or("expected a value")?).clone()),
-                        &((*(center.clone()).as_ref().ok_or("expected a value")?).clone()),
+                        (&world).as_ref().ok_or("expected a value")?,
+                        (&center).as_ref().ok_or("expected a value")?,
                     )?) != 0,
                 ));
                 crate::openciv3::yields::tile_yield(
-                    __call_298_0,
-                    __call_298_1,
-                    __call_298_2,
-                    __call_298_3,
-                    __call_298_4,
-                    __call_298_5,
-                    __call_298_6,
-                    __call_298_7,
-                    __call_298_8,
+                    __call_304_0,
+                    __call_304_1,
+                    __call_304_2,
+                    __call_304_3,
+                    __call_304_4,
+                    __call_304_5,
+                    __call_304_6,
+                    __call_304_7,
+                    __call_304_8,
                 )
             }?)
             .food;
             for mut resident in (&(city).residents).iter() {
                 if (&(resident).tile_worked).is_some() {
                     let mut worked: Option<crate::openciv3::world::Tile> = {
-                        let __star_args_299: Vec<i64> = {
+                        let __star_args_305: Vec<i64> = {
                             let __tuple_value = &((*((resident).tile_worked.clone())
                                 .as_ref()
                                 .ok_or("expected a value")?)
                             .clone());
                             vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
                         };
-                        if !(2..=2).contains(&__star_args_299.len()) {
+                        if !(2..=2).contains(&__star_args_305.len()) {
                             return Err("wrong function argument count".into());
                         }
                         crate::openciv3::world::WorldMap__tile_at(
-                            &((*(world.clone()).as_ref().ok_or("expected a value")?).clone()),
-                            rt::at(&__star_args_299, 0 as i64)?,
-                            rt::at(&__star_args_299, 1 as i64)?,
+                            (&world).as_ref().ok_or("expected a value")?,
+                            rt::at(&__star_args_305, 0 as i64)?,
+                            rt::at(&__star_args_305, 1 as i64)?,
                         )?
                     };
                     if (worked).is_none() {
@@ -208,36 +208,32 @@ pub(crate) fn allocate_citizens_result(
                     food = (food)
                         .checked_add(
                             ({
-                                let __call_300_0 =
+                                let __call_306_0 =
                                     &((*(worked.clone()).as_ref().ok_or("expected a value")?)
                                         .clone());
-                                let __call_300_1 = &((*player).clone());
-                                let __call_300_2 = &(Some(civilization.clone()));
-                                let __call_300_3 = &(rules.clone());
-                                let __call_300_4 = &(buildings.clone());
-                                let __call_300_5 = &(Some(
+                                let __call_306_1 = &((*player).clone());
+                                let __call_306_2 = &(Some(civilization.clone()));
+                                let __call_306_3 = &(rules.clone());
+                                let __call_306_4 = &(buildings.clone());
+                                let __call_306_5 = &(Some(
                                     (crate::openciv3::hydrology::river_edges(
-                                        &((*(world.clone()).as_ref().ok_or("expected a value")?)
-                                            .clone()),
-                                        &((*(worked.clone())
-                                            .as_ref()
-                                            .ok_or("expected a value")?)
-                                        .clone()),
+                                        (&world).as_ref().ok_or("expected a value")?,
+                                        (&worked).as_ref().ok_or("expected a value")?,
                                     )?) != 0,
                                 ));
-                                let __call_300_default_4 = &None;
-                                let __call_300_default_5 = false;
-                                let __call_300_default_6 = false;
+                                let __call_306_default_4 = &None;
+                                let __call_306_default_5 = false;
+                                let __call_306_default_6 = false;
                                 crate::openciv3::yields::tile_yield(
-                                    __call_300_0,
-                                    __call_300_1,
-                                    __call_300_2,
-                                    __call_300_3,
-                                    __call_300_default_4,
-                                    __call_300_default_5,
-                                    __call_300_default_6,
-                                    __call_300_4,
-                                    __call_300_5,
+                                    __call_306_0,
+                                    __call_306_1,
+                                    __call_306_2,
+                                    __call_306_3,
+                                    __call_306_default_4,
+                                    __call_306_default_5,
+                                    __call_306_default_6,
+                                    __call_306_4,
+                                    __call_306_5,
                                 )
                             }?)
                             .food,
@@ -246,14 +242,14 @@ pub(crate) fn allocate_citizens_result(
                 }
             }
             let mut candidates: Vec<crate::openciv3::world::Tile> = {
-                let mut __comprehension_result_302: Vec<crate::openciv3::world::Tile> = Vec::new();
+                let mut __comprehension_result_308: Vec<crate::openciv3::world::Tile> = Vec::new();
                 let mut point: (i64, i64);
-                let __comprehension_source_301 = (crate::strategy::grid::within_rank(
-                    &((*(world.clone()).as_ref().ok_or("expected a value")?).clone()),
-                    &((*(center.clone()).as_ref().ok_or("expected a value")?).clone()),
+                let __comprehension_source_307 = (crate::strategy::grid::within_rank(
+                    (&world).as_ref().ok_or("expected a value")?,
+                    (&center).as_ref().ok_or("expected a value")?,
                     (*(workable_rank.clone()).as_ref().ok_or("expected a value")?).clone(),
                 )?);
-                for tile in __comprehension_source_301.iter().cloned() {
+                for tile in __comprehension_source_307.into_iter() {
                     if ({
                         let __needle = {
                             point = ((tile).x, (tile).y);
@@ -276,10 +272,10 @@ pub(crate) fn allocate_citizens_result(
                     .owner
                         == (city).owner)))
                     {
-                        __comprehension_result_302.push(tile.clone());
+                        __comprehension_result_308.push(tile.clone());
                     }
                 }
-                __comprehension_result_302
+                __comprehension_result_308
             };
             let mut updated_residents: Vec<crate::openciv3::cities::Resident> =
                 (&(city).residents).iter().cloned().collect::<Vec<_>>();
@@ -321,30 +317,30 @@ pub(crate) fn allocate_citizens_result(
                         continue;
                     }
                     let mut value: crate::civ::economy::Yield = {
-                        let __call_303_0 = &((*tile).clone());
-                        let __call_303_1 = &((*player).clone());
-                        let __call_303_2 = &(Some(civilization.clone()));
-                        let __call_303_3 = &(rules.clone());
-                        let __call_303_4 = &(Some(
+                        let __call_309_0 = &((*tile).clone());
+                        let __call_309_1 = &((*player).clone());
+                        let __call_309_2 = &(Some(civilization.clone()));
+                        let __call_309_3 = &(rules.clone());
+                        let __call_309_4 = &(Some(
                             (crate::openciv3::hydrology::river_edges(
-                                &((*(world.clone()).as_ref().ok_or("expected a value")?).clone()),
+                                (&world).as_ref().ok_or("expected a value")?,
                                 tile,
                             )?) != 0,
                         ));
-                        let __call_303_default_4 = &None;
-                        let __call_303_default_5 = false;
-                        let __call_303_default_6 = false;
-                        let __call_303_default_7 = &(vec![]);
+                        let __call_309_default_4 = &None;
+                        let __call_309_default_5 = false;
+                        let __call_309_default_6 = false;
+                        let __call_309_default_7 = &(vec![]);
                         crate::openciv3::yields::tile_yield(
-                            __call_303_0,
-                            __call_303_1,
-                            __call_303_2,
-                            __call_303_3,
-                            __call_303_default_4,
-                            __call_303_default_5,
-                            __call_303_default_6,
-                            __call_303_default_7,
-                            __call_303_4,
+                            __call_309_0,
+                            __call_309_1,
+                            __call_309_2,
+                            __call_309_3,
+                            __call_309_default_4,
+                            __call_309_default_5,
+                            __call_309_default_6,
+                            __call_309_default_7,
+                            __call_309_4,
                         )
                     }?;
                     let mut score: f64 =
@@ -383,34 +379,32 @@ pub(crate) fn allocate_citizens_result(
                     food = (food)
                         .checked_add(
                             ({
-                                let __call_304_0 =
+                                let __call_310_0 =
                                     &((*(best.clone()).as_ref().ok_or("expected a value")?)
                                         .clone());
-                                let __call_304_1 = &((*player).clone());
-                                let __call_304_2 = &(Some(civilization.clone()));
-                                let __call_304_3 = &(rules.clone());
-                                let __call_304_4 = &(buildings.clone());
-                                let __call_304_5 = &(Some(
+                                let __call_310_1 = &((*player).clone());
+                                let __call_310_2 = &(Some(civilization.clone()));
+                                let __call_310_3 = &(rules.clone());
+                                let __call_310_4 = &(buildings.clone());
+                                let __call_310_5 = &(Some(
                                     (crate::openciv3::hydrology::river_edges(
-                                        &((*(world.clone()).as_ref().ok_or("expected a value")?)
-                                            .clone()),
-                                        &((*(best.clone()).as_ref().ok_or("expected a value")?)
-                                            .clone()),
+                                        (&world).as_ref().ok_or("expected a value")?,
+                                        (&best).as_ref().ok_or("expected a value")?,
                                     )?) != 0,
                                 ));
-                                let __call_304_default_4 = &None;
-                                let __call_304_default_5 = false;
-                                let __call_304_default_6 = false;
+                                let __call_310_default_4 = &None;
+                                let __call_310_default_5 = false;
+                                let __call_310_default_6 = false;
                                 crate::openciv3::yields::tile_yield(
-                                    __call_304_0,
-                                    __call_304_1,
-                                    __call_304_2,
-                                    __call_304_3,
-                                    __call_304_default_4,
-                                    __call_304_default_5,
-                                    __call_304_default_6,
-                                    __call_304_4,
-                                    __call_304_5,
+                                    __call_310_0,
+                                    __call_310_1,
+                                    __call_310_2,
+                                    __call_310_3,
+                                    __call_310_default_4,
+                                    __call_310_default_5,
+                                    __call_310_default_6,
+                                    __call_310_4,
+                                    __call_310_5,
                                 )
                             }?)
                             .food,

@@ -667,7 +667,13 @@ def main() -> int:
     parser.add_argument(
         "--deny",
         action="append",
-        choices=["unknown-effects", "snapshot-iteration", "owned-boundary-copy"],
+        choices=[
+            "unknown-effects",
+            "snapshot-iteration",
+            "owned-boundary-copy",
+            "structural-source-copy",
+            "optional-unwrap-copy",
+        ],
         help="explain: fail a scoped cost check",
     )
     args = parser.parse_args()

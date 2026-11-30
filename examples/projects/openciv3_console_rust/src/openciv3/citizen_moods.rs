@@ -36,24 +36,24 @@ pub(crate) fn recalculate_all_moods(
         crate::openciv3::hydrology::Hydrology__from_world(&(game).world)?;
     for mut city in (&(game).cities).iter() {
         {
-            let __call_605_0 = &((*game).clone());
-            let __call_605_1 = (*city).clone();
-            let __call_605_2 = (corruption)
+            let __call_619_0 = &((*game).clone());
+            let __call_619_1 = (*city).clone();
+            let __call_619_2 = (corruption)
                 .get(&((city).id))
                 .ok_or("missing dict key")?
                 .clone();
-            let __call_605_3 = Some(crate::openciv3::trade_network::TradeNetwork__luxury_count(
+            let __call_619_3 = Some(crate::openciv3::trade_network::TradeNetwork__luxury_count(
                 &network, city,
             )?);
-            let __call_605_4 = &(Some(hydro.clone()));
-            let __call_605_5 = enter_disorder;
+            let __call_619_4 = &(Some(hydro.clone()));
+            let __call_619_5 = enter_disorder;
             recalculate_moods(
-                __call_605_0,
-                __call_605_1,
-                __call_605_2,
-                __call_605_3,
-                __call_605_4,
-                __call_605_5,
+                __call_619_0,
+                __call_619_1,
+                __call_619_2,
+                __call_619_3,
+                __call_619_4,
+                __call_619_5,
             )
         }?;
     }
@@ -222,13 +222,13 @@ pub(crate) fn recalculate_moods(
             &rules,
         )?;
     let mut buildings: Vec<crate::openciv3::building_rules::Building> = {
-        let mut __comprehension_result_607: Vec<crate::openciv3::building_rules::Building> =
+        let mut __comprehension_result_621: Vec<crate::openciv3::building_rules::Building> =
             Vec::new();
-        let __comprehension_source_606 = (effective.clone());
-        for item in __comprehension_source_606.iter().cloned() {
-            __comprehension_result_607.push(rt::at(&(rules).buildings, (item).building)?);
+        let __comprehension_source_620 = (&effective);
+        for item in __comprehension_source_620.iter() {
+            __comprehension_result_621.push(rt::at(&(rules).buildings, (item).building)?);
         }
-        __comprehension_result_607
+        __comprehension_result_621
     };
     let mut content: i64 = 0i64;
     let mut doubled: std::collections::BTreeSet<i64> = std::collections::BTreeSet::new();
@@ -283,8 +283,8 @@ pub(crate) fn recalculate_moods(
     content = (content)
         .checked_add(
             ({
-                let mut __comprehension_result_609: Vec<i64> = Vec::new();
-                let __comprehension_source_608 = ({
+                let mut __comprehension_result_623: Vec<i64> = Vec::new();
+                let __comprehension_source_622 = ({
                     let __left = effective.clone();
                     let __right = buildings.clone();
                     if true && __left.len() != __right.len() {
@@ -302,13 +302,13 @@ pub(crate) fn recalculate_moods(
                     }
                     __result
                 });
-                for (item, building) in __comprehension_source_608.iter().cloned() {
+                for (item, building) in __comprehension_source_622.into_iter() {
                     if {
                         let __needle = (building).rendered_obsolete_by;
                         let __container = &(player).known_technologies;
                         !__container.contains(&__needle)
                     } {
-                        __comprehension_result_609.push(
+                        __comprehension_result_623.push(
                             (((building).content_faces)
                                 .checked_mul(
                                     (if {
@@ -327,23 +327,23 @@ pub(crate) fn recalculate_moods(
                         );
                     }
                 }
-                __comprehension_result_609
+                __comprehension_result_623
             })
             .into_iter()
             .sum::<i64>(),
         )
         .ok_or("integer overflow")?;
     let mut police: i64 = ({
-        let mut __comprehension_result_611: Vec<bool> = Vec::new();
-        let __comprehension_source_610 = ((game).units.clone());
-        for unit in __comprehension_source_610.iter().cloned() {
-            __comprehension_result_611.push(
+        let mut __comprehension_result_625: Vec<bool> = Vec::new();
+        let __comprehension_source_624 = ((game).units.clone());
+        for unit in __comprehension_source_624.into_iter() {
+            __comprehension_result_625.push(
                 (((unit).owner == (city).owner)
                     && ((((unit).x, (unit).y) == ((city).x, (city).y))
                         && crate::openciv3::unit_entry::can_defend_on_land(game, &unit)?)),
             );
         }
-        __comprehension_result_611
+        __comprehension_result_625
     })
     .into_iter()
     .map(|value| value as i64)
@@ -360,19 +360,19 @@ pub(crate) fn recalculate_moods(
         )
         .ok_or("integer overflow")?;
     let mut happy: i64 = ({
-        let __call_612_0 = game;
-        let __call_612_1 = &city;
-        let __call_612_2 = corruption;
-        let __call_612_3 = hydro;
-        let __call_612_4 = false;
-        let __call_612_default_4 = &None;
+        let __call_626_0 = game;
+        let __call_626_1 = &city;
+        let __call_626_2 = corruption;
+        let __call_626_3 = hydro;
+        let __call_626_4 = false;
+        let __call_626_default_4 = &None;
         crate::openciv3::city_economy::city_commerce(
-            __call_612_0,
-            __call_612_1,
-            __call_612_2,
-            __call_612_3,
-            __call_612_default_4,
-            __call_612_4,
+            __call_626_0,
+            __call_626_1,
+            __call_626_2,
+            __call_626_3,
+            __call_626_default_4,
+            __call_626_4,
         )
     }?)
     .happiness;
@@ -380,12 +380,12 @@ pub(crate) fn recalculate_moods(
         .checked_add(luxury_happiness(
             (*(luxury_count).as_ref().ok_or("expected a value")?).clone(),
             ({
-                let mut __comprehension_result_614: Vec<i64> = Vec::new();
-                let __comprehension_source_613 = (buildings.clone());
-                for b in __comprehension_source_613.iter().cloned() {
-                    __comprehension_result_614.push(((b).effects & 1024i64));
+                let mut __comprehension_result_628: Vec<i64> = Vec::new();
+                let __comprehension_source_627 = (&buildings);
+                for b in __comprehension_source_627.iter() {
+                    __comprehension_result_628.push(((b).effects & 1024i64));
                 }
-                __comprehension_result_614
+                __comprehension_result_628
             })
             .into_iter()
             .any(|__value| __value != 0),
@@ -417,9 +417,9 @@ pub(crate) fn recalculate_moods(
             .ok_or("integer overflow")?;
     }
     let mut laborers: Vec<crate::openciv3::cities::Resident> = {
-        let mut __comprehension_result_616: Vec<crate::openciv3::cities::Resident> = Vec::new();
-        let __comprehension_source_615 = ((city).residents.clone());
-        for resident in __comprehension_source_615.iter().cloned() {
+        let mut __comprehension_result_630: Vec<crate::openciv3::cities::Resident> = Vec::new();
+        let __comprehension_source_629 = (&(city).residents);
+        for resident in __comprehension_source_629.iter() {
             if ({
                 let __source = &(rules).citizens;
                 let __key = (resident).citizen_type;
@@ -427,10 +427,10 @@ pub(crate) fn recalculate_moods(
             })
             .default_citizen
             {
-                __comprehension_result_616.push(resident.clone());
+                __comprehension_result_630.push((*resident).clone());
             }
         }
-        __comprehension_result_616
+        __comprehension_result_630
     };
     let mut moods: Vec<i64> = resolve_moods(
         ((laborers).len() as i64),

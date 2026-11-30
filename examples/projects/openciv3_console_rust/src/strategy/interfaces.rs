@@ -1,5 +1,5 @@
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct EventSource {}
+pub struct EventSource {}
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct RandomSource {}
+pub struct RandomSource {}

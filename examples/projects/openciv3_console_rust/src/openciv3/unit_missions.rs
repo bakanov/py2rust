@@ -1,11 +1,11 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct SettlerMission {
-    pub(crate) goal: String,
-    pub(crate) destination: Option<(i64, i64)>,
-    pub(crate) escort: Option<i64>,
-    pub(crate) excluded: std::collections::BTreeSet<(i64, i64)>,
+pub struct SettlerMission {
+    pub goal: String,
+    pub destination: Option<(i64, i64)>,
+    pub escort: Option<i64>,
+    pub excluded: std::collections::BTreeSet<(i64, i64)>,
 }
 
 // Python: openciv3/unit_missions.py:20
@@ -18,10 +18,10 @@ pub(crate) fn reserved_settlements(
         let mut __result: std::collections::BTreeSet<(i64, i64)> =
             std::collections::BTreeSet::new();
         for __item in ({
-            let mut __comprehension_result_341: std::collections::BTreeSet<(i64, i64)> =
+            let mut __comprehension_result_352: std::collections::BTreeSet<(i64, i64)> =
                 std::collections::BTreeSet::new();
-            let __comprehension_source_340 = ((game).units.clone());
-            for unit in __comprehension_source_340.iter().cloned() {
+            let __comprehension_source_351 = (&(game).units);
+            for unit in __comprehension_source_351.iter() {
                 if (((unit).owner == owner)
                     && ((Some((unit).id) != (*excluding_unit).clone())
                         && ((&(unit).transported_by).is_none()
@@ -42,7 +42,7 @@ pub(crate) fn reserved_settlements(
                                     .clone())
                                     .is_some())))))
                 {
-                    __comprehension_result_341.insert(
+                    __comprehension_result_352.insert(
                         (*(((*((unit).settler_mission.clone())
                             .as_ref()
                             .ok_or("expected a value")?)
@@ -55,7 +55,7 @@ pub(crate) fn reserved_settlements(
                     );
                 }
             }
-            __comprehension_result_341
+            __comprehension_result_352
         })
         .into_iter()
         {
@@ -97,22 +97,22 @@ pub(crate) fn plan_settler(
         let __container = &excluded;
         !__container.contains(&__needle)
     } && (!(({
-        let mut __comprehension_result_343: Vec<bool> = Vec::new();
-        let __comprehension_source_342 = ((game).cities.clone());
-        for city in __comprehension_source_342.iter().cloned() {
-            __comprehension_result_343.push(((city).owner == (unit).owner));
+        let mut __comprehension_result_354: Vec<bool> = Vec::new();
+        let __comprehension_source_353 = (&(game).cities);
+        for city in __comprehension_source_353.iter() {
+            __comprehension_result_354.push(((city).owner == (unit).owner));
         }
-        __comprehension_result_343
+        __comprehension_result_354
     })
     .into_iter()
     .any(|__value| __value))
         && !(({
-            let mut __comprehension_result_345: Vec<bool> = Vec::new();
-            let __comprehension_source_344 = ((game).cities.clone());
-            for city in __comprehension_source_344.iter().cloned() {
-                __comprehension_result_345.push((((city).x, (city).y) == ((unit).x, (unit).y)));
+            let mut __comprehension_result_356: Vec<bool> = Vec::new();
+            let __comprehension_source_355 = (&(game).cities);
+            for city in __comprehension_source_355.iter() {
+                __comprehension_result_356.push((((city).x, (city).y) == ((unit).x, (unit).y)));
             }
-            __comprehension_result_345
+            __comprehension_result_356
         })
         .into_iter()
         .any(|__value| __value))))
@@ -120,16 +120,16 @@ pub(crate) fn plan_settler(
         destination = Some(((unit).x, (unit).y));
     } else {
         let mut scores: indexmap::IndexMap<(i64, i64), f64> = {
-            let __call_346_0 = &((*game).clone());
-            let __call_346_1 = &(rt::at(&(game).players, (unit).owner)?);
-            let __call_346_2 = &(((unit).x, (unit).y));
-            let __call_346_3 = &({
-                let __call_347_0 = game;
-                let __call_347_1 = (unit).owner;
-                let __call_347_2 = &(Some((unit).id));
-                reserved_settlements(__call_347_0, __call_347_1, __call_347_2)
+            let __call_357_0 = &((*game).clone());
+            let __call_357_1 = &(rt::at(&(game).players, (unit).owner)?);
+            let __call_357_2 = &(((unit).x, (unit).y));
+            let __call_357_3 = &({
+                let __call_358_0 = game;
+                let __call_358_1 = (unit).owner;
+                let __call_358_2 = &(Some((unit).id));
+                reserved_settlements(__call_358_0, __call_358_1, __call_358_2)
             }?);
-            let __call_346_4 = &({
+            let __call_357_4 = &({
                 let mut __result: std::collections::BTreeSet<(i64, i64)> =
                     std::collections::BTreeSet::new();
                 for __item in (excluded.clone()).into_iter() {
@@ -137,7 +137,7 @@ pub(crate) fn plan_settler(
                 }
                 __result
             });
-            let __call_346_default_5 = &(crate::civ3_ai::settler_locations::SettlerWeights {
+            let __call_357_default_5 = &(crate::civ3_ai::settler_locations::SettlerWeights {
                 distance_radius: 4i64,
                 distance_penalty: (((2i64).checked_neg().ok_or("integer overflow")?) as f64),
                 food: ((5i64) as f64),
@@ -148,15 +148,15 @@ pub(crate) fn plan_settler(
                 strategic: ((20i64) as f64),
                 water: ((10i64) as f64),
             });
-            let __call_346_default_6 = None;
+            let __call_357_default_6 = None;
             crate::civ3_ai::settler_locations::settlement_scores(
-                __call_346_0,
-                __call_346_1,
-                __call_346_2,
-                __call_346_3,
-                __call_346_4,
-                __call_346_default_5,
-                __call_346_default_6,
+                __call_357_0,
+                __call_357_1,
+                __call_357_2,
+                __call_357_3,
+                __call_357_4,
+                __call_357_default_5,
+                __call_357_default_6,
             )
         }?;
         destination = (if (((scores).len() as i64) != 0i64) {
@@ -211,11 +211,11 @@ pub(crate) fn plan_settler(
 }
 
 // Python: openciv3/unit_missions.py:48
-pub(crate) fn assign_escort(
+pub(crate) fn assign_escort_state(
     game: &crate::openciv3::game_state::GameState,
-    settler: &crate::openciv3::units::Unit,
+    mut settler: crate::openciv3::units::Unit,
     mut escort: crate::openciv3::units::Unit,
-) -> rt::Result<()> {
+) -> rt::Result<(crate::openciv3::units::Unit, crate::openciv3::units::Unit)> {
     let mut mission: Option<SettlerMission> = (settler).settler_mission.clone();
     let mut kind: crate::openciv3::unit_rules::UnitPrototype =
         rt::at(&(&(&(game).scenario).rules).units, (escort).prototype)?;
@@ -238,12 +238,23 @@ pub(crate) fn assign_escort(
         return Err("Unit already has an escort assignment".to_string().into());
     }
     mission.as_mut().ok_or("expected a value")?.escort = Some((escort).id);
+    settler.settler_mission = mission;
     escort.escorting = Some((settler).id);
+    Ok((settler, escort))
+}
+
+// Python: openciv3/unit_missions.py:64
+pub(crate) fn assign_escort(
+    game: &crate::openciv3::game_state::GameState,
+    settler: &crate::openciv3::units::Unit,
+    escort: &crate::openciv3::units::Unit,
+) -> rt::Result<()> {
+    assign_escort_state(game, (*settler).clone(), (*escort).clone())?;
     Ok(())
 }
 
 /// Detach reciprocal references before removal or reassignment.
-// Python: openciv3/unit_missions.py:62
+// Python: openciv3/unit_missions.py:68
 pub(crate) fn clear_unit_missions(
     mut game: crate::openciv3::game_state::GameState,
     mut unit: crate::openciv3::units::Unit,

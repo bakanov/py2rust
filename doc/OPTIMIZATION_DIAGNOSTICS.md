@@ -54,6 +54,15 @@ to owned results. Last-use moves pass. This check does not cover nested expressi
 copies, argument preparation, method receivers, item copies or runtime allocations;
 it is not a whole-function allocation-free or zero-copy guarantee.
 
+`structural-source-copy` rejects an owned structural source when a simple source
+place could not be borrowed. Borrowed field/item projections and computed source
+materialization are reported separately, so the check is not a ban on every
+protocol adapter or owned destination record.
+
+`optional-unwrap-copy` rejects materialization of an owned value while unwrapping
+an optional. Borrowed optional arguments and optional structural conversions do
+not trigger it. Required owned results can legitimately fail this opt-in check.
+
 Reports cover declared Python functions. Main-guard statements, native bodies and
 indirect callback bodies are not analyzed. Unsupported method/runtime effects are
 conservative unknowns. The initial reviewed metadata covers 51 runtime helpers;

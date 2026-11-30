@@ -1,25 +1,25 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct UnitSupport {
-    pub(crate) total: i64,
-    pub(crate) allowed: i64,
-    pub(crate) cost: i64,
+pub struct UnitSupport {
+    pub total: i64,
+    pub allowed: i64,
+    pub cost: i64,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct PlayerCommerce {
-    pub(crate) corrupted: i64,
-    pub(crate) taxes: i64,
-    pub(crate) specialist_taxes: i64,
-    pub(crate) beakers: i64,
-    pub(crate) happiness: i64,
-    pub(crate) interest: i64,
-    pub(crate) maintenance: i64,
-    pub(crate) unit_support: i64,
-    pub(crate) wealth: i64,
-    pub(crate) from_other_civilizations: i64,
-    pub(crate) to_other_civilizations: i64,
+pub struct PlayerCommerce {
+    pub corrupted: i64,
+    pub taxes: i64,
+    pub specialist_taxes: i64,
+    pub beakers: i64,
+    pub happiness: i64,
+    pub interest: i64,
+    pub maintenance: i64,
+    pub unit_support: i64,
+    pub wealth: i64,
+    pub from_other_civilizations: i64,
+    pub to_other_civilizations: i64,
 }
 
 // Python: openciv3/player_economy.py:25
@@ -49,14 +49,14 @@ pub(crate) fn unit_support(
     let mut sizes: crate::openciv3::global_rules::GlobalRules =
         rt::at(&(rules).global_rules, 0i64)?;
     let mut units: Vec<crate::openciv3::units::Unit> = {
-        let mut __comprehension_result_807: Vec<crate::openciv3::units::Unit> = Vec::new();
-        let __comprehension_source_806 = ((game).units.clone());
-        for unit in __comprehension_source_806.iter().cloned() {
+        let mut __comprehension_result_819: Vec<crate::openciv3::units::Unit> = Vec::new();
+        let __comprehension_source_818 = (&(game).units);
+        for unit in __comprehension_source_818.iter() {
             if ((unit).owner == (player).civilization) {
-                __comprehension_result_807.push(unit.clone());
+                __comprehension_result_819.push((*unit).clone());
             }
         }
-        __comprehension_result_807
+        __comprehension_result_819
     };
     let mut allowed: i64 = (if (player).human {
         0i64
@@ -91,12 +91,12 @@ pub(crate) fn unit_support(
     allowed = (allowed)
         .checked_add(
             ({
-                let mut __comprehension_result_809: Vec<bool> = Vec::new();
-                let __comprehension_source_808 = (units.clone());
-                for unit in __comprehension_source_808.iter().cloned() {
-                    __comprehension_result_809.push(!(requires_unit_support(game, &unit)?));
+                let mut __comprehension_result_821: Vec<bool> = Vec::new();
+                let __comprehension_source_820 = (units.clone());
+                for unit in __comprehension_source_820.into_iter() {
+                    __comprehension_result_821.push(!(requires_unit_support(game, &unit)?));
                 }
-                __comprehension_result_809
+                __comprehension_result_821
             })
             .into_iter()
             .map(|value| value as i64)
@@ -162,35 +162,35 @@ pub(crate) fn player_commerce(
     let mut diplomatic: crate::openciv3::recurring_deals::DiplomaticPayments =
         crate::openciv3::recurring_deals::payments(
             &({
-                let mut __comprehension_result_812: Vec<
+                let mut __comprehension_result_824: Vec<
                     crate::openciv3::recurring_deals::RecurringDeal,
                 > = Vec::new();
-                let __comprehension_source_810 = (((&(game).diplomacy).relationships.clone())
+                let __comprehension_source_822 = (((&(game).diplomacy).relationships.clone())
                     .iter()
                     .map(|(__key, __value)| (__key.clone(), __value.clone()))
                     .collect::<Vec<_>>());
-                for ((owner, _), relationship) in __comprehension_source_810.iter().cloned() {
+                for ((owner, _), relationship) in __comprehension_source_822.into_iter() {
                     if (owner == (player).civilization) {
-                        let __comprehension_source_811 = ((relationship).deals.clone());
-                        for deal in __comprehension_source_811.iter().cloned() {
-                            __comprehension_result_812.push(deal.clone());
+                        let __comprehension_source_823 = (&(relationship).deals);
+                        for deal in __comprehension_source_823.iter() {
+                            __comprehension_result_824.push((*deal).clone());
                         }
                     }
                 }
-                __comprehension_result_812
+                __comprehension_result_824
             }),
         )?;
     result.from_other_civilizations = (diplomatic).incoming;
     result.to_other_civilizations = (diplomatic).outgoing;
     let mut cities: Vec<crate::openciv3::cities::City> = {
-        let mut __comprehension_result_814: Vec<crate::openciv3::cities::City> = Vec::new();
-        let __comprehension_source_813 = ((game).cities.clone());
-        for city in __comprehension_source_813.iter().cloned() {
+        let mut __comprehension_result_826: Vec<crate::openciv3::cities::City> = Vec::new();
+        let __comprehension_source_825 = (&(game).cities);
+        for city in __comprehension_source_825.iter() {
             if ((city).owner == (player).civilization) {
-                __comprehension_result_814.push(city.clone());
+                __comprehension_result_826.push((*city).clone());
             }
         }
-        __comprehension_result_814
+        __comprehension_result_826
     };
     if !(((cities).len() as i64) != 0i64) {
         return Ok(result);
@@ -243,10 +243,10 @@ pub(crate) fn player_commerce(
                 true,
             )?;
         let mut specialist_taxes: i64 = ({
-            let mut __comprehension_result_816: Vec<i64> = Vec::new();
-            let __comprehension_source_815 = ((city).residents.clone());
-            for resident in __comprehension_source_815.iter().cloned() {
-                __comprehension_result_816.push(
+            let mut __comprehension_result_828: Vec<i64> = Vec::new();
+            let __comprehension_source_827 = (&(city).residents);
+            for resident in __comprehension_source_827.iter() {
+                __comprehension_result_828.push(
                     ({
                         let __source = &(rules).citizens;
                         let __key = (resident).citizen_type;
@@ -255,7 +255,7 @@ pub(crate) fn player_commerce(
                     .taxes,
                 );
             }
-            __comprehension_result_816
+            __comprehension_result_828
         })
         .into_iter()
         .sum::<i64>();
@@ -289,10 +289,10 @@ pub(crate) fn player_commerce(
         interest_buildings = (interest_buildings)
             .checked_add(
                 ({
-                    let mut __comprehension_result_818: Vec<bool> = Vec::new();
-                    let __comprehension_source_817 = ((city).buildings.clone());
-                    for item in __comprehension_source_817.iter().cloned() {
-                        __comprehension_result_818.push(
+                    let mut __comprehension_result_830: Vec<bool> = Vec::new();
+                    let __comprehension_source_829 = ((city).buildings.clone());
+                    for item in __comprehension_source_829.into_iter() {
+                        __comprehension_result_830.push(
                             (({
                                 let __source = &(rules).buildings;
                                 let __key = (item).building;
@@ -303,7 +303,7 @@ pub(crate) fn player_commerce(
                                 != 0,
                         );
                     }
-                    __comprehension_result_818
+                    __comprehension_result_830
                 })
                 .into_iter()
                 .map(|value| value as i64)

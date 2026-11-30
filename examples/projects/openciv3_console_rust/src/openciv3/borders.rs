@@ -54,26 +54,26 @@ pub(crate) fn natural_claims(
         if (((tile).base_terrain != ocean_terrain)
             || (crate::strategy::grid::rank_distance(
                 &({
-                    let __structural_value = (*world).clone();
+                    let __structural_value = world;
                     crate::strategy::grid::DistanceMap {
-                        width: (__structural_value).width.clone(),
-                        height: (__structural_value).height.clone(),
-                        wrap_x: (__structural_value).wrap_x.clone(),
-                        wrap_y: (__structural_value).wrap_y.clone(),
+                        width: (__structural_value).width,
+                        height: (__structural_value).height,
+                        wrap_x: (__structural_value).wrap_x,
+                        wrap_y: (__structural_value).wrap_y,
                     }
                 }),
                 &({
-                    let __structural_value = center.clone();
+                    let __structural_value = &center;
                     crate::strategy::grid::GridPoint {
-                        x: (__structural_value).x.clone(),
-                        y: (__structural_value).y.clone(),
+                        x: (__structural_value).x,
+                        y: (__structural_value).y,
                     }
                 }),
                 &({
-                    let __structural_value = tile.clone();
+                    let __structural_value = &tile;
                     crate::strategy::grid::GridPoint {
-                        x: (__structural_value).x.clone(),
-                        y: (__structural_value).y.clone(),
+                        x: (__structural_value).x,
+                        y: (__structural_value).y,
                     }
                 }),
             )? <= 2i64))
@@ -106,51 +106,51 @@ pub(crate) fn resolve_claim(
     let (mut a_rank, mut b_rank): (i64, i64) = (
         crate::strategy::grid::rank_distance(
             &({
-                let __structural_value = (*world).clone();
+                let __structural_value = world;
                 crate::strategy::grid::DistanceMap {
-                    width: (__structural_value).width.clone(),
-                    height: (__structural_value).height.clone(),
-                    wrap_x: (__structural_value).wrap_x.clone(),
-                    wrap_y: (__structural_value).wrap_y.clone(),
+                    width: (__structural_value).width,
+                    height: (__structural_value).height,
+                    wrap_x: (__structural_value).wrap_x,
+                    wrap_y: (__structural_value).wrap_y,
                 }
             }),
             &({
-                let __structural_value = a.clone();
+                let __structural_value = &a;
                 crate::strategy::grid::GridPoint {
-                    x: (__structural_value).x.clone(),
-                    y: (__structural_value).y.clone(),
+                    x: (__structural_value).x,
+                    y: (__structural_value).y,
                 }
             }),
             &({
-                let __structural_value = (*disputed).clone();
+                let __structural_value = disputed;
                 crate::strategy::grid::GridPoint {
-                    x: (__structural_value).x.clone(),
-                    y: (__structural_value).y.clone(),
+                    x: (__structural_value).x,
+                    y: (__structural_value).y,
                 }
             }),
         )?,
         crate::strategy::grid::rank_distance(
             &({
-                let __structural_value = (*world).clone();
+                let __structural_value = world;
                 crate::strategy::grid::DistanceMap {
-                    width: (__structural_value).width.clone(),
-                    height: (__structural_value).height.clone(),
-                    wrap_x: (__structural_value).wrap_x.clone(),
-                    wrap_y: (__structural_value).wrap_y.clone(),
+                    width: (__structural_value).width,
+                    height: (__structural_value).height,
+                    wrap_x: (__structural_value).wrap_x,
+                    wrap_y: (__structural_value).wrap_y,
                 }
             }),
             &({
-                let __structural_value = b.clone();
+                let __structural_value = &b;
                 crate::strategy::grid::GridPoint {
-                    x: (__structural_value).x.clone(),
-                    y: (__structural_value).y.clone(),
+                    x: (__structural_value).x,
+                    y: (__structural_value).y,
                 }
             }),
             &({
-                let __structural_value = (*disputed).clone();
+                let __structural_value = disputed;
                 crate::strategy::grid::GridPoint {
-                    x: (__structural_value).x.clone(),
-                    y: (__structural_value).y.clone(),
+                    x: (__structural_value).x,
+                    y: (__structural_value).y,
                 }
             }),
         )?,
@@ -213,51 +213,51 @@ pub(crate) fn resolve_claim(
     let (mut a_ring, mut b_ring): (i64, i64) = (
         crate::strategy::grid::distance(
             &({
-                let __structural_value = (*world).clone();
+                let __structural_value = world;
                 crate::strategy::grid::DistanceMap {
-                    width: (__structural_value).width.clone(),
-                    height: (__structural_value).height.clone(),
-                    wrap_x: (__structural_value).wrap_x.clone(),
-                    wrap_y: (__structural_value).wrap_y.clone(),
+                    width: (__structural_value).width,
+                    height: (__structural_value).height,
+                    wrap_x: (__structural_value).wrap_x,
+                    wrap_y: (__structural_value).wrap_y,
                 }
             }),
             &({
-                let __structural_value = (*disputed).clone();
+                let __structural_value = disputed;
                 crate::strategy::grid::GridPoint {
-                    x: (__structural_value).x.clone(),
-                    y: (__structural_value).y.clone(),
+                    x: (__structural_value).x,
+                    y: (__structural_value).y,
                 }
             }),
             &({
-                let __structural_value = a.clone();
+                let __structural_value = &a;
                 crate::strategy::grid::GridPoint {
-                    x: (__structural_value).x.clone(),
-                    y: (__structural_value).y.clone(),
+                    x: (__structural_value).x,
+                    y: (__structural_value).y,
                 }
             }),
         )?,
         crate::strategy::grid::distance(
             &({
-                let __structural_value = (*world).clone();
+                let __structural_value = world;
                 crate::strategy::grid::DistanceMap {
-                    width: (__structural_value).width.clone(),
-                    height: (__structural_value).height.clone(),
-                    wrap_x: (__structural_value).wrap_x.clone(),
-                    wrap_y: (__structural_value).wrap_y.clone(),
+                    width: (__structural_value).width,
+                    height: (__structural_value).height,
+                    wrap_x: (__structural_value).wrap_x,
+                    wrap_y: (__structural_value).wrap_y,
                 }
             }),
             &({
-                let __structural_value = (*disputed).clone();
+                let __structural_value = disputed;
                 crate::strategy::grid::GridPoint {
-                    x: (__structural_value).x.clone(),
-                    y: (__structural_value).y.clone(),
+                    x: (__structural_value).x,
+                    y: (__structural_value).y,
                 }
             }),
             &({
-                let __structural_value = b.clone();
+                let __structural_value = &b;
                 crate::strategy::grid::GridPoint {
-                    x: (__structural_value).x.clone(),
-                    y: (__structural_value).y.clone(),
+                    x: (__structural_value).x,
+                    y: (__structural_value).y,
                 }
             }),
         )?,
@@ -271,11 +271,11 @@ pub(crate) fn resolve_claim(
             continue;
         }
         for mut tile in {
-            let __call_107_0 = world;
-            let __call_107_1 = disputed;
-            let __call_107_2 = radius;
-            let __call_107_3 = false;
-            crate::strategy::grid::ring(__call_107_0, __call_107_1, __call_107_2, __call_107_3)
+            let __call_112_0 = world;
+            let __call_112_1 = disputed;
+            let __call_112_2 = radius;
+            let __call_112_3 = false;
+            crate::strategy::grid::ring(__call_112_0, __call_112_1, __call_112_2, __call_112_3)
         }? {
             if (tile.clone() == a.clone()) {
                 return Ok((*first).clone());
@@ -304,18 +304,18 @@ pub(crate) fn calculate_ownership(
     culture_per_turn: &indexmap::IndexMap<i64, i64>,
 ) -> rt::Result<indexmap::IndexMap<(i64, i64), i64>> {
     let mut active: indexmap::IndexMap<i64, crate::openciv3::cities::City> = {
-        let mut __comprehension_result_109: indexmap::IndexMap<i64, crate::openciv3::cities::City> =
+        let mut __comprehension_result_114: indexmap::IndexMap<i64, crate::openciv3::cities::City> =
             indexmap::IndexMap::new();
-        let __comprehension_source_108 = (cities.to_vec());
-        for city in __comprehension_source_108.iter().cloned() {
+        let __comprehension_source_113 = (cities.to_vec());
+        for city in __comprehension_source_113.into_iter() {
             if (crate::openciv3::cities::City__size(&city)? > 0i64) {
                 {
                     let (__key, __value) = ((city).id, city.clone());
-                    __comprehension_result_109.insert(__key, __value);
+                    __comprehension_result_114.insert(__key, __value);
                 }
             }
         }
-        __comprehension_result_109
+        __comprehension_result_114
     };
     let mut owners: indexmap::IndexMap<(i64, i64), i64> =
         [].into_iter().collect::<indexmap::IndexMap<_, _>>();
@@ -363,7 +363,7 @@ pub(crate) fn calculate_ownership(
         }
         for mut neighbor in crate::openciv3::world::WorldMap__neighbors(
             world,
-            &((*(claimed_tile).as_ref().ok_or("expected a value")?).clone()),
+            (&claimed_tile).as_ref().ok_or("expected a value")?,
         )? {
             let mut point: (i64, i64) = ((neighbor).x, (neighbor).y);
             if {
@@ -446,26 +446,26 @@ pub(crate) fn calculate_ownership(
             if (((tile).base_terrain == ocean_terrain)
                 && (crate::strategy::grid::rank_distance(
                     &({
-                        let __structural_value = (*world).clone();
+                        let __structural_value = world;
                         crate::strategy::grid::DistanceMap {
-                            width: (__structural_value).width.clone(),
-                            height: (__structural_value).height.clone(),
-                            wrap_x: (__structural_value).wrap_x.clone(),
-                            wrap_y: (__structural_value).wrap_y.clone(),
+                            width: (__structural_value).width,
+                            height: (__structural_value).height,
+                            wrap_x: (__structural_value).wrap_x,
+                            wrap_y: (__structural_value).wrap_y,
                         }
                     }),
                     &({
-                        let __structural_value = tile.clone();
+                        let __structural_value = &tile;
                         crate::strategy::grid::GridPoint {
-                            x: (__structural_value).x.clone(),
-                            y: (__structural_value).y.clone(),
+                            x: (__structural_value).x,
+                            y: (__structural_value).y,
                         }
                     }),
                     &({
                         let __structural_value = city_tile(world, &winner)?;
                         crate::strategy::grid::GridPoint {
-                            x: (__structural_value).x.clone(),
-                            y: (__structural_value).y.clone(),
+                            x: (__structural_value).x,
+                            y: (__structural_value).y,
                         }
                     }),
                 )? > 2i64))

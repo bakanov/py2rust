@@ -62,15 +62,15 @@ pub(crate) fn healing_rate(
     let mut kind: crate::openciv3::unit_rules::UnitPrototype =
         rt::at(&(rules).units, (unit).prototype)?;
     let mut city: Option<crate::openciv3::cities::City> = {
-        let __find_source_743 = (game).cities.clone();
-        let mut __find_result_743: Option<crate::openciv3::cities::City> = None;
-        for city in __find_source_743.iter().cloned() {
+        let __find_source_1060 = &(game).cities;
+        let mut __find_result_1060: Option<crate::openciv3::cities::City> = None;
+        for city in __find_source_1060.iter() {
             if (((city).x, (city).y) == ((unit).x, (unit).y)) {
-                __find_result_743 = Some(city.clone());
+                __find_result_1060 = Some((*city).clone());
                 break;
             }
         }
-        __find_result_743
+        __find_result_1060
     };
     if ((city).is_some()
         && (((*(city.clone()).as_ref().ok_or("expected a value")?).clone()).owner == (unit).owner))
@@ -82,7 +82,7 @@ pub(crate) fn healing_rate(
         .ok_or("missing dict key")?
         .clone();
         for mut item in crate::openciv3::building_effects::effective_buildings(
-            &((*(city).as_ref().ok_or("expected a value")?).clone()),
+            (&city).as_ref().ok_or("expected a value")?,
             &(game).cities,
             &(game).players,
             &(game).world,
@@ -114,14 +114,14 @@ pub(crate) fn healing_rate(
         return Ok(((*(rates).as_ref().ok_or("expected a value")?).clone()).neutral);
     }
     let mut territory: i64 = (&({
-        let mut __comprehension_result_745: Vec<i64> = Vec::new();
-        let __comprehension_source_744 = ((game).cities.clone());
-        for city in __comprehension_source_744.iter().cloned() {
+        let mut __comprehension_result_1062: Vec<i64> = Vec::new();
+        let __comprehension_source_1061 = (&(game).cities);
+        for city in __comprehension_source_1061.iter() {
             if (Some((city).id) == claim.clone()) {
-                __comprehension_result_745.push((city).owner);
+                __comprehension_result_1062.push((city).owner);
             }
         }
-        __comprehension_result_745
+        __comprehension_result_1062
     }))
         .iter()
         .next()
@@ -171,14 +171,30 @@ pub(crate) fn skip_unit_turn(
 }
 
 // Python: openciv3/unit_turns.py:54
-pub(crate) fn fortify_unit(mut unit: crate::openciv3::units::Unit) -> rt::Result<()> {
+pub(crate) fn fortify_unit_state(
+    mut unit: crate::openciv3::units::Unit,
+) -> rt::Result<crate::openciv3::units::Unit> {
     unit.fortified = true;
+    Ok(unit)
+}
+
+// Python: openciv3/unit_turns.py:59
+pub(crate) fn fortify_unit(unit: &crate::openciv3::units::Unit) -> rt::Result<()> {
+    fortify_unit_state((*unit).clone())?;
     Ok(())
 }
 
-// Python: openciv3/unit_turns.py:58
-pub(crate) fn wake_unit(mut unit: crate::openciv3::units::Unit) -> rt::Result<()> {
+// Python: openciv3/unit_turns.py:64
+pub(crate) fn wake_unit_state(
+    mut unit: crate::openciv3::units::Unit,
+) -> rt::Result<crate::openciv3::units::Unit> {
     unit.fortified = false;
+    Ok(unit)
+}
+
+// Python: openciv3/unit_turns.py:69
+pub(crate) fn wake_unit(unit: &crate::openciv3::units::Unit) -> rt::Result<()> {
+    wake_unit_state((*unit).clone())?;
     Ok(())
 }
 
@@ -186,13 +202,13 @@ pub(crate) fn wake_unit(mut unit: crate::openciv3::units::Unit) -> rt::Result<()
 ///
 /// A forced skipped turn grants no healing. Explicitly skipping with all moves
 /// preserves resting eligibility; skipping after moving does not.
-// Python: openciv3/unit_turns.py:62
-pub(crate) fn begin_unit_turn(
+// Python: openciv3/unit_turns.py:74
+pub(crate) fn begin_unit_turn_state(
     game: &crate::openciv3::game_state::GameState,
     mut unit: crate::openciv3::units::Unit,
     mut skip: bool,
     rates: &Option<crate::openciv3::global_rules::HealingRates>,
-) -> rt::Result<i64> {
+) -> rt::Result<(crate::openciv3::units::Unit, i64)> {
     let mut movement: i64 = ({
         let __source = &(&(&(game).scenario).rules).units;
         let __key = (unit).prototype;
@@ -219,11 +235,62 @@ pub(crate) fn begin_unit_turn(
     unit.skipped_with_full_movement = false;
     unit.movement_remaining = (if skip { 0.0f64 } else { (movement as f64) });
     unit.defensive_bombards_remaining = 1i64;
+    Ok((unit, healed))
+}
+
+// Python: openciv3/unit_turns.py:95
+pub(crate) fn begin_unit_turn(
+    game: &crate::openciv3::game_state::GameState,
+    unit: &crate::openciv3::units::Unit,
+    mut skip: bool,
+    rates: &Option<crate::openciv3::global_rules::HealingRates>,
+) -> rt::Result<i64> {
+    let (_, mut healed): (crate::openciv3::units::Unit, i64) = {
+        let __call_1063_0 = game;
+        let __call_1063_1 = (*unit).clone();
+        let __call_1063_2 = skip;
+        let __call_1063_3 = rates;
+        begin_unit_turn_state(__call_1063_0, __call_1063_1, __call_1063_2, __call_1063_3)
+    }?;
     Ok(healed)
 }
 
+// Python: openciv3/unit_turns.py:101
+pub(crate) fn begin_player_unit_turn_state(
+    mut game: crate::openciv3::game_state::GameState,
+    mut owner: i64,
+    mut skip: bool,
+    rates: &Option<crate::openciv3::global_rules::HealingRates>,
+) -> rt::Result<(crate::openciv3::game_state::GameState, i64)> {
+    let mut healed: i64 = 0i64;
+    for mut for_target_104_4 in ((game).units.clone())
+        .into_iter()
+        .enumerate()
+        .map(|(__index, __value)| (__index as i64 + 0i64, __value))
+        .collect::<Vec<_>>()
+    {
+        let (mut index, mut unit): (i64, crate::openciv3::units::Unit) = for_target_104_4;
+        if ((unit).owner != owner) {
+            continue;
+        }
+        let (mut updated, mut gained): (crate::openciv3::units::Unit, i64) = {
+            let __call_1064_0 = &game;
+            let __call_1064_1 = unit.clone();
+            let __call_1064_2 = skip;
+            let __call_1064_3 = rates;
+            begin_unit_turn_state(__call_1064_0, __call_1064_1, __call_1064_2, __call_1064_3)
+        }?;
+        {
+            let __index = rt::index(game.units.len(), index)?;
+            game.units[__index] = updated.clone();
+        }
+        healed = (healed).checked_add(gained).ok_or("integer overflow")?;
+    }
+    Ok((game, healed))
+}
+
 /// Reset one player's units; the turn coordinator decides first-turn skipping.
-// Python: openciv3/unit_turns.py:83
+// Python: openciv3/unit_turns.py:113
 pub(crate) fn begin_player_unit_turn(
     game: &crate::openciv3::game_state::GameState,
     mut owner: i64,
@@ -231,20 +298,20 @@ pub(crate) fn begin_player_unit_turn(
     rates: &Option<crate::openciv3::global_rules::HealingRates>,
 ) -> rt::Result<i64> {
     Ok(({
-        let mut __comprehension_result_748: Vec<i64> = Vec::new();
-        let __comprehension_source_746 = ((game).units.clone());
-        for unit in __comprehension_source_746.iter().cloned() {
+        let mut __comprehension_result_1067: Vec<i64> = Vec::new();
+        let __comprehension_source_1065 = ((game).units.clone());
+        for unit in __comprehension_source_1065.into_iter() {
             if ((unit).owner == owner) {
-                __comprehension_result_748.push({
-                    let __call_747_0 = game;
-                    let __call_747_1 = unit.clone();
-                    let __call_747_2 = skip;
-                    let __call_747_3 = rates;
-                    begin_unit_turn(__call_747_0, __call_747_1, __call_747_2, __call_747_3)
+                __comprehension_result_1067.push({
+                    let __call_1066_0 = game;
+                    let __call_1066_1 = &unit;
+                    let __call_1066_2 = skip;
+                    let __call_1066_3 = rates;
+                    begin_unit_turn(__call_1066_0, __call_1066_1, __call_1066_2, __call_1066_3)
                 }?);
             }
         }
-        __comprehension_result_748
+        __comprehension_result_1067
     })
     .into_iter()
     .sum::<i64>())

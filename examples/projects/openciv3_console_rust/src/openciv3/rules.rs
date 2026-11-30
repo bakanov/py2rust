@@ -1,7 +1,7 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
-pub(crate) enum WorkerScore {
+pub enum WorkerScore {
     DEFAULT,
     CLEAR_WETLANDS,
     RAILROAD,
@@ -11,7 +11,7 @@ pub(crate) enum WorkerScore {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
-pub(crate) enum WorkerValidator {
+pub enum WorkerValidator {
     MINE,
     IRRIGATE,
     CLEAR_FOREST,
@@ -19,135 +19,135 @@ pub(crate) enum WorkerValidator {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
-pub(crate) enum WorkerEffect {
+pub enum WorkerEffect {
     CLEAR_FOREST,
     CLEAR_WETLANDS,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct Technology {
-    pub(crate) name: String,
-    pub(crate) civilopedia_entry: String,
-    pub(crate) cost: i64,
-    pub(crate) era: i64,
-    pub(crate) icon: i64,
-    pub(crate) x: i64,
-    pub(crate) y: i64,
-    pub(crate) prerequisites: Vec<i64>,
-    pub(crate) effects: i64,
-    pub(crate) flavors: i64,
-    pub(crate) media_key: String,
-    pub(crate) small_icon_path: String,
+pub struct Technology {
+    pub name: String,
+    pub civilopedia_entry: String,
+    pub cost: i64,
+    pub era: i64,
+    pub icon: i64,
+    pub x: i64,
+    pub y: i64,
+    pub prerequisites: Vec<i64>,
+    pub effects: i64,
+    pub flavors: i64,
+    pub media_key: String,
+    pub small_icon_path: String,
 }
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct ExperienceLevel {
-    pub(crate) name: String,
-    pub(crate) base_hit_points: i64,
-    pub(crate) retreat_bonus: f64,
-    pub(crate) promotion_chance: Option<f64>,
+pub struct ExperienceLevel {
+    pub name: String,
+    pub base_hit_points: i64,
+    pub retreat_bonus: f64,
+    pub promotion_chance: Option<f64>,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct CitizenType {
-    pub(crate) default_citizen: bool,
-    pub(crate) singular_name: String,
-    pub(crate) civilopedia_entry: String,
-    pub(crate) plural_name: String,
-    pub(crate) prerequisite: i64,
-    pub(crate) luxuries: i64,
-    pub(crate) research: i64,
-    pub(crate) taxes: i64,
-    pub(crate) corruption: i64,
-    pub(crate) construction: i64,
+pub struct CitizenType {
+    pub default_citizen: bool,
+    pub singular_name: String,
+    pub civilopedia_entry: String,
+    pub plural_name: String,
+    pub prerequisite: i64,
+    pub luxuries: i64,
+    pub research: i64,
+    pub taxes: i64,
+    pub corruption: i64,
+    pub construction: i64,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct WorkerJob {
-    pub(crate) name: String,
-    pub(crate) civilopedia_entry: String,
-    pub(crate) turns_to_complete: i64,
-    pub(crate) prerequisite: i64,
-    pub(crate) required_resources: Vec<i64>,
-    pub(crate) order: String,
-    pub(crate) animation: String,
-    pub(crate) ai_score: Option<WorkerScore>,
-    pub(crate) validators: Option<Vec<WorkerValidator>>,
-    pub(crate) effects: Option<Vec<WorkerEffect>>,
-    pub(crate) improvement: Option<i64>,
+pub struct WorkerJob {
+    pub name: String,
+    pub civilopedia_entry: String,
+    pub turns_to_complete: i64,
+    pub prerequisite: i64,
+    pub required_resources: Vec<i64>,
+    pub order: String,
+    pub animation: String,
+    pub ai_score: Option<WorkerScore>,
+    pub validators: Option<Vec<WorkerValidator>>,
+    pub effects: Option<Vec<WorkerEffect>>,
+    pub improvement: Option<i64>,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct Resource {
-    pub(crate) name: String,
-    pub(crate) civilopedia_entry: String,
-    pub(crate) kind: i64,
-    pub(crate) appearance_ratio: i64,
-    pub(crate) disappearance_probability: i64,
-    pub(crate) icon: i64,
-    pub(crate) prerequisite: i64,
-    pub(crate) bonus: crate::civ::economy::Yield,
+pub struct Resource {
+    pub name: String,
+    pub civilopedia_entry: String,
+    pub kind: i64,
+    pub appearance_ratio: i64,
+    pub disappearance_probability: i64,
+    pub icon: i64,
+    pub prerequisite: i64,
+    pub bonus: crate::civ::economy::Yield,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct ImprovementYields {
-    pub(crate) irrigation: crate::civ::economy::Yield,
-    pub(crate) mine: crate::civ::economy::Yield,
-    pub(crate) road: crate::civ::economy::Yield,
-    pub(crate) railroad: crate::civ::economy::Yield,
+pub struct ImprovementYields {
+    pub irrigation: crate::civ::economy::Yield,
+    pub mine: crate::civ::economy::Yield,
+    pub road: crate::civ::economy::Yield,
+    pub railroad: crate::civ::economy::Yield,
 }
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct Terrain {
-    pub(crate) name: String,
-    pub(crate) civilopedia_entry: String,
-    pub(crate) possible_resources: Vec<i64>,
-    pub(crate) irrigation_bonus: i64,
-    pub(crate) mining_bonus: i64,
-    pub(crate) road_bonus: i64,
-    pub(crate) defense_bonus: i64,
-    pub(crate) movement_cost: i64,
-    pub(crate) yields: crate::civ::economy::Yield,
-    pub(crate) worker_job: i64,
-    pub(crate) pollution_effect: i64,
-    pub(crate) allow_cities: bool,
-    pub(crate) allow_colonies: bool,
-    pub(crate) impassable: bool,
-    pub(crate) impassable_by_wheeled: bool,
-    pub(crate) allow_airfields: bool,
-    pub(crate) allow_forts: bool,
-    pub(crate) allow_outposts: bool,
-    pub(crate) allow_radar_towers: bool,
-    pub(crate) landmark_enabled: bool,
-    pub(crate) landmark_yields: crate::civ::economy::Yield,
-    pub(crate) landmark_irrigation_bonus: i64,
-    pub(crate) landmark_mining_bonus: i64,
-    pub(crate) landmark_road_bonus: i64,
-    pub(crate) landmark_movement_cost: i64,
-    pub(crate) landmark_defense_bonus: i64,
-    pub(crate) landmark_name: String,
-    pub(crate) landmark_civilopedia_entry: String,
-    pub(crate) flags: i64,
-    pub(crate) disease_strength: i64,
-    pub(crate) improvement_yields: Option<ImprovementYields>,
-    pub(crate) extra_improvement_yields: Vec<(i64, crate::civ::economy::Yield)>,
-    pub(crate) impassable_to: Option<Vec<(i64, i64)>>,
-    pub(crate) allowed_base_terrains: Option<std::collections::BTreeSet<i64>>,
-    pub(crate) sight_height: Option<i64>,
+pub struct Terrain {
+    pub name: String,
+    pub civilopedia_entry: String,
+    pub possible_resources: Vec<i64>,
+    pub irrigation_bonus: i64,
+    pub mining_bonus: i64,
+    pub road_bonus: i64,
+    pub defense_bonus: i64,
+    pub movement_cost: i64,
+    pub yields: crate::civ::economy::Yield,
+    pub worker_job: i64,
+    pub pollution_effect: i64,
+    pub allow_cities: bool,
+    pub allow_colonies: bool,
+    pub impassable: bool,
+    pub impassable_by_wheeled: bool,
+    pub allow_airfields: bool,
+    pub allow_forts: bool,
+    pub allow_outposts: bool,
+    pub allow_radar_towers: bool,
+    pub landmark_enabled: bool,
+    pub landmark_yields: crate::civ::economy::Yield,
+    pub landmark_irrigation_bonus: i64,
+    pub landmark_mining_bonus: i64,
+    pub landmark_road_bonus: i64,
+    pub landmark_movement_cost: i64,
+    pub landmark_defense_bonus: i64,
+    pub landmark_name: String,
+    pub landmark_civilopedia_entry: String,
+    pub flags: i64,
+    pub disease_strength: i64,
+    pub improvement_yields: Option<ImprovementYields>,
+    pub extra_improvement_yields: Vec<(i64, crate::civ::economy::Yield)>,
+    pub impassable_to: Option<Vec<(i64, i64)>>,
+    pub allowed_base_terrains: Option<std::collections::BTreeSet<i64>>,
+    pub sight_height: Option<i64>,
 }
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct RuleCatalog {
-    pub(crate) technologies: Vec<Technology>,
-    pub(crate) resources: Vec<Resource>,
-    pub(crate) terrains: Vec<Terrain>,
-    pub(crate) units: Vec<crate::openciv3::unit_rules::UnitPrototype>,
-    pub(crate) experience_levels: Vec<ExperienceLevel>,
-    pub(crate) citizens: Vec<CitizenType>,
-    pub(crate) worker_jobs: Vec<WorkerJob>,
-    pub(crate) governments: Vec<crate::openciv3::government_rules::Government>,
-    pub(crate) buildings: Vec<crate::openciv3::building_rules::Building>,
-    pub(crate) global_rules: Vec<crate::openciv3::global_rules::GlobalRules>,
+pub struct RuleCatalog {
+    pub technologies: Vec<Technology>,
+    pub resources: Vec<Resource>,
+    pub terrains: Vec<Terrain>,
+    pub units: Vec<crate::openciv3::unit_rules::UnitPrototype>,
+    pub experience_levels: Vec<ExperienceLevel>,
+    pub citizens: Vec<CitizenType>,
+    pub worker_jobs: Vec<WorkerJob>,
+    pub governments: Vec<crate::openciv3::government_rules::Government>,
+    pub buildings: Vec<crate::openciv3::building_rules::Building>,
+    pub global_rules: Vec<crate::openciv3::global_rules::GlobalRules>,
 }
 
 // Python: openciv3/rules.py:59
@@ -163,19 +163,19 @@ pub(crate) fn Technology__from_record(
         x: crate::openciv3::binary::Record__integer(record, 80i64)?,
         y: crate::openciv3::binary::Record__integer(record, 84i64)?,
         prerequisites: ({
-            let mut __comprehension_result_214: Vec<i64> = Vec::new();
+            let mut __comprehension_result_220: Vec<i64> = Vec::new();
             let mut value: i64;
-            let __comprehension_source_213 = (rt::range_values(88i64, 104i64, 4i64)?);
-            for offset in __comprehension_source_213.iter().cloned() {
+            let __comprehension_source_219 = (rt::range_values(88i64, 104i64, 4i64)?);
+            for offset in __comprehension_source_219.into_iter() {
                 if ({
                     value = crate::openciv3::binary::Record__integer(record, offset)?;
                     value
                 } >= 0i64)
                 {
-                    __comprehension_result_214.push(value);
+                    __comprehension_result_220.push(value);
                 }
             }
-            __comprehension_result_214
+            __comprehension_result_220
         })
         .iter()
         .cloned()
@@ -261,17 +261,17 @@ pub(crate) fn Terrain__from_record(
     };
     let mut permissions: Vec<u8> = crate::openciv3::binary::Record__bytes(&data, 104i64, 8i64)?;
     let mut possible: Vec<i64> = ({
-        let mut __comprehension_result_216: Vec<i64> = Vec::new();
-        let __comprehension_source_215 = ((0i64..count).collect::<Vec<i64>>());
-        for i in __comprehension_source_215.iter().cloned() {
+        let mut __comprehension_result_222: Vec<i64> = Vec::new();
+        let __comprehension_source_221 = ((0i64..count).collect::<Vec<i64>>());
+        for i in __comprehension_source_221.into_iter() {
             if (((rt::at(&bitmap, rt::int_floor_div(i, 8i64)?)? as i64)
                 & rt::int_lshift(1i64, rt::int_modulo(i, 8i64)?)?)
                 != 0i64)
             {
-                __comprehension_result_216.push(i);
+                __comprehension_result_222.push(i);
             }
         }
-        __comprehension_result_216
+        __comprehension_result_222
     })
     .iter()
     .cloned()
@@ -367,22 +367,22 @@ pub(crate) fn WorkerJob__from_record(
         turns_to_complete: crate::openciv3::binary::Record__integer(record, 68i64)?,
         prerequisite: crate::openciv3::binary::Record__integer(record, 72i64)?,
         required_resources: ({
-            let mut __comprehension_result_218: Vec<i64> = Vec::new();
+            let mut __comprehension_result_224: Vec<i64> = Vec::new();
             let mut value: i64;
-            let __comprehension_source_217 = ({
+            let __comprehension_source_223 = ({
                 let __tuple_value = &((76i64, 80i64));
                 vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
             });
-            for offset in __comprehension_source_217.iter().cloned() {
+            for offset in __comprehension_source_223.into_iter() {
                 if ({
                     value = crate::openciv3::binary::Record__integer(record, offset)?;
                     value
                 } >= 0i64)
                 {
-                    __comprehension_result_218.push(value);
+                    __comprehension_result_224.push(value);
                 }
             }
-            __comprehension_result_218
+            __comprehension_result_224
         })
         .iter()
         .cloned()
@@ -455,13 +455,13 @@ pub(crate) fn RuleCatalog__unit_upgrade_links(
             for_target_281_8;
         if (&(unit).upgrade_branches).is_some() {
             if ({
-                let mut __comprehension_result_220: Vec<bool> = Vec::new();
-                let __comprehension_source_219 = ((*((unit).upgrade_branches.clone())
+                let mut __comprehension_result_226: Vec<bool> = Vec::new();
+                let __comprehension_source_225 = ((*(&(unit).upgrade_branches)
                     .as_ref()
                     .ok_or("expected a value")?)
                 .clone());
-                for target in __comprehension_source_219.iter().cloned() {
-                    __comprehension_result_220.push(
+                for target in __comprehension_source_225.into_iter() {
+                    __comprehension_result_226.push(
                         !({
                             let __compare_0 = 0i64;
                             let __compare_1 = target;
@@ -474,7 +474,7 @@ pub(crate) fn RuleCatalog__unit_upgrade_links(
                         }),
                     );
                 }
-                __comprehension_result_220
+                __comprehension_result_226
             })
             .into_iter()
             .any(|__value| __value)
@@ -566,133 +566,133 @@ pub(crate) fn RuleCatalog__from_scenarios(
 ) -> rt::Result<RuleCatalog> {
     Ok(RuleCatalog {
         technologies: ({
-            let mut __comprehension_result_222: Vec<Technology> = Vec::new();
-            let __comprehension_source_221 =
-                (RuleCatalog__from_scenarios__records(scenario, defaults, "TECH")?);
-            for record in __comprehension_source_221.iter().cloned() {
-                __comprehension_result_222.push(Technology__from_record(&record)?);
-            }
-            __comprehension_result_222
-        })
-        .iter()
-        .cloned()
-        .collect::<Vec<_>>(),
-        resources: ({
-            let mut __comprehension_result_224: Vec<Resource> = Vec::new();
-            let __comprehension_source_223 =
-                (RuleCatalog__from_scenarios__records(scenario, defaults, "GOOD")?);
-            for record in __comprehension_source_223.iter().cloned() {
-                __comprehension_result_224.push(Resource__from_record(&record)?);
-            }
-            __comprehension_result_224
-        })
-        .iter()
-        .cloned()
-        .collect::<Vec<_>>(),
-        terrains: ({
-            let mut __comprehension_result_226: Vec<Terrain> = Vec::new();
-            let __comprehension_source_225 =
-                (RuleCatalog__from_scenarios__records(scenario, defaults, "TERR")?);
-            for record in __comprehension_source_225.iter().cloned() {
-                __comprehension_result_226.push(Terrain__from_record(&record)?);
-            }
-            __comprehension_result_226
-        })
-        .iter()
-        .cloned()
-        .collect::<Vec<_>>(),
-        units: ({
-            let mut __comprehension_result_228: Vec<crate::openciv3::unit_rules::UnitPrototype> =
-                Vec::new();
+            let mut __comprehension_result_228: Vec<Technology> = Vec::new();
             let __comprehension_source_227 =
-                (RuleCatalog__from_scenarios__records(scenario, defaults, "PRTO")?);
-            for record in __comprehension_source_227.iter().cloned() {
-                __comprehension_result_228.push(
-                    crate::openciv3::unit_rules::UnitPrototype__from_record(&record)?,
-                );
+                (RuleCatalog__from_scenarios__records(scenario, defaults, "TECH")?);
+            for record in __comprehension_source_227.into_iter() {
+                __comprehension_result_228.push(Technology__from_record(&record)?);
             }
             __comprehension_result_228
         })
         .iter()
         .cloned()
         .collect::<Vec<_>>(),
-        experience_levels: ({
-            let mut __comprehension_result_230: Vec<ExperienceLevel> = Vec::new();
+        resources: ({
+            let mut __comprehension_result_230: Vec<Resource> = Vec::new();
             let __comprehension_source_229 =
-                (RuleCatalog__from_scenarios__records(scenario, defaults, "EXPR")?);
-            for record in __comprehension_source_229.iter().cloned() {
-                __comprehension_result_230.push(ExperienceLevel__from_record(&record)?);
+                (RuleCatalog__from_scenarios__records(scenario, defaults, "GOOD")?);
+            for record in __comprehension_source_229.into_iter() {
+                __comprehension_result_230.push(Resource__from_record(&record)?);
             }
             __comprehension_result_230
         })
         .iter()
         .cloned()
         .collect::<Vec<_>>(),
-        citizens: ({
-            let mut __comprehension_result_232: Vec<CitizenType> = Vec::new();
+        terrains: ({
+            let mut __comprehension_result_232: Vec<Terrain> = Vec::new();
             let __comprehension_source_231 =
-                (RuleCatalog__from_scenarios__records(scenario, defaults, "CTZN")?);
-            for record in __comprehension_source_231.iter().cloned() {
-                __comprehension_result_232.push(CitizenType__from_record(&record)?);
+                (RuleCatalog__from_scenarios__records(scenario, defaults, "TERR")?);
+            for record in __comprehension_source_231.into_iter() {
+                __comprehension_result_232.push(Terrain__from_record(&record)?);
             }
             __comprehension_result_232
         })
         .iter()
         .cloned()
         .collect::<Vec<_>>(),
-        worker_jobs: ({
-            let mut __comprehension_result_234: Vec<WorkerJob> = Vec::new();
+        units: ({
+            let mut __comprehension_result_234: Vec<crate::openciv3::unit_rules::UnitPrototype> =
+                Vec::new();
             let __comprehension_source_233 =
-                (RuleCatalog__from_scenarios__records(scenario, defaults, "TFRM")?);
-            for record in __comprehension_source_233.iter().cloned() {
-                __comprehension_result_234.push(WorkerJob__from_record(&record)?);
+                (RuleCatalog__from_scenarios__records(scenario, defaults, "PRTO")?);
+            for record in __comprehension_source_233.into_iter() {
+                __comprehension_result_234.push(
+                    crate::openciv3::unit_rules::UnitPrototype__from_record(&record)?,
+                );
             }
             __comprehension_result_234
         })
         .iter()
         .cloned()
         .collect::<Vec<_>>(),
-        governments: ({
-            let mut __comprehension_result_236: Vec<crate::openciv3::government_rules::Government> =
-                Vec::new();
+        experience_levels: ({
+            let mut __comprehension_result_236: Vec<ExperienceLevel> = Vec::new();
             let __comprehension_source_235 =
-                (RuleCatalog__from_scenarios__records(scenario, defaults, "GOVT")?);
-            for record in __comprehension_source_235.iter().cloned() {
-                __comprehension_result_236.push(
-                    crate::openciv3::government_rules::Government__from_record(&record)?,
-                );
+                (RuleCatalog__from_scenarios__records(scenario, defaults, "EXPR")?);
+            for record in __comprehension_source_235.into_iter() {
+                __comprehension_result_236.push(ExperienceLevel__from_record(&record)?);
             }
             __comprehension_result_236
         })
         .iter()
         .cloned()
         .collect::<Vec<_>>(),
-        buildings: ({
-            let mut __comprehension_result_238: Vec<crate::openciv3::building_rules::Building> =
-                Vec::new();
+        citizens: ({
+            let mut __comprehension_result_238: Vec<CitizenType> = Vec::new();
             let __comprehension_source_237 =
-                (RuleCatalog__from_scenarios__records(scenario, defaults, "BLDG")?);
-            for record in __comprehension_source_237.iter().cloned() {
-                __comprehension_result_238.push(
-                    crate::openciv3::building_rules::Building__from_record(&record)?,
-                );
+                (RuleCatalog__from_scenarios__records(scenario, defaults, "CTZN")?);
+            for record in __comprehension_source_237.into_iter() {
+                __comprehension_result_238.push(CitizenType__from_record(&record)?);
             }
             __comprehension_result_238
         })
         .iter()
         .cloned()
         .collect::<Vec<_>>(),
-        global_rules: ({
-            let mut __comprehension_result_240: Vec<crate::openciv3::global_rules::GlobalRules> =
-                Vec::new();
+        worker_jobs: ({
+            let mut __comprehension_result_240: Vec<WorkerJob> = Vec::new();
             let __comprehension_source_239 =
+                (RuleCatalog__from_scenarios__records(scenario, defaults, "TFRM")?);
+            for record in __comprehension_source_239.into_iter() {
+                __comprehension_result_240.push(WorkerJob__from_record(&record)?);
+            }
+            __comprehension_result_240
+        })
+        .iter()
+        .cloned()
+        .collect::<Vec<_>>(),
+        governments: ({
+            let mut __comprehension_result_242: Vec<crate::openciv3::government_rules::Government> =
+                Vec::new();
+            let __comprehension_source_241 =
+                (RuleCatalog__from_scenarios__records(scenario, defaults, "GOVT")?);
+            for record in __comprehension_source_241.into_iter() {
+                __comprehension_result_242.push(
+                    crate::openciv3::government_rules::Government__from_record(&record)?,
+                );
+            }
+            __comprehension_result_242
+        })
+        .iter()
+        .cloned()
+        .collect::<Vec<_>>(),
+        buildings: ({
+            let mut __comprehension_result_244: Vec<crate::openciv3::building_rules::Building> =
+                Vec::new();
+            let __comprehension_source_243 =
+                (RuleCatalog__from_scenarios__records(scenario, defaults, "BLDG")?);
+            for record in __comprehension_source_243.into_iter() {
+                __comprehension_result_244.push(
+                    crate::openciv3::building_rules::Building__from_record(&record)?,
+                );
+            }
+            __comprehension_result_244
+        })
+        .iter()
+        .cloned()
+        .collect::<Vec<_>>(),
+        global_rules: ({
+            let mut __comprehension_result_246: Vec<crate::openciv3::global_rules::GlobalRules> =
+                Vec::new();
+            let __comprehension_source_245 =
                 (RuleCatalog__from_scenarios__records(scenario, defaults, "RULE")?);
-            for record in __comprehension_source_239.iter().cloned() {
-                __comprehension_result_240.push(
+            for record in __comprehension_source_245.into_iter() {
+                __comprehension_result_246.push(
                     crate::openciv3::global_rules::GlobalRules__from_record(&record)?,
                 );
             }
-            __comprehension_result_240
+            __comprehension_result_246
         })
         .iter()
         .cloned()
@@ -716,20 +716,20 @@ pub(crate) fn RuleCatalog__from_scenarios__records(
         (*defaults).clone()
     });
     Ok({
-        let mut __comprehension_result_242: Vec<crate::openciv3::binary::Record> = Vec::new();
-        let __comprehension_source_241 = ({
+        let mut __comprehension_result_248: Vec<crate::openciv3::binary::Record> = Vec::new();
+        let __comprehension_source_247 = ({
             let __mapping = &(source).sections;
             let __key = section.to_owned();
             let __default = vec![];
             __mapping.get(&__key).cloned().unwrap_or(__default)
         });
-        for data in __comprehension_source_241.iter().cloned() {
-            __comprehension_result_242.push(crate::openciv3::binary::Record {
+        for data in __comprehension_source_247.into_iter() {
+            __comprehension_result_248.push(crate::openciv3::binary::Record {
                 data: data.clone(),
                 section: section.to_owned(),
                 encoding: (source).encoding.clone(),
             });
         }
-        __comprehension_result_242
+        __comprehension_result_248
     })
 }

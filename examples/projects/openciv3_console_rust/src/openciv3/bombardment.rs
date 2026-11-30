@@ -1,26 +1,26 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
-pub(crate) enum BombardKind {
+pub enum BombardKind {
     UNIT,
     CITY,
     IMPROVEMENT,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct BombardTarget {
-    pub(crate) kind: BombardKind,
-    pub(crate) point: (i64, i64),
-    pub(crate) unit_id: Option<i64>,
+pub struct BombardTarget {
+    pub kind: BombardKind,
+    pub point: (i64, i64),
+    pub unit_id: Option<i64>,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct BombardResult {
-    pub(crate) hits: i64,
-    pub(crate) description: String,
-    pub(crate) promotion: Option<crate::openciv3::combat::Promotion>,
-    pub(crate) removal: Option<crate::openciv3::unit_lifecycle::RemovalResult>,
-    pub(crate) protection_wars: Vec<crate::openciv3::diplomacy_actions::WarDeclaration>,
+pub struct BombardResult {
+    pub hits: i64,
+    pub description: String,
+    pub promotion: Option<crate::openciv3::combat::Promotion>,
+    pub removal: Option<crate::openciv3::unit_lifecycle::RemovalResult>,
+    pub protection_wars: Vec<crate::openciv3::diplomacy_actions::WarDeclaration>,
 }
 
 // Python: openciv3/bombardment.py:26
@@ -51,18 +51,18 @@ pub(crate) fn damage_improvement(
     game.world = {
         let mut __replacement = ((game).world.clone()).clone();
         __replacement.tiles = ({
-            let mut __comprehension_result_581: Vec<crate::openciv3::world::Tile> = Vec::new();
-            let __comprehension_source_580 = ((&(game).world).tiles.clone());
-            for item in __comprehension_source_580.iter().cloned() {
-                __comprehension_result_581.push(
+            let mut __comprehension_result_592: Vec<crate::openciv3::world::Tile> = Vec::new();
+            let __comprehension_source_591 = (&(&(game).world).tiles);
+            for item in __comprehension_source_591.iter() {
+                __comprehension_result_592.push(
                     (if (((item).x, (item).y) == ((tile).x, (tile).y)) {
                         revised.clone()
                     } else {
-                        item.clone()
+                        (*item).clone()
                     }),
                 );
             }
-            __comprehension_result_581
+            __comprehension_result_592
         })
         .iter()
         .cloned()
@@ -102,10 +102,10 @@ pub(crate) fn can_bombard(
         return Ok(false);
     }
     Ok(({
-        let mut __comprehension_result_583: Vec<bool> = Vec::new();
-        let __comprehension_source_582 = ((game).units.clone());
-        for other in __comprehension_source_582.iter().cloned() {
-            __comprehension_result_583.push(
+        let mut __comprehension_result_594: Vec<bool> = Vec::new();
+        let __comprehension_source_593 = ((game).units.clone());
+        for other in __comprehension_source_593.into_iter() {
+            __comprehension_result_594.push(
                 ((Some((other).id) == (unit).transported_by.clone())
                     && (((other).owner == (unit).owner)
                         && (((other).hit_points > 0i64)
@@ -120,7 +120,7 @@ pub(crate) fn can_bombard(
                                 )?)))),
             );
         }
-        __comprehension_result_583
+        __comprehension_result_594
     })
     .into_iter()
     .any(|__value| __value))
@@ -142,27 +142,30 @@ pub(crate) fn bombard_target(
         || ((point.clone() == ((unit).x, (unit).y))
             || (crate::strategy::grid::distance(
                 &({
-                    let __structural_value = (game).world.clone();
+                    let __structural_value = &(game).world;
                     crate::strategy::grid::DistanceMap {
-                        width: (__structural_value).width.clone(),
-                        height: (__structural_value).height.clone(),
-                        wrap_x: (__structural_value).wrap_x.clone(),
-                        wrap_y: (__structural_value).wrap_y.clone(),
+                        width: (__structural_value).width,
+                        height: (__structural_value).height,
+                        wrap_x: (__structural_value).wrap_x,
+                        wrap_y: (__structural_value).wrap_y,
                     }
                 }),
                 &({
-                    let __structural_value =
-                        (*(source.clone()).as_ref().ok_or("expected a value")?).clone();
-                    crate::strategy::grid::GridPoint {
-                        x: (__structural_value).x.clone(),
-                        y: (__structural_value).y.clone(),
+                    let __structural_optional = &source;
+                    {
+                        let __structural_value =
+                            (__structural_optional).as_ref().ok_or("expected a value")?;
+                        crate::strategy::grid::GridPoint {
+                            x: (__structural_value).x,
+                            y: (__structural_value).y,
+                        }
                     }
                 }),
                 &({
-                    let __structural_value = (*tile).clone();
+                    let __structural_value = tile;
                     crate::strategy::grid::GridPoint {
-                        x: (__structural_value).x.clone(),
-                        y: (__structural_value).y.clone(),
+                        x: (__structural_value).x,
+                        y: (__structural_value).y,
                     }
                 }),
             )? > crate::openciv3::unit_rules::UnitPrototype__bombardment_range(&prototype)?)))
@@ -181,15 +184,15 @@ pub(crate) fn bombard_target(
     }
 
     let mut city: Option<crate::openciv3::cities::City> = {
-        let __find_source_584 = (game).cities.clone();
-        let mut __find_result_584: Option<crate::openciv3::cities::City> = None;
-        for c in __find_source_584.iter().cloned() {
+        let __find_source_595 = &(game).cities;
+        let mut __find_result_595: Option<crate::openciv3::cities::City> = None;
+        for c in __find_source_595.iter() {
             if (((c).x, (c).y) == point.clone()) {
-                __find_result_584 = Some(c.clone());
+                __find_result_595 = Some((*c).clone());
                 break;
             }
         }
-        __find_result_584
+        __find_result_595
     };
     if ((city).is_some()
         && !(bombard_target__eligible(
@@ -208,9 +211,9 @@ pub(crate) fn bombard_target(
     });
     let mut lethal: bool = ((prototype).abilities & lethal_flag) != 0;
     let mut targets: Vec<crate::openciv3::units::Unit> = {
-        let mut __comprehension_result_586: Vec<crate::openciv3::units::Unit> = Vec::new();
-        let __comprehension_source_585 = ((game).units.clone());
-        for other in __comprehension_source_585.iter().cloned() {
+        let mut __comprehension_result_597: Vec<crate::openciv3::units::Unit> = Vec::new();
+        let __comprehension_source_596 = ((game).units.clone());
+        for other in __comprehension_source_596.into_iter() {
             if ((((other).x, (other).y) == point.clone())
                 && ((&(other).transported_by).is_none()
                     && (bombard_target__eligible(unit, require_war, game, (other).owner)?
@@ -223,10 +226,10 @@ pub(crate) fn bombard_target(
                             > 0i64)
                             && ((other).hit_points > (if lethal { 0i64 } else { 1i64 }))))))
             {
-                __comprehension_result_586.push(other.clone());
+                __comprehension_result_597.push(other.clone());
             }
         }
-        __comprehension_result_586
+        __comprehension_result_597
     };
     if (((targets).len() as i64) != 0i64) {
         let mut target: crate::openciv3::units::Unit = {
@@ -273,15 +276,15 @@ pub(crate) fn bombard_target(
     }
     let mut owner_city: Option<i64> = ((game).ownership.clone()).get(&(point.clone())).cloned();
     let mut territory: Option<i64> = {
-        let __find_source_587 = (game).cities.clone();
-        let mut __find_result_587: Option<i64> = None;
-        for c in __find_source_587.iter().cloned() {
+        let __find_source_598 = &(game).cities;
+        let mut __find_result_598: Option<i64> = None;
+        for c in __find_source_598.iter() {
             if (Some((c).id) == owner_city.clone()) {
-                __find_result_587 = Some((c).owner);
+                __find_result_598 = Some((c).owner);
                 break;
             }
         }
-        __find_result_587
+        __find_result_598
     };
     if (((tile).overlays
         & ((((((((1i64 | 2i64) | 4i64) | 8i64) | 16i64) | 268435456i64) | 536870912i64)
@@ -323,49 +326,49 @@ pub(crate) fn fire_bombardment(
     mut require_war: bool,
 ) -> rt::Result<BombardResult> {
     let mut target: Option<BombardTarget> = {
-        let __call_588_0 = game;
-        let __call_588_1 = unit;
-        let __call_588_2 = tile;
-        let __call_588_3 = require_war;
-        bombard_target(__call_588_0, __call_588_1, __call_588_2, __call_588_3)
+        let __call_599_0 = game;
+        let __call_599_1 = unit;
+        let __call_599_2 = tile;
+        let __call_599_3 = require_war;
+        bombard_target(__call_599_0, __call_599_1, __call_599_2, __call_599_3)
     }?;
     if ((target).is_none() || !(can_bombard(game, unit)?)) {
         return Err("This unit cannot bombard that tile".to_string().into());
     }
     let mut city: Option<crate::openciv3::cities::City> = {
-        let __find_source_589 = (game).cities.clone();
-        let mut __find_result_589: Option<crate::openciv3::cities::City> = None;
-        for item in __find_source_589.iter().cloned() {
+        let __find_source_600 = &(game).cities;
+        let mut __find_result_600: Option<crate::openciv3::cities::City> = None;
+        for item in __find_source_600.iter() {
             if (((item).x, (item).y)
                 == ((*(target.clone()).as_ref().ok_or("expected a value")?).clone())
                     .point
                     .clone())
             {
-                __find_result_589 = Some(item.clone());
+                __find_result_600 = Some((*item).clone());
                 break;
             }
         }
-        __find_result_589
+        __find_result_600
     };
     let mut defender: Option<crate::openciv3::units::Unit> = {
-        let __find_source_590 = (game).units.clone();
-        let mut __find_result_590: Option<crate::openciv3::units::Unit> = None;
-        for item in __find_source_590.iter().cloned() {
+        let __find_source_601 = &(game).units;
+        let mut __find_result_601: Option<crate::openciv3::units::Unit> = None;
+        for item in __find_source_601.iter() {
             if (Some((item).id)
                 == ((*(target.clone()).as_ref().ok_or("expected a value")?).clone())
                     .unit_id
                     .clone())
             {
-                __find_result_590 = Some(item.clone());
+                __find_result_601 = Some((*item).clone());
                 break;
             }
         }
-        __find_result_590
+        __find_result_601
     };
     let mut territory: Option<crate::openciv3::cities::City> = {
-        let __find_source_591 = (game).cities.clone();
-        let mut __find_result_591: Option<crate::openciv3::cities::City> = None;
-        for item in __find_source_591.iter().cloned() {
+        let __find_source_602 = (game).cities.clone();
+        let mut __find_result_602: Option<crate::openciv3::cities::City> = None;
+        for item in __find_source_602.into_iter() {
             if (Some((item).id)
                 == ((game).ownership.clone())
                     .get(
@@ -375,11 +378,11 @@ pub(crate) fn fire_bombardment(
                     )
                     .cloned())
             {
-                __find_result_591 = Some(item.clone());
+                __find_result_602 = Some(item.clone());
                 break;
             }
         }
-        __find_result_591
+        __find_result_602
     };
     let mut opponent: i64 = (if (defender).is_some() {
         ((*(defender.clone()).as_ref().ok_or("expected a value")?).clone()).owner
@@ -416,19 +419,19 @@ pub(crate) fn fire_bombardment(
         return Err("This unit has no bombardment strength".to_string().into());
     }
     let mut wars: Vec<crate::openciv3::diplomacy_actions::WarDeclaration> = {
-        let __call_592_0 = game;
-        let __call_592_1 = (unit).owner;
-        let __call_592_2 = opponent;
-        let __call_592_3 = &(((*(target).as_ref().ok_or("expected a value")?).clone())
+        let __call_603_0 = game;
+        let __call_603_1 = (unit).owner;
+        let __call_603_2 = opponent;
+        let __call_603_3 = &(((*(target).as_ref().ok_or("expected a value")?).clone())
             .point
             .clone());
-        let __call_592_4 = rng.clone();
+        let __call_603_4 = rng.clone();
         crate::openciv3::diplomacy_actions::honor_mutual_protection(
-            __call_592_0,
-            __call_592_1,
-            __call_592_2,
-            __call_592_3,
-            __call_592_4,
+            __call_603_0,
+            __call_603_1,
+            __call_603_2,
+            __call_603_3,
+            __call_603_4,
         )
     }?;
     Ok({
@@ -472,16 +475,15 @@ pub(crate) fn _resolve_bombardment(
     let mut limits: crate::openciv3::global_rules::GlobalRules =
         rt::at(&(rules).global_rules, 0i64)?;
     if ((city).is_some()
-        && (crate::openciv3::cities::City__size(
-            &((*(city.clone()).as_ref().ok_or("expected a value")?).clone()),
-        )? <= (limits).maximum_level1_city_size))
+        && (crate::openciv3::cities::City__size((&city).as_ref().ok_or("expected a value")?)?
+            <= (limits).maximum_level1_city_size))
     {
         let mut walls: Option<crate::openciv3::cities::CityBuilding> = {
-            let __find_source_593 = ((*(city.clone()).as_ref().ok_or("expected a value")?).clone())
+            let __find_source_604 = ((*(city.clone()).as_ref().ok_or("expected a value")?).clone())
                 .buildings
                 .clone();
-            let mut __find_result_593: Option<crate::openciv3::cities::CityBuilding> = None;
-            for building in __find_source_593.iter().cloned() {
+            let mut __find_result_604: Option<crate::openciv3::cities::CityBuilding> = None;
+            for building in __find_source_604.into_iter() {
                 if (crate::openciv3::building_rules::Building__is_wall({
                     let __source = &(rules).buildings;
                     let __key = (building).building;
@@ -502,11 +504,11 @@ pub(crate) fn _resolve_bombardment(
                         & 1i64)
                         != 0i64)))
                 {
-                    __find_result_593 = Some(building.clone());
+                    __find_result_604 = Some(building.clone());
                     break;
                 }
             }
-            __find_result_593
+            __find_result_604
         };
         if (walls).is_some() {
             let mut wall: crate::openciv3::building_rules::Building = rt::at(
@@ -540,13 +542,13 @@ pub(crate) fn _resolve_bombardment(
                 .remove(__index);
             };
             city.as_mut().ok_or("expected a value")?.walls = ({
-                let mut __comprehension_result_595: Vec<bool> = Vec::new();
-                let __comprehension_source_594 =
+                let mut __comprehension_result_606: Vec<bool> = Vec::new();
+                let __comprehension_source_605 =
                     (((*(city.clone()).as_ref().ok_or("expected a value")?).clone())
                         .buildings
                         .clone());
-                for item in __comprehension_source_594.iter().cloned() {
-                    __comprehension_result_595.push(
+                for item in __comprehension_source_605.into_iter() {
+                    __comprehension_result_606.push(
                         crate::openciv3::building_rules::Building__is_wall({
                             let __source = &(rules).buildings;
                             let __key = (item).building;
@@ -554,14 +556,14 @@ pub(crate) fn _resolve_bombardment(
                         })?,
                     );
                 }
-                __comprehension_result_595
+                __comprehension_result_606
             })
             .into_iter()
             .any(|__value| __value);
             {
-                let __call_596_0 = &game;
-                let __call_596_1 = &None;
-                crate::openciv3::citizen_moods::recalculate_all_moods(__call_596_0, __call_596_1)
+                let __call_607_0 = &game;
+                let __call_607_1 = &None;
+                crate::openciv3::citizen_moods::recalculate_all_moods(__call_607_0, __call_607_1)
             }?;
             return Ok(BombardResult {
                 hits: 1i64,
@@ -586,7 +588,7 @@ pub(crate) fn _resolve_bombardment(
     if (defender).is_some() {
         let mut defense: f64 = crate::openciv3::combat_strength::combat_strength(
             &game,
-            &((*(defender.clone()).as_ref().ok_or("expected a value")?).clone()),
+            (&defender).as_ref().ok_or("expected a value")?,
             crate::openciv3::combat_strength::CombatRole::BOMBARD_DEFENSE,
             &None,
             &None,
@@ -624,12 +626,12 @@ pub(crate) fn _resolve_bombardment(
             promotion = crate::openciv3::combat::roll_promotion(
                 &game,
                 &unit,
-                &((*(defender.clone()).as_ref().ok_or("expected a value")?).clone()),
+                (&defender).as_ref().ok_or("expected a value")?,
                 rng.clone(),
             )?;
             removal = Some(crate::openciv3::unit_lifecycle::remove_unit(
                 &game,
-                &((*(defender.clone()).as_ref().ok_or("expected a value")?).clone()),
+                (&defender).as_ref().ok_or("expected a value")?,
             )?);
             game.visibility = crate::openciv3::visibility::update_visibility(
                 &(game).world,
@@ -668,13 +670,13 @@ pub(crate) fn _resolve_bombardment(
     }
     if (city).is_some() {
         let mut buildings: Vec<crate::openciv3::cities::CityBuilding> = {
-            let mut __comprehension_result_598: Vec<crate::openciv3::cities::CityBuilding> =
+            let mut __comprehension_result_609: Vec<crate::openciv3::cities::CityBuilding> =
                 Vec::new();
-            let __comprehension_source_597 =
+            let __comprehension_source_608 =
                 (((*(city.clone()).as_ref().ok_or("expected a value")?).clone())
                     .buildings
                     .clone());
-            for building in __comprehension_source_597.iter().cloned() {
+            for building in __comprehension_source_608.into_iter() {
                 if !((({
                     let __source = &(rules).buildings;
                     let __key = (building).building;
@@ -684,10 +686,10 @@ pub(crate) fn _resolve_bombardment(
                     & 1i64)
                     != 0i64)
                 {
-                    __comprehension_result_598.push(building.clone());
+                    __comprehension_result_609.push(building.clone());
                 }
             }
-            __comprehension_result_598
+            __comprehension_result_609
         };
         if ((rt::random_random(&rng) <= 0.5f64) && !(buildings.clone()).is_empty()) {
             if _resolve_bombardment__hit(
@@ -720,13 +722,13 @@ pub(crate) fn _resolve_bombardment(
                     &__source[rt::index(__source.len(), __key)?]
                 })? {
                     city.as_mut().ok_or("expected a value")?.walls = ({
-                        let mut __comprehension_result_600: Vec<bool> = Vec::new();
-                        let __comprehension_source_599 =
+                        let mut __comprehension_result_611: Vec<bool> = Vec::new();
+                        let __comprehension_source_610 =
                             (((*(city.clone()).as_ref().ok_or("expected a value")?).clone())
                                 .buildings
                                 .clone());
-                        for item in __comprehension_source_599.iter().cloned() {
-                            __comprehension_result_600.push(
+                        for item in __comprehension_source_610.into_iter() {
+                            __comprehension_result_611.push(
                                 crate::openciv3::building_rules::Building__is_wall({
                                     let __source = &(rules).buildings;
                                     let __key = (item).building;
@@ -734,17 +736,17 @@ pub(crate) fn _resolve_bombardment(
                                 })?,
                             );
                         }
-                        __comprehension_result_600
+                        __comprehension_result_611
                     })
                     .into_iter()
                     .any(|__value| __value);
                 }
                 {
-                    let __call_601_0 = &game;
-                    let __call_601_1 = &None;
+                    let __call_612_0 = &game;
+                    let __call_612_1 = &None;
                     crate::openciv3::citizen_moods::recalculate_all_moods(
-                        __call_601_0,
-                        __call_601_1,
+                        __call_612_0,
+                        __call_612_1,
                     )
                 }?;
                 return Ok(BombardResult {
@@ -774,9 +776,8 @@ pub(crate) fn _resolve_bombardment(
                 });
             }
         } else {
-            if ((crate::openciv3::cities::City__size(
-                &((*(city.clone()).as_ref().ok_or("expected a value")?).clone()),
-            )? > 1i64)
+            if ((crate::openciv3::cities::City__size((&city).as_ref().ok_or("expected a value")?)?
+                > 1i64)
                 && _resolve_bombardment__hit(
                     rng.clone(),
                     strength,
@@ -793,7 +794,7 @@ pub(crate) fn _resolve_bombardment(
                             &(rng.clone()),
                             0i64,
                             crate::openciv3::cities::City__size(
-                                &((*(city.clone()).as_ref().ok_or("expected a value")?).clone()),
+                                (&city).as_ref().ok_or("expected a value")?,
                             )?,
                         )?,
                     )?;
@@ -803,11 +804,11 @@ pub(crate) fn _resolve_bombardment(
                     .remove(__index)
                 };
                 {
-                    let __call_602_0 = &game;
-                    let __call_602_1 = &None;
+                    let __call_613_0 = &game;
+                    let __call_613_1 = &None;
                     crate::openciv3::citizen_moods::recalculate_all_moods(
-                        __call_602_0,
-                        __call_602_1,
+                        __call_613_0,
+                        __call_613_1,
                     )
                 }?;
                 return Ok(BombardResult {
@@ -838,8 +839,8 @@ pub(crate) fn _resolve_bombardment(
         });
     }
     let mut improvements: Vec<i64> = {
-        let mut __comprehension_result_604: Vec<i64> = Vec::new();
-        let __comprehension_source_603 = (vec![
+        let mut __comprehension_result_616: Vec<i64> = Vec::new();
+        let __comprehension_source_614 = (vec![
             1i64,
             2i64,
             4i64,
@@ -854,24 +855,24 @@ pub(crate) fn _resolve_bombardment(
             1073741824i64,
             2147483648i64,
         ]);
-        for flag in __comprehension_source_603.iter().cloned() {
+        for flag in __comprehension_source_614.into_iter() {
             if ({
-                let __boolean_123705977484624 = (flag
+                let __boolean_615 = (flag
                     & ((((((((1i64 | 2i64) | 4i64) | 8i64) | 16i64) | 268435456i64)
                         | 536870912i64)
                         | 1073741824i64)
                         | 2147483648i64));
-                if (__boolean_123705977484624) != 0 {
+                if (__boolean_615) != 0 {
                     ((tile).overlays & flag)
                 } else {
-                    __boolean_123705977484624
+                    __boolean_615
                 }
             }) != 0
             {
-                __comprehension_result_604.push(flag);
+                __comprehension_result_616.push(flag);
             }
         }
-        __comprehension_result_604
+        __comprehension_result_616
     };
     if !(((improvements).len() as i64) != 0i64) {
         return Ok(BombardResult {
@@ -905,7 +906,7 @@ pub(crate) fn _resolve_bombardment(
             (&(vec![
                 "Destroyed ".to_string(),
                 ((&((&({
-                    let __boolean_123705977527696 = match (improvement) {
+                    let __boolean_618 = match (improvement) {
                         1 => "ROAD".to_owned(),
                         2 => "RAILROAD".to_owned(),
                         4 => "MINE".to_owned(),
@@ -921,8 +922,8 @@ pub(crate) fn _resolve_bombardment(
                         2147483648 => "OUTPOST".to_owned(),
                         _ => String::new(),
                     };
-                    if !(__boolean_123705977527696).is_empty() {
-                        __boolean_123705977527696
+                    if !(__boolean_618).is_empty() {
+                        __boolean_618
                     } else {
                         "improvement".to_string()
                     }

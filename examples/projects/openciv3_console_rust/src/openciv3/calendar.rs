@@ -1,36 +1,37 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct CalendarDate {
-    pub(crate) year: i64,
-    pub(crate) month: i64,
-    pub(crate) week: i64,
-    pub(crate) day: i64,
-    pub(crate) hour: i64,
+pub struct CalendarDate {
+    pub year: i64,
+    pub month: i64,
+    pub week: i64,
+    pub day: i64,
+    pub hour: i64,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct Calendar {
-    pub(crate) unit: i64,
-    pub(crate) start_year: i64,
-    pub(crate) start_month: i64,
-    pub(crate) start_week: i64,
-    pub(crate) start_day: i64,
-    pub(crate) start_hour: i64,
-    pub(crate) scale: Vec<(i64, i64)>,
-    pub(crate) negative_label: String,
-    pub(crate) positive_label: String,
+pub struct Calendar {
+    pub unit: i64,
+    pub start_year: i64,
+    pub start_month: i64,
+    pub start_week: i64,
+    pub start_day: i64,
+    pub start_hour: i64,
+    pub scale: Vec<(i64, i64)>,
+    pub negative_label: String,
+    pub positive_label: String,
 }
 
 // Python: openciv3/calendar.py:41
 pub(crate) fn Calendar____post_init__(self_: &Calendar) -> rt::Result<Calendar> {
     if ({
-        let mut __comprehension_result_189: Vec<bool> = Vec::new();
-        let __comprehension_source_188 = ((self_).scale.clone());
-        for (turns, step) in __comprehension_source_188.iter().cloned() {
-            __comprehension_result_189.push(((turns < 0i64) || (step < 0i64)));
+        let mut __comprehension_result_195: Vec<bool> = Vec::new();
+        let __comprehension_source_194 = (&(self_).scale);
+        for (turns, step) in __comprehension_source_194.iter() {
+            __comprehension_result_195
+                .push((((*turns).clone() < 0i64) || ((*step).clone() < 0i64)));
         }
-        __comprehension_result_189
+        __comprehension_result_195
     })
     .into_iter()
     .any(|__value| __value)

@@ -1,16 +1,16 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct SettlerWeights {
-    pub(crate) distance_radius: i64,
-    pub(crate) distance_penalty: f64,
-    pub(crate) food: f64,
-    pub(crate) shields: f64,
-    pub(crate) commerce: f64,
-    pub(crate) hills: f64,
-    pub(crate) luxury: f64,
-    pub(crate) strategic: f64,
-    pub(crate) water: f64,
+pub struct SettlerWeights {
+    pub distance_radius: i64,
+    pub distance_penalty: f64,
+    pub food: f64,
+    pub shields: f64,
+    pub commerce: f64,
+    pub hills: f64,
+    pub luxury: f64,
+    pub strategic: f64,
+    pub water: f64,
 }
 
 /// Score sites, with this player's settler destinations supplied explicitly.
@@ -35,17 +35,17 @@ pub(crate) fn settlement_scores(
         workable_rank = Some(crate::openciv3::rules::RuleCatalog__workable_rank(&rules)?);
     }
     let mut origin: Option<crate::openciv3::world::Tile> = {
-        let __star_args_985: Vec<i64> = {
+        let __star_args_1001: Vec<i64> = {
             let __tuple_value = &((*start).clone());
             vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
         };
-        if !(2..=2).contains(&__star_args_985.len()) {
+        if !(2..=2).contains(&__star_args_1001.len()) {
             return Err("wrong function argument count".into());
         }
         crate::openciv3::world::WorldMap__tile_at(
             &world,
-            rt::at(&__star_args_985, 0 as i64)?,
-            rt::at(&__star_args_985, 1 as i64)?,
+            rt::at(&__star_args_1001, 0 as i64)?,
+            rt::at(&__star_args_1001, 1 as i64)?,
         )?
     };
     if ((origin).is_none()
@@ -59,12 +59,67 @@ pub(crate) fn settlement_scores(
         .into_iter()
         .collect::<std::collections::BTreeSet<_>>(
     );
-
-    for mut city in (&(game).cities).iter() {
-        settlement_scores__block_near(&world, blocked.clone(), &(((city).x, (city).y)), false)?;
-    }
-    for mut point in (reserved).iter() {
-        settlement_scores__block_near(&world, blocked.clone(), point, true)?;
+    let mut exclusions: Vec<(i64, i64, bool)> = {
+        let mut __comprehension_result_1003: Vec<(i64, i64, bool)> = Vec::new();
+        let __comprehension_source_1002 = (&(game).cities);
+        for city in __comprehension_source_1002.iter() {
+            __comprehension_result_1003.push(((city).x, (city).y, false));
+        }
+        __comprehension_result_1003
+    };
+    {
+        let __values = {
+            let mut __comprehension_result_1005: Vec<(i64, i64, bool)> = Vec::new();
+            let __comprehension_source_1004 = (reserved);
+            for point in __comprehension_source_1004.iter() {
+                __comprehension_result_1005.push(((point).0.clone(), (point).1.clone(), true));
+            }
+            __comprehension_result_1005
+        };
+        exclusions.extend(__values);
+    };
+    for mut for_target_46_4 in exclusions {
+        let (mut x, mut y, mut land_only): (i64, i64, bool) = for_target_46_4;
+        let mut center: Option<crate::openciv3::world::Tile> =
+            crate::openciv3::world::WorldMap__tile_at(&world, x, y)?;
+        if (center).is_none() {
+            return Err("Invalid city or reserved destination".to_string().into());
+        }
+        {
+            blocked.insert((
+                ((*(center.clone()).as_ref().ok_or("expected a value")?).clone()).x,
+                ((*(center.clone()).as_ref().ok_or("expected a value")?).clone()).y,
+            ));
+        };
+        let mut first: Vec<crate::openciv3::world::Tile> = {
+            let mut __comprehension_result_1007: Vec<crate::openciv3::world::Tile> = Vec::new();
+            let __comprehension_source_1006 = (crate::openciv3::world::WorldMap__neighbors(
+                &world,
+                (&center).as_ref().ok_or("expected a value")?,
+            )?);
+            for tile in __comprehension_source_1006.into_iter() {
+                if (!(land_only) || !(crate::openciv3::hydrology::is_water(&tile)?)) {
+                    __comprehension_result_1007.push(tile.clone());
+                }
+            }
+            __comprehension_result_1007
+        };
+        for mut tile in first {
+            {
+                blocked.insert(((tile).x, (tile).y));
+            };
+            (blocked).extend({
+                let mut __comprehension_result_1009: Vec<(i64, i64)> = Vec::new();
+                let __comprehension_source_1008 =
+                    (crate::openciv3::world::WorldMap__neighbors(&world, &tile)?);
+                for other in __comprehension_source_1008.into_iter() {
+                    if (!(land_only) || !(crate::openciv3::hydrology::is_water(&other)?)) {
+                        __comprehension_result_1009.push(((other).x, (other).y));
+                    }
+                }
+                __comprehension_result_1009
+            });
+        }
     }
     let mut memo: indexmap::IndexMap<(i64, i64), f64> =
         [].into_iter().collect::<indexmap::IndexMap<_, _>>();
@@ -112,26 +167,26 @@ pub(crate) fn settlement_scores(
         )? {
             let mut rank: i64 = crate::strategy::grid::rank_distance(
                 &({
-                    let __structural_value = world.clone();
+                    let __structural_value = &world;
                     crate::strategy::grid::DistanceMap {
-                        width: (__structural_value).width.clone(),
-                        height: (__structural_value).height.clone(),
-                        wrap_x: (__structural_value).wrap_x.clone(),
-                        wrap_y: (__structural_value).wrap_y.clone(),
+                        width: (__structural_value).width,
+                        height: (__structural_value).height,
+                        wrap_x: (__structural_value).wrap_x,
+                        wrap_y: (__structural_value).wrap_y,
                     }
                 }),
                 &({
-                    let __structural_value = (*tile).clone();
+                    let __structural_value = tile;
                     crate::strategy::grid::GridPoint {
-                        x: (__structural_value).x.clone(),
-                        y: (__structural_value).y.clone(),
+                        x: (__structural_value).x,
+                        y: (__structural_value).y,
                     }
                 }),
                 &({
-                    let __structural_value = other.clone();
+                    let __structural_value = &other;
                     crate::strategy::grid::GridPoint {
-                        x: (__structural_value).x.clone(),
-                        y: (__structural_value).y.clone(),
+                        x: (__structural_value).x,
+                        y: (__structural_value).y,
                     }
                 }),
             )?;
@@ -167,13 +222,13 @@ pub(crate) fn settlement_scores(
             score = rt::finite(score + (weights).hills)?;
         }
         if ({
-            let mut __comprehension_result_987: Vec<bool> = Vec::new();
-            let __comprehension_source_986 =
+            let mut __comprehension_result_1011: Vec<bool> = Vec::new();
+            let __comprehension_source_1010 =
                 (crate::openciv3::world::WorldMap__neighbors(&world, tile)?);
-            for other in __comprehension_source_986.iter().cloned() {
-                __comprehension_result_987.push(crate::openciv3::hydrology::is_water(&other)?);
+            for other in __comprehension_source_1010.into_iter() {
+                __comprehension_result_1011.push(crate::openciv3::hydrology::is_water(&other)?);
             }
-            __comprehension_result_987
+            __comprehension_result_1011
         })
         .into_iter()
         .any(|__value| __value)
@@ -197,27 +252,30 @@ pub(crate) fn settlement_scores(
         let mut before_distance: f64 = score;
         let mut separation: i64 = crate::strategy::grid::distance(
             &({
-                let __structural_value = world.clone();
+                let __structural_value = &world;
                 crate::strategy::grid::DistanceMap {
-                    width: (__structural_value).width.clone(),
-                    height: (__structural_value).height.clone(),
-                    wrap_x: (__structural_value).wrap_x.clone(),
-                    wrap_y: (__structural_value).wrap_y.clone(),
+                    width: (__structural_value).width,
+                    height: (__structural_value).height,
+                    wrap_x: (__structural_value).wrap_x,
+                    wrap_y: (__structural_value).wrap_y,
                 }
             }),
             &({
-                let __structural_value =
-                    (*(origin.clone()).as_ref().ok_or("expected a value")?).clone();
-                crate::strategy::grid::GridPoint {
-                    x: (__structural_value).x.clone(),
-                    y: (__structural_value).y.clone(),
+                let __structural_optional = &origin;
+                {
+                    let __structural_value =
+                        (__structural_optional).as_ref().ok_or("expected a value")?;
+                    crate::strategy::grid::GridPoint {
+                        x: (__structural_value).x,
+                        y: (__structural_value).y,
+                    }
                 }
             }),
             &({
-                let __structural_value = (*tile).clone();
+                let __structural_value = tile;
                 crate::strategy::grid::GridPoint {
-                    x: (__structural_value).x.clone(),
-                    y: (__structural_value).y.clone(),
+                    x: (__structural_value).x,
+                    y: (__structural_value).y,
                 }
             }),
         )?;
@@ -240,7 +298,7 @@ pub(crate) fn settlement_scores(
     Ok(scores)
 }
 
-// Python: civ3_ai/settler_locations.py:103
+// Python: civ3_ai/settler_locations.py:100
 pub(crate) fn count_open_sites(
     game: &crate::openciv3::game_state::GameState,
     scores: &indexmap::IndexMap<(i64, i64), f64>,
@@ -284,17 +342,17 @@ pub(crate) fn count_open_sites(
         }
         count = (count).checked_add(1i64).ok_or("integer overflow")?;
         let mut tile: Option<crate::openciv3::world::Tile> = {
-            let __star_args_988: Vec<i64> = {
+            let __star_args_1012: Vec<i64> = {
                 let __tuple_value = &point;
                 vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
             };
-            if !(2..=2).contains(&__star_args_988.len()) {
+            if !(2..=2).contains(&__star_args_1012.len()) {
                 return Err("wrong function argument count".into());
             }
             crate::openciv3::world::WorldMap__tile_at(
                 &(game).world,
-                rt::at(&__star_args_988, 0 as i64)?,
-                rt::at(&__star_args_988, 1 as i64)?,
+                rt::at(&__star_args_1012, 0 as i64)?,
+                rt::at(&__star_args_1012, 1 as i64)?,
             )?
         };
         if (tile).is_none() {
@@ -302,15 +360,15 @@ pub(crate) fn count_open_sites(
         }
         {
             let __other = {
-                let mut __comprehension_result_990: Vec<(i64, i64)> = Vec::new();
-                let __comprehension_source_989 = (crate::openciv3::world::WorldMap__neighbors(
+                let mut __comprehension_result_1014: Vec<(i64, i64)> = Vec::new();
+                let __comprehension_source_1013 = (crate::openciv3::world::WorldMap__neighbors(
                     &(game).world,
-                    &((*(tile.clone()).as_ref().ok_or("expected a value")?).clone()),
+                    (&tile).as_ref().ok_or("expected a value")?,
                 )?);
-                for other in __comprehension_source_989.iter().cloned() {
-                    __comprehension_result_990.push(((other).x, (other).y));
+                for other in __comprehension_source_1013.into_iter() {
+                    __comprehension_result_1014.push(((other).x, (other).y));
                 }
-                __comprehension_result_990
+                __comprehension_result_1014
             };
             (remaining).retain(|__item| !(__other).contains(__item));
         };
@@ -318,69 +376,7 @@ pub(crate) fn count_open_sites(
     Ok(count)
 }
 
-// Python: civ3_ai/settler_locations.py:44
-pub(crate) fn settlement_scores__block_near(
-    world: &crate::openciv3::world::WorldMap,
-    mut blocked: std::collections::BTreeSet<(i64, i64)>,
-    point: &(i64, i64),
-    mut land_only: bool,
-) -> rt::Result<()> {
-    let mut center: Option<crate::openciv3::world::Tile> = {
-        let __star_args_991: Vec<i64> = {
-            let __tuple_value = &((*point).clone());
-            vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
-        };
-        if !(2..=2).contains(&__star_args_991.len()) {
-            return Err("wrong function argument count".into());
-        }
-        crate::openciv3::world::WorldMap__tile_at(
-            world,
-            rt::at(&__star_args_991, 0 as i64)?,
-            rt::at(&__star_args_991, 1 as i64)?,
-        )?
-    };
-    if (center).is_none() {
-        return Err("Invalid city or reserved destination".to_string().into());
-    }
-    {
-        blocked.insert((
-            ((*(center.clone()).as_ref().ok_or("expected a value")?).clone()).x,
-            ((*(center.clone()).as_ref().ok_or("expected a value")?).clone()).y,
-        ));
-    };
-    let mut first: Vec<crate::openciv3::world::Tile> = {
-        let mut __comprehension_result_993: Vec<crate::openciv3::world::Tile> = Vec::new();
-        let __comprehension_source_992 = (crate::openciv3::world::WorldMap__neighbors(
-            world,
-            &((*(center.clone()).as_ref().ok_or("expected a value")?).clone()),
-        )?);
-        for tile in __comprehension_source_992.iter().cloned() {
-            if (!(land_only) || !(crate::openciv3::hydrology::is_water(&tile)?)) {
-                __comprehension_result_993.push(tile.clone());
-            }
-        }
-        __comprehension_result_993
-    };
-    for mut tile in first {
-        {
-            blocked.insert(((tile).x, (tile).y));
-        };
-        (blocked).extend({
-            let mut __comprehension_result_995: Vec<(i64, i64)> = Vec::new();
-            let __comprehension_source_994 =
-                (crate::openciv3::world::WorldMap__neighbors(world, &tile)?);
-            for other in __comprehension_source_994.iter().cloned() {
-                if (!(land_only) || !(crate::openciv3::hydrology::is_water(&other)?)) {
-                    __comprehension_result_995.push(((other).x, (other).y));
-                }
-            }
-            __comprehension_result_995
-        });
-    }
-    Ok(())
-}
-
-// Python: civ3_ai/settler_locations.py:60
+// Python: civ3_ai/settler_locations.py:57
 pub(crate) fn settlement_scores__yield_score(
     mut memo: indexmap::IndexMap<(i64, i64), f64>,
     player: &crate::openciv3::players::Player,
@@ -397,29 +393,29 @@ pub(crate) fn settlement_scores__yield_score(
         !__container.contains_key(&__needle)
     } {
         let mut value: crate::civ::economy::Yield = {
-            let __call_996_0 = &((*tile).clone());
-            let __call_996_1 = &((*player).clone());
-            let __call_996_2 = &(Some(rt::at(
+            let __call_1015_0 = &((*tile).clone());
+            let __call_1015_1 = &((*player).clone());
+            let __call_1015_2 = &(Some(rt::at(
                 &(&(game).scenario).civilizations,
                 (player).civilization,
             )?));
-            let __call_996_3 = &((*rules).clone());
-            let __call_996_4 =
+            let __call_1015_3 = &((*rules).clone());
+            let __call_1015_4 =
                 &(Some((crate::openciv3::hydrology::river_edges(world, tile)?) != 0));
-            let __call_996_default_4 = &None;
-            let __call_996_default_5 = false;
-            let __call_996_default_6 = false;
-            let __call_996_default_7 = &(vec![]);
+            let __call_1015_default_4 = &None;
+            let __call_1015_default_5 = false;
+            let __call_1015_default_6 = false;
+            let __call_1015_default_7 = &(vec![]);
             crate::openciv3::yields::tile_yield(
-                __call_996_0,
-                __call_996_1,
-                __call_996_2,
-                __call_996_3,
-                __call_996_default_4,
-                __call_996_default_5,
-                __call_996_default_6,
-                __call_996_default_7,
-                __call_996_4,
+                __call_1015_0,
+                __call_1015_1,
+                __call_1015_2,
+                __call_1015_3,
+                __call_1015_default_4,
+                __call_1015_default_5,
+                __call_1015_default_6,
+                __call_1015_default_7,
+                __call_1015_4,
             )
         }?;
         let mut score: f64 = rt::finite(

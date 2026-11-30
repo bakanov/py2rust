@@ -1,18 +1,18 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct FoundationalRules {
-    pub(crate) technologies: Vec<crate::openciv3::rules::Technology>,
-    pub(crate) resources: Vec<crate::openciv3::rules::Resource>,
-    pub(crate) terrains: Vec<crate::openciv3::rules::Terrain>,
-    pub(crate) units: Vec<crate::openciv3::unit_rules::UnitPrototype>,
-    pub(crate) buildings: Vec<crate::openciv3::building_rules::Building>,
-    pub(crate) citizens: Vec<crate::openciv3::rules::CitizenType>,
-    pub(crate) workers: Vec<crate::openciv3::rules::WorkerJob>,
-    pub(crate) governments: Vec<crate::openciv3::government_rules::Government>,
-    pub(crate) difficulties: Vec<crate::openciv3::scenario_model::Difficulty>,
-    pub(crate) world_sizes: Vec<crate::openciv3::world_size::WorldSize>,
-    pub(crate) experience: Vec<crate::openciv3::rules::ExperienceLevel>,
+pub struct FoundationalRules {
+    pub technologies: Vec<crate::openciv3::rules::Technology>,
+    pub resources: Vec<crate::openciv3::rules::Resource>,
+    pub terrains: Vec<crate::openciv3::rules::Terrain>,
+    pub units: Vec<crate::openciv3::unit_rules::UnitPrototype>,
+    pub buildings: Vec<crate::openciv3::building_rules::Building>,
+    pub citizens: Vec<crate::openciv3::rules::CitizenType>,
+    pub workers: Vec<crate::openciv3::rules::WorkerJob>,
+    pub governments: Vec<crate::openciv3::government_rules::Government>,
+    pub difficulties: Vec<crate::openciv3::scenario_model::Difficulty>,
+    pub world_sizes: Vec<crate::openciv3::world_size::WorldSize>,
+    pub experience: Vec<crate::openciv3::rules::ExperienceLevel>,
 }
 
 // Python: openciv3/json_rules.py:32
@@ -101,12 +101,12 @@ pub(crate) fn strings(
     };
     if (!(rt::json_kind(&(value.clone())) == "array")
         || ({
-            let mut __comprehension_result_1203: Vec<bool> = Vec::new();
-            let __comprehension_source_1202 = (rt::json_array(&(value.clone()))?);
-            for item in __comprehension_source_1202.iter().cloned() {
-                __comprehension_result_1203.push(!(rt::json_kind(&(item.clone())) == "string"));
+            let mut __comprehension_result_1240: Vec<bool> = Vec::new();
+            let __comprehension_source_1239 = (rt::json_array(&(value.clone()))?);
+            for item in __comprehension_source_1239.into_iter() {
+                __comprehension_result_1240.push(!(rt::json_kind(&(item.clone())) == "string"));
             }
-            __comprehension_result_1203
+            __comprehension_result_1240
         })
         .into_iter()
         .any(|__value| __value))
@@ -122,14 +122,14 @@ pub(crate) fn strings(
         .into());
     }
     Ok(({
-        let mut __comprehension_result_1205: Vec<String> = Vec::new();
-        let __comprehension_source_1204 = (rt::json_array(&(value.clone()))?);
-        for item in __comprehension_source_1204.iter().cloned() {
+        let mut __comprehension_result_1242: Vec<String> = Vec::new();
+        let __comprehension_source_1241 = (rt::json_array(&(value.clone()))?);
+        for item in __comprehension_source_1241.into_iter() {
             if rt::json_kind(&(item.clone())) == "string" {
-                __comprehension_result_1205.push(rt::json_string(&(item.clone()))?);
+                __comprehension_result_1242.push(rt::json_string(&(item.clone()))?);
             }
         }
-        __comprehension_result_1205
+        __comprehension_result_1242
     })
     .iter()
     .cloned()
@@ -145,14 +145,14 @@ pub(crate) fn records(
     if (!(rt::json_kind(&((*(value.clone()).as_ref().ok_or("expected a value")?).clone()))
         == "array")
         || ({
-            let mut __comprehension_result_1207: Vec<bool> = Vec::new();
-            let __comprehension_source_1206 = (rt::json_array(
+            let mut __comprehension_result_1244: Vec<bool> = Vec::new();
+            let __comprehension_source_1243 = (rt::json_array(
                 &((*(value.clone()).as_ref().ok_or("expected a value")?).clone()),
             )?);
-            for item in __comprehension_source_1206.iter().cloned() {
-                __comprehension_result_1207.push(!(rt::json_kind(&(item.clone())) == "object"));
+            for item in __comprehension_source_1243.into_iter() {
+                __comprehension_result_1244.push(!(rt::json_kind(&(item.clone())) == "object"));
             }
-            __comprehension_result_1207
+            __comprehension_result_1244
         })
         .into_iter()
         .any(|__value| __value))
@@ -168,15 +168,15 @@ pub(crate) fn records(
         .into());
     }
     Ok(({
-        let mut __comprehension_result_1209: Vec<indexmap::IndexMap<String, rt::Json>> = Vec::new();
-        let __comprehension_source_1208 =
+        let mut __comprehension_result_1246: Vec<indexmap::IndexMap<String, rt::Json>> = Vec::new();
+        let __comprehension_source_1245 =
             (rt::json_array(&((*(value.clone()).as_ref().ok_or("expected a value")?).clone()))?);
-        for item in __comprehension_source_1208.iter().cloned() {
+        for item in __comprehension_source_1245.into_iter() {
             if rt::json_kind(&(item.clone())) == "object" {
-                __comprehension_result_1209.push(rt::json_object(&(item.clone()))?);
+                __comprehension_result_1246.push(rt::json_object(&(item.clone()))?);
             }
         }
-        __comprehension_result_1209
+        __comprehension_result_1246
     })
     .iter()
     .cloned()
@@ -383,10 +383,10 @@ pub(crate) fn decode_foundational_rules(
             .into());
         }
         let mut prerequisites: Vec<i64> = ({
-            let mut __comprehension_result_1211: Vec<i64> = Vec::new();
-            let __comprehension_source_1210 = (strings(&row, "prerequisites")?);
-            for key in __comprehension_source_1210.iter().cloned() {
-                __comprehension_result_1211.push(reference(
+            let mut __comprehension_result_1248: Vec<i64> = Vec::new();
+            let __comprehension_source_1247 = (strings(&row, "prerequisites")?);
+            for key in __comprehension_source_1247.into_iter() {
+                __comprehension_result_1248.push(reference(
                     &([(
                         "prerequisite".to_string(),
                         serde_json::Value::from(key.clone()),
@@ -397,7 +397,7 @@ pub(crate) fn decode_foundational_rules(
                     &tech_ids,
                 )?);
             }
-            __comprehension_result_1211
+            __comprehension_result_1248
         })
         .iter()
         .cloned()
@@ -449,10 +449,10 @@ pub(crate) fn decode_foundational_rules(
         };
     }
     let mut citizens: Vec<crate::openciv3::rules::CitizenType> = ({
-        let mut __comprehension_result_1213: Vec<crate::openciv3::rules::CitizenType> = Vec::new();
-        let __comprehension_source_1212 = (records(root, "citizenTypes")?);
-        for row in __comprehension_source_1212.iter().cloned() {
-            __comprehension_result_1213.push(crate::openciv3::rules::CitizenType {
+        let mut __comprehension_result_1250: Vec<crate::openciv3::rules::CitizenType> = Vec::new();
+        let __comprehension_source_1249 = (records(root, "citizenTypes")?);
+        for row in __comprehension_source_1249.into_iter() {
+            __comprehension_result_1250.push(crate::openciv3::rules::CitizenType {
                 default_citizen: boolean(&row, "isDefaultCitizen", false)?,
                 singular_name: text(&row, "singularName", "")?,
                 civilopedia_entry: text(&row, "civilopediaEntry", "")?,
@@ -465,7 +465,7 @@ pub(crate) fn decode_foundational_rules(
                 construction: integer(&row, "construction", 0i64)?,
             });
         }
-        __comprehension_result_1213
+        __comprehension_result_1250
     })
     .iter()
     .cloned()
@@ -542,13 +542,13 @@ pub(crate) fn decode_foundational_rules(
         let mut order: String = {
             let __separator = &(String::new());
             (&({
-                let mut __comprehension_result_1215: Vec<String> = Vec::new();
-                let __comprehension_source_1214 =
+                let mut __comprehension_result_1252: Vec<String> = Vec::new();
+                let __comprehension_source_1251 =
                     (rt::str_split(&(rt::string_remove_prefix(&action, "unit_")), "_")?);
-                for part in __comprehension_source_1214.iter().cloned() {
-                    __comprehension_result_1215.push(rt::string_capitalize(&part));
+                for part in __comprehension_source_1251.into_iter() {
+                    __comprehension_result_1252.push(rt::string_capitalize(&part));
                 }
-                __comprehension_result_1215
+                __comprehension_result_1252
             }))
                 .join(__separator)
         };
@@ -561,10 +561,10 @@ pub(crate) fn decode_foundational_rules(
             .into());
         }
         let mut required: Vec<i64> = ({
-            let mut __comprehension_result_1217: Vec<i64> = Vec::new();
-            let __comprehension_source_1216 = (strings(&row, "requiredResources")?);
-            for key in __comprehension_source_1216.iter().cloned() {
-                __comprehension_result_1217.push(reference(
+            let mut __comprehension_result_1254: Vec<i64> = Vec::new();
+            let __comprehension_source_1253 = (strings(&row, "requiredResources")?);
+            for key in __comprehension_source_1253.into_iter() {
+                __comprehension_result_1254.push(reference(
                     &([("resource".to_string(), serde_json::Value::from(key.clone()))]
                         .into_iter()
                         .collect::<indexmap::IndexMap<_, _>>()),
@@ -572,7 +572,7 @@ pub(crate) fn decode_foundational_rules(
                     &resource_ids,
                 )?);
             }
-            __comprehension_result_1217
+            __comprehension_result_1254
         })
         .iter()
         .cloned()
@@ -605,11 +605,11 @@ pub(crate) fn decode_foundational_rules(
             );
         }
         let mut validators: Vec<crate::openciv3::rules::WorkerValidator> = ({
-            let mut __comprehension_result_1219: Vec<crate::openciv3::rules::WorkerValidator> =
+            let mut __comprehension_result_1256: Vec<crate::openciv3::rules::WorkerValidator> =
                 Vec::new();
-            let __comprehension_source_1218 = (strings(&row, "validators")?);
-            for path in __comprehension_source_1218.iter().cloned() {
-                __comprehension_result_1219.push(
+            let __comprehension_source_1255 = (strings(&row, "validators")?);
+            for path in __comprehension_source_1255.into_iter() {
+                __comprehension_result_1256.push(
                     match (rt::string_remove_prefix(&path, "terraforms.validators.")).as_str() {
                         "mine" => crate::openciv3::rules::WorkerValidator::MINE,
                         "irrigate" => crate::openciv3::rules::WorkerValidator::IRRIGATE,
@@ -619,17 +619,17 @@ pub(crate) fn decode_foundational_rules(
                     },
                 );
             }
-            __comprehension_result_1219
+            __comprehension_result_1256
         })
         .iter()
         .cloned()
         .collect::<Vec<_>>();
         let mut worker_effects: Vec<crate::openciv3::rules::WorkerEffect> = ({
-            let mut __comprehension_result_1221: Vec<crate::openciv3::rules::WorkerEffect> =
+            let mut __comprehension_result_1258: Vec<crate::openciv3::rules::WorkerEffect> =
                 Vec::new();
-            let __comprehension_source_1220 = (strings(&row, "effects")?);
-            for path in __comprehension_source_1220.iter().cloned() {
-                __comprehension_result_1221.push(
+            let __comprehension_source_1257 = (strings(&row, "effects")?);
+            for path in __comprehension_source_1257.into_iter() {
+                __comprehension_result_1258.push(
                     match (rt::string_remove_prefix(&path, "terraforms.effects.")).as_str() {
                         "clear_forest" => crate::openciv3::rules::WorkerEffect::CLEAR_FOREST,
                         "clear_wetlands" => crate::openciv3::rules::WorkerEffect::CLEAR_WETLANDS,
@@ -637,7 +637,7 @@ pub(crate) fn decode_foundational_rules(
                     },
                 );
             }
-            __comprehension_result_1221
+            __comprehension_result_1258
         })
         .iter()
         .cloned()
@@ -783,23 +783,23 @@ pub(crate) fn decode_foundational_rules(
         };
     }
     let mut governments: Vec<crate::openciv3::government_rules::Government> = ({
-        let mut __comprehension_result_1223: Vec<crate::openciv3::government_rules::Government> =
+        let mut __comprehension_result_1260: Vec<crate::openciv3::government_rules::Government> =
             Vec::new();
-        let __comprehension_source_1222 = (records(root, "governments")?);
-        for row in __comprehension_source_1222.iter().cloned() {
-            __comprehension_result_1223.push(decode_government(&row, &tech_ids)?);
+        let __comprehension_source_1259 = (records(root, "governments")?);
+        for row in __comprehension_source_1259.into_iter() {
+            __comprehension_result_1260.push(decode_government(&row, &tech_ids)?);
         }
-        __comprehension_result_1223
+        __comprehension_result_1260
     })
     .iter()
     .cloned()
     .collect::<Vec<_>>();
     let mut difficulties: Vec<crate::openciv3::scenario_model::Difficulty> = ({
-        let mut __comprehension_result_1225: Vec<crate::openciv3::scenario_model::Difficulty> =
+        let mut __comprehension_result_1262: Vec<crate::openciv3::scenario_model::Difficulty> =
             Vec::new();
-        let __comprehension_source_1224 = (records(root, "difficulties")?);
-        for row in __comprehension_source_1224.iter().cloned() {
-            __comprehension_result_1225.push(crate::openciv3::scenario_model::Difficulty {
+        let __comprehension_source_1261 = (records(root, "difficulties")?);
+        for row in __comprehension_source_1261.into_iter() {
+            __comprehension_result_1262.push(crate::openciv3::scenario_model::Difficulty {
                 name: text(&row, "name", "")?,
                 content_citizens: integer(&row, "numberOfCitizensBornContent", 0i64)?,
                 max_ai_anarchy_turns: integer(&row, "maxAiGovernmentTransitionTime", 0i64)?,
@@ -818,17 +818,17 @@ pub(crate) fn decode_foundational_rules(
                 human_cost_factor: integer(&row, "humanCostFactor", 10i64)?,
             });
         }
-        __comprehension_result_1225
+        __comprehension_result_1262
     })
     .iter()
     .cloned()
     .collect::<Vec<_>>();
     let mut sizes: Vec<crate::openciv3::world_size::WorldSize> = ({
-        let mut __comprehension_result_1227: Vec<crate::openciv3::world_size::WorldSize> =
+        let mut __comprehension_result_1264: Vec<crate::openciv3::world_size::WorldSize> =
             Vec::new();
-        let __comprehension_source_1226 = (records(root, "worldSizes")?);
-        for row in __comprehension_source_1226.iter().cloned() {
-            __comprehension_result_1227.push(crate::openciv3::world_size::WorldSize {
+        let __comprehension_source_1263 = (records(root, "worldSizes")?);
+        for row in __comprehension_source_1263.into_iter() {
+            __comprehension_result_1264.push(crate::openciv3::world_size::WorldSize {
                 optimal_cities: integer(&row, "optimalNumberOfCities", 0i64)?,
                 tech_rate: integer(&row, "techRate", 0i64)?,
                 name: text(&row, "name", "")?,
@@ -838,7 +838,7 @@ pub(crate) fn decode_foundational_rules(
                 width: integer(&row, "width", 0i64)?,
             });
         }
-        __comprehension_result_1227
+        __comprehension_result_1264
     })
     .iter()
     .cloned()
@@ -1113,9 +1113,9 @@ pub(crate) fn decode_terrains(
             .into());
     }
     let mut terrain_ids: indexmap::IndexMap<String, i64> = {
-        let mut __comprehension_result_1229: indexmap::IndexMap<String, i64> =
+        let mut __comprehension_result_1266: indexmap::IndexMap<String, i64> =
             indexmap::IndexMap::new();
-        let __comprehension_source_1228 = (({
+        let __comprehension_source_1265 = (({
             let __tuple_value = &({
                 static __CONSTANT_py__openciv3__json_rules__TERRAIN_KEYS: std::sync::OnceLock<(
                     String,
@@ -1181,13 +1181,13 @@ pub(crate) fn decode_terrains(
         .enumerate()
         .map(|(__index, __value)| (__index as i64 + 0i64, __value))
         .collect::<Vec<_>>());
-        for (index, key) in __comprehension_source_1228.iter().cloned() {
+        for (index, key) in __comprehension_source_1265.into_iter() {
             {
                 let (__key, __value) = (key.clone(), index);
-                __comprehension_result_1229.insert(__key, __value);
+                __comprehension_result_1266.insert(__key, __value);
             }
         }
-        __comprehension_result_1229
+        __comprehension_result_1266
     };
     let mut improvements: Vec<indexmap::IndexMap<String, rt::Json>> =
         records(root, "terrainImprovements")?;
@@ -1198,9 +1198,9 @@ pub(crate) fn decode_terrains(
         indexmap::IndexMap<String, rt::Json>,
     ) = {
         let __tuple_values = {
-            let mut __comprehension_result_1231: Vec<indexmap::IndexMap<String, rt::Json>> =
+            let mut __comprehension_result_1268: Vec<indexmap::IndexMap<String, rt::Json>> =
                 Vec::new();
-            let __comprehension_source_1230 = ({
+            let __comprehension_source_1267 = ({
                 let __tuple_value = &((
                     "irrigation".to_string(),
                     "mine".to_string(),
@@ -1212,8 +1212,8 @@ pub(crate) fn decode_terrains(
                     __tuple_value.2.clone(),
                 ]
             });
-            for key in __comprehension_source_1230.iter().cloned() {
-                __comprehension_result_1231.push(object_field(
+            for key in __comprehension_source_1267.into_iter() {
+                __comprehension_result_1268.push(object_field(
                     {
                         let __source = &improvements;
                         let __key = (improvement_ids)
@@ -1225,7 +1225,7 @@ pub(crate) fn decode_terrains(
                     "bonusYields",
                 )?);
             }
-            __comprehension_result_1231
+            __comprehension_result_1268
         };
         if __tuple_values.len() != 3 {
             return Err("tuple length mismatch".into());
@@ -1256,9 +1256,9 @@ pub(crate) fn decode_terrains(
         None
     });
     let mut extra_improvements: Vec<(i64, indexmap::IndexMap<String, rt::Json>)> = {
-        let mut __comprehension_result_1233: Vec<(i64, indexmap::IndexMap<String, rt::Json>)> =
+        let mut __comprehension_result_1270: Vec<(i64, indexmap::IndexMap<String, rt::Json>)> =
             Vec::new();
-        let __comprehension_source_1232 = (({
+        let __comprehension_source_1269 = (({
             static __CONSTANT_py__openciv3__world__OVERLAY_KEYS: std::sync::OnceLock<
                 indexmap::IndexMap<String, i64>,
             > = std::sync::OnceLock::new();
@@ -1290,7 +1290,7 @@ pub(crate) fn decode_terrains(
         .iter()
         .map(|(__key, __value)| (__key.clone(), __value.clone()))
         .collect::<Vec<_>>());
-        for (name, flag) in __comprehension_source_1232.iter().cloned() {
+        for (name, flag) in __comprehension_source_1269.into_iter() {
             if ({
                 let __needle = name.clone();
                 let __container = &({
@@ -1313,7 +1313,7 @@ pub(crate) fn decode_terrains(
                 let __container = &improvement_ids;
                 __container.contains_key(__needle)
             }) {
-                __comprehension_result_1233.push((
+                __comprehension_result_1270.push((
                     flag,
                     object_field(
                         {
@@ -1329,7 +1329,7 @@ pub(crate) fn decode_terrains(
                 ));
             }
         }
-        __comprehension_result_1233
+        __comprehension_result_1270
     };
 
     static __table_foliage_actions: std::sync::OnceLock<indexmap::IndexMap<String, i64>> =
@@ -2268,10 +2268,10 @@ pub(crate) fn decode_terrains(
                 name: text(&row, "displayName", "")?,
                 civilopedia_entry: String::new(),
                 possible_resources: ({
-                    let mut __comprehension_result_1235: Vec<i64> = Vec::new();
-                    let __comprehension_source_1234 = (strings(&row, "allowedResources")?);
-                    for name in __comprehension_source_1234.iter().cloned() {
-                        __comprehension_result_1235.push(reference(
+                    let mut __comprehension_result_1272: Vec<i64> = Vec::new();
+                    let __comprehension_source_1271 = (strings(&row, "allowedResources")?);
+                    for name in __comprehension_source_1271.into_iter() {
+                        __comprehension_result_1272.push(reference(
                             &([(
                                 "resource".to_string(),
                                 serde_json::Value::from(name.clone()),
@@ -2282,7 +2282,7 @@ pub(crate) fn decode_terrains(
                             resources,
                         )?);
                     }
-                    __comprehension_result_1235
+                    __comprehension_result_1272
                 })
                 .iter()
                 .cloned()
@@ -2292,20 +2292,20 @@ pub(crate) fn decode_terrains(
                 road_bonus: (&(bonuses).road).commerce,
                 improvement_yields: Some(bonuses.clone()),
                 extra_improvement_yields: ({
-                    let mut __comprehension_result_1237: Vec<(i64, crate::civ::economy::Yield)> =
+                    let mut __comprehension_result_1274: Vec<(i64, crate::civ::economy::Yield)> =
                         Vec::new();
-                    let __comprehension_source_1236 = (extra_improvements.clone());
-                    for (flag, values) in __comprehension_source_1236.iter().cloned() {
+                    let __comprehension_source_1273 = (extra_improvements.clone());
+                    for (flag, values) in __comprehension_source_1273.into_iter() {
                         if {
                             let __needle: &str = AsRef::<str>::as_ref(&key);
                             let __container = &values;
                             __container.contains_key(__needle)
                         } {
-                            __comprehension_result_1237
+                            __comprehension_result_1274
                                 .push((flag, decode_terrains__bonus_for(&values, &key)?));
                         }
                     }
-                    __comprehension_result_1237
+                    __comprehension_result_1274
                 })
                 .iter()
                 .cloned()
@@ -2343,10 +2343,10 @@ pub(crate) fn decode_terrains(
                         let mut __result: std::collections::BTreeSet<i64> =
                             std::collections::BTreeSet::new();
                         for __item in ({
-                            let mut __comprehension_result_1239: Vec<i64> = Vec::new();
-                            let __comprehension_source_1238 = (strings(&row, "allowedInTerrain")?);
-                            for name in __comprehension_source_1238.iter().cloned() {
-                                __comprehension_result_1239.push(reference(
+                            let mut __comprehension_result_1276: Vec<i64> = Vec::new();
+                            let __comprehension_source_1275 = (strings(&row, "allowedInTerrain")?);
+                            for name in __comprehension_source_1275.into_iter() {
+                                __comprehension_result_1276.push(reference(
                                     &([(
                                         "terrain".to_string(),
                                         serde_json::Value::from(name.clone()),
@@ -2357,7 +2357,7 @@ pub(crate) fn decode_terrains(
                                     &terrain_ids,
                                 )?);
                             }
-                            __comprehension_result_1239
+                            __comprehension_result_1276
                         })
                         .into_iter()
                         {
@@ -2462,11 +2462,11 @@ pub(crate) fn decode_units(
         let mut jobs: std::collections::BTreeSet<i64> = {
             let mut __result: std::collections::BTreeSet<i64> = std::collections::BTreeSet::new();
             for __item in ({
-                let mut __comprehension_result_1241: std::collections::BTreeSet<i64> =
+                let mut __comprehension_result_1278: std::collections::BTreeSet<i64> =
                     std::collections::BTreeSet::new();
-                let __comprehension_source_1240 = (strings(row, "terraformActions")?);
-                for job in __comprehension_source_1240.iter().cloned() {
-                    __comprehension_result_1241.insert(reference(
+                let __comprehension_source_1277 = (strings(row, "terraformActions")?);
+                for job in __comprehension_source_1277.into_iter() {
+                    __comprehension_result_1278.insert(reference(
                         &([("job".to_string(), serde_json::Value::from(job.clone()))]
                             .into_iter()
                             .collect::<indexmap::IndexMap<_, _>>()),
@@ -2474,7 +2474,7 @@ pub(crate) fn decode_units(
                         &worker_ids,
                     )?);
                 }
-                __comprehension_result_1241
+                __comprehension_result_1278
             })
             .into_iter()
             {
@@ -2574,17 +2574,17 @@ pub(crate) fn decode_units(
                 .clone());
         }
         let mut domains: Vec<i64> = ({
-            let mut __comprehension_result_1243: Vec<i64> = Vec::new();
-            let __comprehension_source_1242 = (strings(row, "categories")?);
-            for category in __comprehension_source_1242.iter().cloned() {
-                __comprehension_result_1243.push(match ((&category).to_uppercase()).as_str() {
+            let mut __comprehension_result_1280: Vec<i64> = Vec::new();
+            let __comprehension_source_1279 = (strings(row, "categories")?);
+            for category in __comprehension_source_1279.into_iter() {
+                __comprehension_result_1280.push(match ((&category).to_uppercase()).as_str() {
                     "LAND" => 0i64,
                     "SEA" => 1i64,
                     "AIR" => 2i64,
                     _ => return Err("unknown enum name".into()),
                 });
             }
-            __comprehension_result_1243
+            __comprehension_result_1280
         })
         .iter()
         .cloned()
@@ -2630,10 +2630,10 @@ pub(crate) fn decode_units(
             strategies = (strategies | 4i64);
         }
         let mut upgrades: Vec<i64> = ({
-            let mut __comprehension_result_1245: Vec<i64> = Vec::new();
-            let __comprehension_source_1244 = (strings(row, "upgradesTo")?);
-            for name in __comprehension_source_1244.iter().cloned() {
-                __comprehension_result_1245.push(reference(
+            let mut __comprehension_result_1282: Vec<i64> = Vec::new();
+            let __comprehension_source_1281 = (strings(row, "upgradesTo")?);
+            for name in __comprehension_source_1281.into_iter() {
+                __comprehension_result_1282.push(reference(
                     &([("unit".to_string(), serde_json::Value::from(name.clone()))]
                         .into_iter()
                         .collect::<indexmap::IndexMap<_, _>>()),
@@ -2641,7 +2641,7 @@ pub(crate) fn decode_units(
                     &unit_ids,
                 )?);
             }
-            __comprehension_result_1245
+            __comprehension_result_1282
         })
         .iter()
         .cloned()
@@ -2696,10 +2696,10 @@ pub(crate) fn decode_units(
             object_field(&animation, "variations")?;
         let mut icons: indexmap::IndexMap<String, rt::Json> = object_field(&art, "variations")?;
         let mut availability: Vec<i64> = ({
-            let mut __comprehension_result_1247: Vec<i64> = Vec::new();
-            let __comprehension_source_1246 = (strings(row, "producibleBy")?);
-            for name in __comprehension_source_1246.iter().cloned() {
-                __comprehension_result_1247.push(reference(
+            let mut __comprehension_result_1284: Vec<i64> = Vec::new();
+            let __comprehension_source_1283 = (strings(row, "producibleBy")?);
+            for name in __comprehension_source_1283.into_iter() {
+                __comprehension_result_1284.push(reference(
                     &([("civ".to_string(), serde_json::Value::from(name.clone()))]
                         .into_iter()
                         .collect::<indexmap::IndexMap<_, _>>()),
@@ -2707,7 +2707,7 @@ pub(crate) fn decode_units(
                     &civ_ids,
                 )?);
             }
-            __comprehension_result_1247
+            __comprehension_result_1284
         })
         .iter()
         .cloned()
@@ -2731,10 +2731,10 @@ pub(crate) fn decode_units(
                 prerequisite: reference(row, "requiredTech", technologies)?,
                 upgrade_to: successor,
                 required_resources: ({
-                    let mut __comprehension_result_1249: Vec<i64> = Vec::new();
-                    let __comprehension_source_1248 = (strings(row, "requiredResources")?);
-                    for name in __comprehension_source_1248.iter().cloned() {
-                        __comprehension_result_1249.push(reference(
+                    let mut __comprehension_result_1286: Vec<i64> = Vec::new();
+                    let __comprehension_source_1285 = (strings(row, "requiredResources")?);
+                    for name in __comprehension_source_1285.into_iter() {
+                        __comprehension_result_1286.push(reference(
                             &([(
                                 "resource".to_string(),
                                 serde_json::Value::from(name.clone()),
@@ -2745,7 +2745,7 @@ pub(crate) fn decode_units(
                             resources,
                         )?);
                     }
-                    __comprehension_result_1249
+                    __comprehension_result_1286
                 })
                 .iter()
                 .cloned()
@@ -2772,24 +2772,24 @@ pub(crate) fn decode_units(
                 air_defense: 0i64,
                 animation_name: text(&animation, "defaultName", "")?,
                 animation_variants: ({
-                    let mut __comprehension_result_1251: Vec<(String, String)> = Vec::new();
-                    let __comprehension_source_1250 = (variants.clone());
-                    for key in __comprehension_source_1250.keys().cloned() {
-                        __comprehension_result_1251.push((key.clone(), text(&variants, &key, "")?));
+                    let mut __comprehension_result_1288: Vec<(String, String)> = Vec::new();
+                    let __comprehension_source_1287 = (variants.clone());
+                    for key in __comprehension_source_1287.keys().cloned() {
+                        __comprehension_result_1288.push((key.clone(), text(&variants, &key, "")?));
                     }
-                    __comprehension_result_1251
+                    __comprehension_result_1288
                 })
                 .iter()
                 .cloned()
                 .collect::<Vec<_>>(),
                 icon_variants: ({
-                    let mut __comprehension_result_1253: Vec<(String, i64)> = Vec::new();
-                    let __comprehension_source_1252 = (icons.clone());
-                    for key in __comprehension_source_1252.keys().cloned() {
-                        __comprehension_result_1253
+                    let mut __comprehension_result_1290: Vec<(String, i64)> = Vec::new();
+                    let __comprehension_source_1289 = (icons.clone());
+                    for key in __comprehension_source_1289.keys().cloned() {
+                        __comprehension_result_1290
                             .push((key.clone(), integer(&icons, &key, 0i64)?));
                     }
-                    __comprehension_result_1253
+                    __comprehension_result_1290
                 })
                 .iter()
                 .cloned()
@@ -2960,14 +2960,14 @@ pub(crate) fn decode_buildings(
                 let mut key: String = (&({
                     let __separator = &(String::new());
                     (&({
-                        let mut __comprehension_result_1255: Vec<String> = Vec::new();
-                        let __comprehension_source_1254 = ((flag.clone())
+                        let mut __comprehension_result_1292: Vec<String> = Vec::new();
+                        let __comprehension_source_1291 = ((flag.clone())
                             .chars()
                             .enumerate()
                             .map(|(__index, __value)| (__index as i64 + 0i64, __value.to_string()))
                             .collect::<Vec<_>>());
-                        for (index, char) in __comprehension_source_1254.iter().cloned() {
-                            __comprehension_result_1255.push(
+                        for (index, char) in __comprehension_source_1291.into_iter() {
+                            __comprehension_result_1292.push(
                                 (if ((index > 0i64) && {
                                     let __compare_0 = "A".to_string();
                                     let __compare_1 = char.clone();
@@ -2984,77 +2984,77 @@ pub(crate) fn decode_buildings(
                                 }),
                             );
                         }
-                        __comprehension_result_1255
+                        __comprehension_result_1292
                     }))
                         .join(__separator)
                 }))
                     .to_uppercase();
                 let mut effect: Option<i64> = ((*aliases).clone()).get(&(flag.clone())).cloned();
                 if ((effect).is_none()
-                    && !((key.clone()) == "SCIENTIFIC"
-                        || (key.clone()) == "SMALL_WONDER"
-                        || (key.clone()) == "INCREASES_FOOD_IN_WATER"
-                        || (key.clone()) == "BUILD_SPACESHIP_PARTS"
-                        || (key.clone()) == "PLUS50_PERCENT_RESEARCH"
-                        || (key.clone()) == "REDUCED_WAR_WEARINESS"
-                        || (key.clone()) == "ALLOWS_LARGER_ARMIES"
-                        || (key.clone()) == "ALLOWS_CITY_SIZE2"
-                        || (key.clone()) == "COASTAL_INSTALLATION"
-                        || (key.clone()) == "COMMERCIAL"
-                        || (key.clone()) == "FORBIDDEN_PALACE"
-                        || (key.clone()) == "REDUCES_CORRUPTION"
+                    && !((key.clone()) == "CAN_MELTDOWN"
+                        || (key.clone()) == "INCREASES_SHIELDS_IN_WATER"
                         || (key.clone()) == "DOUBLES_CITY_GROWTH_RATE"
-                        || (key.clone()) == "INDUSTRIOUS"
-                        || (key.clone()) == "AGRICULTURAL"
-                        || (key.clone()) == "ALLOWS_BUILD_ARMY"
-                        || (key.clone()) == "TREASURY_EARNS_INTEREST"
-                        || (key.clone()) == "REQUIRES_ELITE_SHIP"
-                        || (key.clone()) == "INCREASES_LEADER_CHANCE"
-                        || (key.clone()) == "ALLOWS_WATER_TRADE"
-                        || (key.clone()) == "ALLOW_DIPLOMATIC_VICTORY"
-                        || (key.clone()) == "CONTINENTAL_MOOD_EFFECTS"
-                        || (key.clone()) == "ALLOWS_ENEMY_TERRITORY_HEALING"
-                        || (key.clone()) == "CENTER_OF_EMPIRE"
                         || (key.clone()) == "VETERAN_SEA_UNITS"
                         || (key.clone()) == "VETERAN_GROUND_UNITS"
-                        || (key.clone()) == "DOUBLE_CITY_GROWTH"
-                        || (key.clone()) == "MUST_BE_NEAR_WATER"
-                        || (key.clone()) == "ALLOWS_NUCLEAR_WEAPONS"
-                        || (key.clone()) == "INCREASES_LUXURY_TRADE"
-                        || (key.clone()) == "RESISTANT_TO_BRIBERY"
-                        || (key.clone()) == "REPLACES_OTHER_BUILDINGS"
-                        || (key.clone()) == "ALLOWS_AIR_TRADE"
-                        || (key.clone()) == "GOODS_MUST_BE_IN_CITY_RADIUS"
-                        || (key.clone()) == "SAFE_SEA_TRAVEL"
-                        || (key.clone()) == "MILITARISTIC"
-                        || (key.clone()) == "EXPANSIONIST"
-                        || (key.clone()) == "GAIN_ANY_TECH_KNOWN_BY_TWO_CIVS"
-                        || (key.clone()) == "DOUBLE_COMBAT_VS_BARBARIANS"
-                        || (key.clone()) == "REQUIRES_VICTORIOUS_ARMY"
-                        || (key.clone()) == "DOUBLES_RESEARCH_OUTPUT"
-                        || (key.clone()) == "REDUCES_BUILDING_POLLUTION"
-                        || (key.clone()) == "INCREASES_TRADE_IN_WATER"
-                        || (key.clone()) == "REMOVES_POPULATION_POLLUTION"
-                        || (key.clone()) == "REDUCES_WAR_WEARINESS"
-                        || (key.clone()) == "INCREASED_SHIP_MOVEMENT"
-                        || (key.clone()) == "DECREASES_MISSILE_SUCCESS"
-                        || (key.clone()) == "WONDER"
-                        || (key.clone()) == "PAYS_TRADE_MAINTENANCE"
-                        || (key.clone()) == "TOURIST_ATTRACTION"
-                        || (key.clone()) == "INCREASES_SHIELDS_IN_WATER"
-                        || (key.clone()) == "ALLOWS_CITY_SIZE3"
                         || (key.clone()) == "RELIGIOUS"
-                        || (key.clone()) == "INCREASED_TRADE"
-                        || (key.clone()) == "ALLOWS_SPY_MISSIONS"
+                        || (key.clone()) == "GAIN_ANY_TECH_KNOWN_BY_TWO_CIVS"
                         || (key.clone()) == "TWO_FREE_ADVANCES"
-                        || (key.clone()) == "PLUS50_PERCENT_LUXURY"
-                        || (key.clone()) == "CHEAPER_UPGRADES"
-                        || (key.clone()) == "VETERAN_AIR_UNITS"
-                        || (key.clone()) == "TOWNS_ONLY"
+                        || (key.clone()) == "INCREASES_LEADER_CHANCE"
+                        || (key.clone()) == "CONTINENTAL_MOOD_EFFECTS"
+                        || (key.clone()) == "TREASURY_EARNS_INTEREST"
+                        || (key.clone()) == "ALLOWS_ENEMY_TERRITORY_HEALING"
+                        || (key.clone()) == "DOUBLE_COMBAT_VS_BARBARIANS"
+                        || (key.clone()) == "MUST_BE_NEAR_WATER"
                         || (key.clone()) == "SEAFARING"
-                        || (key.clone()) == "CAN_MELTDOWN"
+                        || (key.clone()) == "INCREASED_SHIP_MOVEMENT"
+                        || (key.clone()) == "AGRICULTURAL"
+                        || (key.clone()) == "CHEAPER_UPGRADES"
+                        || (key.clone()) == "DOUBLE_CITY_GROWTH"
+                        || (key.clone()) == "MUST_BE_NEAR_RIVER"
+                        || (key.clone()) == "GOODS_MUST_BE_IN_CITY_RADIUS"
+                        || (key.clone()) == "MILITARISTIC"
+                        || (key.clone()) == "ALLOWS_WATER_TRADE"
+                        || (key.clone()) == "INCREASES_TRADE_IN_WATER"
+                        || (key.clone()) == "SMALL_WONDER"
+                        || (key.clone()) == "ALLOWS_BUILD_ARMY"
+                        || (key.clone()) == "ALLOWS_NUCLEAR_WEAPONS"
+                        || (key.clone()) == "DECREASES_MISSILE_SUCCESS"
+                        || (key.clone()) == "INCREASED_TRADE"
+                        || (key.clone()) == "TOWNS_ONLY"
+                        || (key.clone()) == "ALLOWS_AIR_TRADE"
+                        || (key.clone()) == "DOUBLES_RESEARCH_OUTPUT"
+                        || (key.clone()) == "SCIENTIFIC"
+                        || (key.clone()) == "COMMERCIAL"
+                        || (key.clone()) == "REDUCES_BUILDING_POLLUTION"
+                        || (key.clone()) == "RESISTANT_TO_BRIBERY"
+                        || (key.clone()) == "COASTAL_INSTALLATION"
+                        || (key.clone()) == "PLUS50_PERCENT_RESEARCH"
+                        || (key.clone()) == "INCREASES_FOOD_IN_WATER"
+                        || (key.clone()) == "REQUIRES_ELITE_SHIP"
+                        || (key.clone()) == "PAYS_TRADE_MAINTENANCE"
+                        || (key.clone()) == "BUILD_SPACESHIP_PARTS"
+                        || (key.clone()) == "ALLOW_DIPLOMATIC_VICTORY"
+                        || (key.clone()) == "REDUCES_CORRUPTION"
+                        || (key.clone()) == "TOURIST_ATTRACTION"
+                        || (key.clone()) == "REQUIRES_VICTORIOUS_ARMY"
+                        || (key.clone()) == "REDUCED_WAR_WEARINESS"
                         || (key.clone()) == "PLUS50_PERCENT_COMMERCE"
-                        || (key.clone()) == "MUST_BE_NEAR_RIVER"))
+                        || (key.clone()) == "PLUS50_PERCENT_LUXURY"
+                        || (key.clone()) == "VETERAN_AIR_UNITS"
+                        || (key.clone()) == "ALLOWS_SPY_MISSIONS"
+                        || (key.clone()) == "CENTER_OF_EMPIRE"
+                        || (key.clone()) == "INCREASES_LUXURY_TRADE"
+                        || (key.clone()) == "ALLOWS_CITY_SIZE2"
+                        || (key.clone()) == "WONDER"
+                        || (key.clone()) == "SAFE_SEA_TRAVEL"
+                        || (key.clone()) == "EXPANSIONIST"
+                        || (key.clone()) == "INDUSTRIOUS"
+                        || (key.clone()) == "REMOVES_POPULATION_POLLUTION"
+                        || (key.clone()) == "ALLOWS_LARGER_ARMIES"
+                        || (key.clone()) == "ALLOWS_CITY_SIZE3"
+                        || (key.clone()) == "REPLACES_OTHER_BUILDINGS"
+                        || (key.clone()) == "FORBIDDEN_PALACE"
+                        || (key.clone()) == "REDUCES_WAR_WEARINESS"))
                 {
                     return Err({
                         let __separator = &(String::new());
@@ -3190,10 +3190,10 @@ pub(crate) fn decode_buildings(
             effects = (effects | 8796093022208i64);
         }
         let mut required: Vec<i64> = ({
-            let mut __comprehension_result_1257: Vec<i64> = Vec::new();
-            let __comprehension_source_1256 = (strings(&row, "requiredResources")?);
-            for name in __comprehension_source_1256.iter().cloned() {
-                __comprehension_result_1257.push(reference(
+            let mut __comprehension_result_1294: Vec<i64> = Vec::new();
+            let __comprehension_source_1293 = (strings(&row, "requiredResources")?);
+            for name in __comprehension_source_1293.into_iter() {
+                __comprehension_result_1294.push(reference(
                     &([(
                         "resource".to_string(),
                         serde_json::Value::from(name.clone()),
@@ -3204,7 +3204,7 @@ pub(crate) fn decode_buildings(
                     resources,
                 )?);
             }
-            __comprehension_result_1257
+            __comprehension_result_1294
         })
         .iter()
         .cloned()
@@ -3725,17 +3725,17 @@ pub(crate) fn decode_global_rules(
     let mut difficulty: indexmap::IndexMap<String, i64> =
         identifiers(&(records(root, "difficulties")?), "name")?;
     let mut bonuses: indexmap::IndexMap<String, i64> = {
-        let mut __comprehension_result_1259: indexmap::IndexMap<String, i64> =
+        let mut __comprehension_result_1296: indexmap::IndexMap<String, i64> =
             indexmap::IndexMap::new();
-        let __comprehension_source_1258 = (records(root, "strengthBonuses")?);
-        for row in __comprehension_source_1258.iter().cloned() {
+        let __comprehension_source_1295 = (records(root, "strengthBonuses")?);
+        for row in __comprehension_source_1295.into_iter() {
             {
                 let (__key, __value) =
                     (text(&row, "description", "")?, percentage(&row, "amount")?);
-                __comprehension_result_1259.insert(__key, __value);
+                __comprehension_result_1296.insert(__key, __value);
             }
         }
-        __comprehension_result_1259
+        __comprehension_result_1296
     };
     let mut camp_gold: i64 = integer(&rules, "barbarianCampGold", 25i64)?;
     if (camp_gold < 0i64) {
@@ -3993,16 +3993,16 @@ pub(crate) fn decode_standalone_scenario(
     let mut tech_ids: indexmap::IndexMap<String, i64> =
         identifiers(&(records(root, "techs")?), "id")?;
     let mut groups: indexmap::IndexMap<String, i64> = {
-        let mut __comprehension_result_1261: indexmap::IndexMap<String, i64> =
+        let mut __comprehension_result_1298: indexmap::IndexMap<String, i64> =
             indexmap::IndexMap::new();
-        let __comprehension_source_1260 = (records(root, "cultureGroups")?);
-        for row in __comprehension_source_1260.iter().cloned() {
+        let __comprehension_source_1297 = (records(root, "cultureGroups")?);
+        for row in __comprehension_source_1297.into_iter() {
             {
                 let (__key, __value) = (text(&row, "name", "")?, integer(&row, "index", 0i64)?);
-                __comprehension_result_1261.insert(__key, __value);
+                __comprehension_result_1298.insert(__key, __value);
             }
         }
-        __comprehension_result_1261
+        __comprehension_result_1298
     };
     let mut civilizations: Vec<crate::openciv3::scenario_model::Civilization> = vec![];
     let mut portraits: indexmap::IndexMap<String, String> =
@@ -4059,10 +4059,10 @@ pub(crate) fn decode_standalone_scenario(
                 primary_color: integer(&row, "primaryColorIndex", 0i64)?,
                 secondary_color: integer(&row, "secondaryColorIndex", 0i64)?,
                 starting_techs: ({
-                    let mut __comprehension_result_1263: Vec<i64> = Vec::new();
-                    let __comprehension_source_1262 = (strings(&row, "startingTechs")?);
-                    for key in __comprehension_source_1262.iter().cloned() {
-                        __comprehension_result_1263.push(reference(
+                    let mut __comprehension_result_1300: Vec<i64> = Vec::new();
+                    let __comprehension_source_1299 = (strings(&row, "startingTechs")?);
+                    for key in __comprehension_source_1299.into_iter() {
+                        __comprehension_result_1300.push(reference(
                             &([("tech".to_string(), serde_json::Value::from(key.clone()))]
                                 .into_iter()
                                 .collect::<indexmap::IndexMap<_, _>>()),
@@ -4070,18 +4070,18 @@ pub(crate) fn decode_standalone_scenario(
                             &tech_ids,
                         )?);
                     }
-                    __comprehension_result_1263
+                    __comprehension_result_1300
                 })
                 .iter()
                 .cloned()
                 .collect::<Vec<_>>(),
                 traits: ({
-                    let mut __comprehension_result_1265: Vec<String> = Vec::new();
-                    let __comprehension_source_1264 = (strings(&row, "traits")?);
-                    for item in __comprehension_source_1264.iter().cloned() {
-                        __comprehension_result_1265.push(rt::string_capitalize(&item));
+                    let mut __comprehension_result_1302: Vec<String> = Vec::new();
+                    let __comprehension_source_1301 = (strings(&row, "traits")?);
+                    for item in __comprehension_source_1301.into_iter() {
+                        __comprehension_result_1302.push(rt::string_capitalize(&item));
                     }
-                    __comprehension_result_1265
+                    __comprehension_result_1302
                 })
                 .iter()
                 .cloned()
@@ -4110,12 +4110,12 @@ pub(crate) fn decode_standalone_scenario(
             .cloned()
             .collect::<Vec<_>>();
     let mut allowed: Vec<i64> = ({
-        let mut __comprehension_result_1267: Vec<i64> = Vec::new();
-        let __comprehension_source_1266 = (playable.clone());
-        for civ in __comprehension_source_1266.iter().cloned() {
-            __comprehension_result_1267.push((civ).index);
+        let mut __comprehension_result_1304: Vec<i64> = Vec::new();
+        let __comprehension_source_1303 = (&playable);
+        for civ in __comprehension_source_1303.iter() {
+            __comprehension_result_1304.push((civ).index);
         }
-        __comprehension_result_1267
+        __comprehension_result_1304
     })
     .iter()
     .cloned()
@@ -4159,8 +4159,8 @@ pub(crate) fn decode_standalone_scenario(
             return Err("Expected two time scale arrays".to_string().into());
         }
         time_scale = ({
-            let mut __comprehension_result_1269: Vec<(i64, i64)> = Vec::new();
-            let __comprehension_source_1268 = ({
+            let mut __comprehension_result_1306: Vec<(i64, i64)> = Vec::new();
+            let __comprehension_source_1305 = ({
                 let __left = rt::json_array(&(rt::json_index(&scale, 0i64)?))?;
                 let __right = rt::json_array(&(rt::json_index(&scale, 1i64)?))?;
                 if true && __left.len() != __right.len() {
@@ -4175,8 +4175,8 @@ pub(crate) fn decode_standalone_scenario(
                 }
                 __result
             });
-            for (duration, step) in __comprehension_source_1268.iter().cloned() {
-                __comprehension_result_1269.push((
+            for (duration, step) in __comprehension_source_1305.into_iter() {
+                __comprehension_result_1306.push((
                     integer(
                         &([("duration".to_string(), duration.clone())]
                             .into_iter()
@@ -4193,18 +4193,18 @@ pub(crate) fn decode_standalone_scenario(
                     )?,
                 ));
             }
-            __comprehension_result_1269
+            __comprehension_result_1306
         })
         .iter()
         .cloned()
         .collect::<Vec<_>>();
     }
     let mut base_unit: String = (&(text(&time, "baseUnit", "years")?)).to_uppercase();
-    if !((base_unit.clone()) == "DAYS"
-        || (base_unit.clone()) == "WEEKS"
+    if !((base_unit.clone()) == "WEEKS"
+        || (base_unit.clone()) == "DAYS"
+        || (base_unit.clone()) == "YEARS"
         || (base_unit.clone()) == "HOURS"
-        || (base_unit.clone()) == "MONTHS"
-        || (base_unit.clone()) == "YEARS")
+        || (base_unit.clone()) == "MONTHS")
     {
         return Err({
             let __separator = &(String::new());

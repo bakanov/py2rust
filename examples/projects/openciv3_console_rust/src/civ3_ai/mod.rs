@@ -21,6 +21,6 @@ pub(crate) mod strategic_ai;
 pub(crate) mod worker_ai;
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct interfaces__TurnDecisionEngine {
-    pub(crate) pending_trade: Option<crate::civ3_ai::civilization_ai::AITradePause>,
+pub struct interfaces__TurnDecisionEngine {
+    pub pending_trade: Option<crate::civ3_ai::civilization_ai::AITradePause>,
 }

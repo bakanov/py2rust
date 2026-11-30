@@ -1,10 +1,10 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct Record {
-    pub(crate) data: Vec<u8>,
-    pub(crate) section: String,
-    pub(crate) encoding: String,
+pub struct Record {
+    pub data: Vec<u8>,
+    pub section: String,
+    pub encoding: String,
 }
 
 // Python: openciv3/binary.py:11

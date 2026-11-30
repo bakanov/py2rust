@@ -1,9 +1,9 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct AirBase {
-    pub(crate) name: String,
-    pub(crate) carrier: Option<i64>,
+pub struct AirBase {
+    pub name: String,
+    pub carrier: Option<i64>,
 }
 
 // Python: openciv3/air_missions.py:22
@@ -36,26 +36,29 @@ pub(crate) fn rebase_destination(
         rt::at(&(&(&(game).scenario).rules).units, (unit).prototype)?;
     if (crate::strategy::grid::distance(
         &({
-            let __structural_value = (game).world.clone();
+            let __structural_value = &(game).world;
             crate::strategy::grid::DistanceMap {
-                width: (__structural_value).width.clone(),
-                height: (__structural_value).height.clone(),
-                wrap_x: (__structural_value).wrap_x.clone(),
-                wrap_y: (__structural_value).wrap_y.clone(),
+                width: (__structural_value).width,
+                height: (__structural_value).height,
+                wrap_x: (__structural_value).wrap_x,
+                wrap_y: (__structural_value).wrap_y,
             }
         }),
         &({
-            let __structural_value = (*(origin).as_ref().ok_or("expected a value")?).clone();
-            crate::strategy::grid::GridPoint {
-                x: (__structural_value).x.clone(),
-                y: (__structural_value).y.clone(),
+            let __structural_optional = origin;
+            {
+                let __structural_value = __structural_optional.ok_or("expected a value")?;
+                crate::strategy::grid::GridPoint {
+                    x: (__structural_value).x,
+                    y: (__structural_value).y,
+                }
             }
         }),
         &({
-            let __structural_value = (*tile).clone();
+            let __structural_value = tile;
             crate::strategy::grid::GridPoint {
-                x: (__structural_value).x.clone(),
-                y: (__structural_value).y.clone(),
+                x: (__structural_value).x,
+                y: (__structural_value).y,
             }
         }),
     )? > (3i64)
@@ -65,15 +68,15 @@ pub(crate) fn rebase_destination(
         return Ok(None);
     }
     let mut city: Option<crate::openciv3::cities::City> = {
-        let __find_source_56 = (game).cities.clone();
-        let mut __find_result_56: Option<crate::openciv3::cities::City> = None;
-        for city in __find_source_56.iter().cloned() {
+        let __find_source_61 = &(game).cities;
+        let mut __find_result_61: Option<crate::openciv3::cities::City> = None;
+        for city in __find_source_61.iter() {
             if (((city).x, (city).y) == point.clone()) {
-                __find_result_56 = Some(city.clone());
+                __find_result_61 = Some((*city).clone());
                 break;
             }
         }
-        __find_result_56
+        __find_result_61
     };
     if (city).is_some() {
         return Ok(
@@ -102,22 +105,22 @@ pub(crate) fn rebase_destination(
         return Ok(None);
     }
     let mut occupants: Vec<crate::openciv3::units::Unit> = {
-        let mut __comprehension_result_58: Vec<crate::openciv3::units::Unit> = Vec::new();
-        let __comprehension_source_57 = ((game).units.clone());
-        for other in __comprehension_source_57.iter().cloned() {
+        let mut __comprehension_result_63: Vec<crate::openciv3::units::Unit> = Vec::new();
+        let __comprehension_source_62 = (&(game).units);
+        for other in __comprehension_source_62.iter() {
             if ((((other).x, (other).y) == point.clone()) && ((other).hit_points > 0i64)) {
-                __comprehension_result_58.push(other.clone());
+                __comprehension_result_63.push((*other).clone());
             }
         }
-        __comprehension_result_58
+        __comprehension_result_63
     };
     if ({
-        let mut __comprehension_result_60: Vec<bool> = Vec::new();
-        let __comprehension_source_59 = (occupants.clone());
-        for other in __comprehension_source_59.iter().cloned() {
-            __comprehension_result_60.push(((other).owner != (unit).owner));
+        let mut __comprehension_result_65: Vec<bool> = Vec::new();
+        let __comprehension_source_64 = (&occupants);
+        for other in __comprehension_source_64.iter() {
+            __comprehension_result_65.push(((other).owner != (unit).owner));
         }
-        __comprehension_result_60
+        __comprehension_result_65
     })
     .into_iter()
     .any(|__value| __value)
@@ -126,15 +129,15 @@ pub(crate) fn rebase_destination(
     }
     let mut claim: Option<i64> = ((game).ownership.clone()).get(&(point)).cloned();
     let mut territory: Option<i64> = {
-        let __find_source_61 = (game).cities.clone();
-        let mut __find_result_61: Option<i64> = None;
-        for city in __find_source_61.iter().cloned() {
+        let __find_source_66 = &(game).cities;
+        let mut __find_result_66: Option<i64> = None;
+        for city in __find_source_66.iter() {
             if (Some((city).id) == claim.clone()) {
-                __find_result_61 = Some((city).owner);
+                __find_result_66 = Some((city).owner);
                 break;
             }
         }
-        __find_result_61
+        __find_result_66
     };
     let mut field_owner: Option<i64> = (if (&(tile).installation_owner).is_some() {
         (tile).installation_owner.clone()
@@ -153,12 +156,12 @@ pub(crate) fn rebase_destination(
         }));
     }
     if ({
-        let mut __comprehension_result_63: Vec<bool> = Vec::new();
-        let __comprehension_source_62 = ((game).units.clone());
-        for other in __comprehension_source_62.iter().cloned() {
-            __comprehension_result_63.push(((other).transported_by.clone() == Some((unit).id)));
+        let mut __comprehension_result_68: Vec<bool> = Vec::new();
+        let __comprehension_source_67 = (&(game).units);
+        for other in __comprehension_source_67.iter() {
+            __comprehension_result_68.push(((other).transported_by.clone() == Some((unit).id)));
         }
-        __comprehension_result_63
+        __comprehension_result_68
     })
     .into_iter()
     .any(|__value| __value)
@@ -240,23 +243,23 @@ pub(crate) fn rebase_aircraft(
     .is_some();
     unit.movement_remaining = 0.0f64;
     game.visibility = {
-        let __call_64_0 = &(game).world;
-        let __call_64_1 = &(game).cities;
-        let __call_64_2 = &(game).units;
-        let __call_64_3 = &(&(game).scenario).rules;
-        let __call_64_4 = &(game).ownership;
-        let __call_64_5 = (game).visibility.clone();
-        let __call_64_6 = &(Some((unit).owner));
-        let __call_64_default_6 = None;
+        let __call_69_0 = &(game).world;
+        let __call_69_1 = &(game).cities;
+        let __call_69_2 = &(game).units;
+        let __call_69_3 = &(&(game).scenario).rules;
+        let __call_69_4 = &(game).ownership;
+        let __call_69_5 = (game).visibility.clone();
+        let __call_69_6 = &(Some((unit).owner));
+        let __call_69_default_6 = None;
         crate::openciv3::visibility::update_visibility(
-            __call_64_0,
-            __call_64_1,
-            __call_64_2,
-            __call_64_3,
-            __call_64_4,
-            __call_64_5,
-            __call_64_default_6,
-            __call_64_6,
+            __call_69_0,
+            __call_69_1,
+            __call_69_2,
+            __call_69_3,
+            __call_69_4,
+            __call_69_5,
+            __call_69_default_6,
+            __call_69_6,
         )
     }?;
     Ok((*(base).as_ref().ok_or("expected a value")?).clone())

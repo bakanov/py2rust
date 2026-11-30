@@ -45,17 +45,17 @@ pub(crate) fn select_most_expensive(
         let (mut index, mut unit): (i64, crate::openciv3::unit_rules::UnitPrototype) =
             for_target_26_4;
         if {
-            let __call_1164_0 = game;
-            let __call_1164_1 = city;
-            let __call_1164_2 = index;
-            let __call_1164_3 = Some(network.clone());
-            let __call_1164_default_3 = None;
+            let __call_1201_0 = game;
+            let __call_1201_1 = city;
+            let __call_1201_2 = index;
+            let __call_1201_3 = Some(network.clone());
+            let __call_1201_default_3 = None;
             crate::openciv3::production_eligibility::can_train(
-                __call_1164_0,
-                __call_1164_1,
-                __call_1164_2,
-                __call_1164_default_3,
-                __call_1164_3,
+                __call_1201_0,
+                __call_1201_1,
+                __call_1201_2,
+                __call_1201_default_3,
+                __call_1201_3,
             )
         }? {
             let mut cost: i64 =
@@ -74,17 +74,17 @@ pub(crate) fn select_most_expensive(
         let (mut index, mut building): (i64, crate::openciv3::building_rules::Building) =
             for_target_31_4;
         if {
-            let __call_1165_0 = game;
-            let __call_1165_1 = city;
-            let __call_1165_2 = index;
-            let __call_1165_3 = Some(network.clone());
-            let __call_1165_4 = Some(hydro.clone());
+            let __call_1202_0 = game;
+            let __call_1202_1 = city;
+            let __call_1202_2 = index;
+            let __call_1202_3 = Some(network.clone());
+            let __call_1202_4 = Some(hydro.clone());
             crate::openciv3::production_eligibility::can_build(
-                __call_1165_0,
-                __call_1165_1,
-                __call_1165_2,
-                __call_1165_3,
-                __call_1165_4,
+                __call_1202_0,
+                __call_1202_1,
+                __call_1202_2,
+                __call_1202_3,
+                __call_1202_4,
             )
         }? {
             let mut cost: i64 =
@@ -139,7 +139,7 @@ pub(crate) fn advance_building_production(
 ) -> rt::Result<Option<crate::openciv3::cities::CityBuilding>> {
     let mut rules: crate::openciv3::rules::RuleCatalog = (&(game).scenario).rules.clone();
     crate::openciv3::cities::City__validate_production(
-        &(city.clone()),
+        &city,
         ((&(rules).units).len() as i64),
         ((&(rules).buildings).len() as i64),
     )?;
@@ -161,27 +161,27 @@ pub(crate) fn advance_building_production(
     let mut unavailable: bool = false;
     if ((building).spaceship_part >= 0i64) {
         unavailable = !({
-            let __call_1166_0 = &game;
-            let __call_1166_1 = &city;
-            let __call_1166_2 = (*(index.clone()).as_ref().ok_or("expected a value")?).clone();
-            let __call_1166_3 = (*hydro).clone();
-            let __call_1166_default_3 = None;
+            let __call_1203_0 = &game;
+            let __call_1203_1 = &city;
+            let __call_1203_2 = (*(index.clone()).as_ref().ok_or("expected a value")?).clone();
+            let __call_1203_3 = (*hydro).clone();
+            let __call_1203_default_3 = None;
             crate::openciv3::production_eligibility::can_build(
-                __call_1166_0,
-                __call_1166_1,
-                __call_1166_2,
-                __call_1166_default_3,
-                __call_1166_3,
+                __call_1203_0,
+                __call_1203_1,
+                __call_1203_2,
+                __call_1203_default_3,
+                __call_1203_3,
             )
         }?);
     } else {
         unavailable = (({
-            let mut __comprehension_result_1168: Vec<bool> = Vec::new();
-            let __comprehension_source_1167 = ((city).buildings.clone());
-            for item in __comprehension_source_1167.iter().cloned() {
-                __comprehension_result_1168.push((Some((item).building) == index.clone()));
+            let mut __comprehension_result_1205: Vec<bool> = Vec::new();
+            let __comprehension_source_1204 = (&(city).buildings);
+            for item in __comprehension_source_1204.iter() {
+                __comprehension_result_1205.push((Some((item).building) == index.clone()));
             }
-            __comprehension_result_1168
+            __comprehension_result_1205
         })
         .into_iter()
         .any(|__value| __value)
@@ -232,15 +232,15 @@ pub(crate) fn advance_building_production(
     let mut destination: crate::openciv3::cities::City = city.clone();
     if ((building).spaceship_part >= 0i64) {
         destination = {
-            let __find_source_1169 = (game).cities.clone();
-            let mut __find_result_1169: crate::openciv3::cities::City = city.clone();
-            for other in __find_source_1169.iter().cloned() {
+            let __find_source_1206 = &(game).cities;
+            let mut __find_result_1206: crate::openciv3::cities::City = city.clone();
+            for other in __find_source_1206.iter() {
                 if (((other).owner == (city).owner) && (other).capital) {
-                    __find_result_1169 = other.clone();
+                    __find_result_1206 = (*other).clone();
                     break;
                 }
             }
-            __find_result_1169
+            __find_result_1206
         };
     }
     ((destination).buildings).push(completed.clone());
@@ -426,14 +426,17 @@ pub(crate) fn create_city_unit(
 /// Returns the completed unit for the future turn controller to notify the UI
 /// and choose the next production target. It leaves that selection unchanged.
 // Python: openciv3/city_production.py:117
-pub(crate) fn advance_unit_production(
+pub(crate) fn advance_unit_production_state(
     game: &crate::openciv3::game_state::GameState,
     mut city: crate::openciv3::cities::City,
     mut corruption: f64,
     hydro: &Option<crate::openciv3::hydrology::Hydrology>,
-) -> rt::Result<Option<crate::openciv3::units::Unit>> {
+) -> rt::Result<(
+    crate::openciv3::cities::City,
+    Option<crate::openciv3::units::Unit>,
+)> {
     crate::openciv3::cities::City__validate_production(
-        &(city.clone()),
+        &city,
         ((&(&(&(game).scenario).rules).units).len() as i64),
         ((&(&(&(game).scenario).rules).buildings).len() as i64),
     )?;
@@ -471,7 +474,7 @@ pub(crate) fn advance_unit_production(
                 .ok_or("expected a value")?)
             .clone(),
         );
-        return Ok(None);
+        return Ok((city, None));
     }
     let mut unit: crate::openciv3::units::Unit = create_city_unit(
         (*game).clone(),
@@ -497,5 +500,19 @@ pub(crate) fn advance_unit_production(
             ((city).residents.clone()).drain(__start..__stop);
         }
     }
-    Ok(Some(unit))
+    Ok((city, Some(unit)))
+}
+
+// Python: openciv3/city_production.py:145
+pub(crate) fn advance_unit_production(
+    game: &crate::openciv3::game_state::GameState,
+    city: &crate::openciv3::cities::City,
+    mut corruption: f64,
+    hydro: &Option<crate::openciv3::hydrology::Hydrology>,
+) -> rt::Result<Option<crate::openciv3::units::Unit>> {
+    let (_, mut unit): (
+        crate::openciv3::cities::City,
+        Option<crate::openciv3::units::Unit>,
+    ) = advance_unit_production_state(game, (*city).clone(), corruption, hydro)?;
+    Ok(unit)
 }

@@ -502,3 +502,18 @@ exception-path explanations. It does not extend the alias/escape proof.
 The extraction passed 32 selected tests. Captured Rust and diagnostics for the
 move/copy/materialization/cleanup example are unchanged. This is organizational
 work, with no claimed allocation or throughput improvement.
+
+
+## Structural projections and owned temporary iteration
+
+Structural record conversions reuse simple name/attribute places by reference instead of cloning the source record. Scalar fields are copied directly; string, container and record fields retain their required clones. Optional structural sources are bound for the conversion block, including computed optionals whose temporary lifetime must cover field projection. Complex expressions retain conservative lowering. Structural list conversion borrows its source and materializes only destination items.
+
+Comprehensions and filtered `next(...)` consume owned temporary sources for move-safe item types instead of cloning every item from a fresh snapshot. Stable simple source places can instead be borrowed when the target, conditions and result have no unproven effects. Targets borrow only when their writes permit it and still materialize at owned boundaries. Dictionary-key iteration and unproven sources retain conservative representations. These decisions do not broaden alias, mutable-borrow or returned-view support.
+
+The typed nonmutation proof also covers value-only record layouts, optional and union values, field reads, constructors and absolute-value calls. Resource-containing records, stores, callbacks and unknown calls remain barriers. Optional record arguments borrow through read-only callee ABIs. Liveness-approved structural and optional sources can move their fields instead of cloning them.
+
+`structural-source-copy` and `optional-unwrap-copy` expose conservative conversions through the same scoped diagnostics used by the existing ownership and iteration checks. Borrowed, moved, computed and materialized conversions remain distinct decisions.
+
+Focused checks cover source use after conversion, required heap-field clones, optional temporaries, computed and retained sources, last-use moves, unknown-effect fallbacks and Python/native behavior. Twenty-nine final focused tests and the limited 001, 006, 032, 094 and 120 corpus selection pass. The optimized OpenCiv3 campaign also matches the original compiler's native output on the same source. Regeneration reduced clone calls from 5,446 to 4,460 and `.iter().cloned()` calls from 758 to 86. These are emitted-source counts, not a throughput measurement.
+
+`tools/assess_ownership.py` builds the scalar structural/iteration probe against two compiler packages with an allocator-instrumented harness. Over 1,000 iterations, the original compiler made 6,000 allocations totaling 200,000 bytes; the optimized compiler made 3,000 allocations totaling 104,000 bytes. This is a 50% reduction in allocation count and a 48% reduction in allocated bytes for the targeted operations. Peak RSS was effectively unchanged. The measurement is specific to the probe and does not establish whole-application speed or memory improvements.

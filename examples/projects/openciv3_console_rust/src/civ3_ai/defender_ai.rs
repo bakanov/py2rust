@@ -1,15 +1,16 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct DefensePlan {
-    pub(crate) path: crate::openciv3::pathfinding::UnitPath,
-    pub(crate) city: Option<i64>,
+pub struct DefensePlan {
+    pub path: crate::openciv3::pathfinding::UnitPath,
+    pub city: Option<i64>,
 }
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct DefenseStep {
-    pub(crate) plan: Option<DefensePlan>,
-    pub(crate) movement: Option<crate::openciv3::unit_movement::MoveResult>,
+pub struct DefenseStep {
+    pub plan: Option<DefensePlan>,
+    pub movement: Option<crate::openciv3::unit_movement::MoveResult>,
+    pub unit: Option<crate::openciv3::units::Unit>,
 }
 
 // Python: civ3_ai/defender_ai.py:26
@@ -38,30 +39,30 @@ pub(crate) fn defense_scores(
             rt::assertion(false, &("".to_string()))?;
         }
         let mut count: i64 = ({
-            let mut __comprehension_result_732: Vec<bool> = Vec::new();
-            let __comprehension_source_731 = ((game).units.clone());
-            for other in __comprehension_source_731.iter().cloned() {
-                __comprehension_result_732.push(
+            let mut __comprehension_result_748: Vec<bool> = Vec::new();
+            let __comprehension_source_747 = ((game).units.clone());
+            for other in __comprehension_source_747.into_iter() {
+                __comprehension_result_748.push(
                     (((other).owner == (city).owner)
                         && ((((other).x, (other).y) == ((city).x, (city).y))
                             && crate::openciv3::unit_entry::can_defend_on_land(game, &other)?)),
                 );
             }
-            __comprehension_result_732
+            __comprehension_result_748
         })
         .into_iter()
         .map(|value| value as i64)
         .sum::<i64>();
         let mut assigned: i64 = ({
-            let mut __comprehension_result_734: Vec<bool> = Vec::new();
-            let __comprehension_source_733 = ((game).units.clone());
-            for other in __comprehension_source_733.iter().cloned() {
-                __comprehension_result_734.push(
+            let mut __comprehension_result_750: Vec<bool> = Vec::new();
+            let __comprehension_source_749 = (&(game).units);
+            for other in __comprehension_source_749.iter() {
+                __comprehension_result_750.push(
                     (((other).owner == (unit).owner)
                         && ((other).defender_destination.clone() == Some(((city).x, (city).y)))),
                 );
             }
-            __comprehension_result_734
+            __comprehension_result_750
         })
         .into_iter()
         .map(|value| value as i64)
@@ -70,28 +71,34 @@ pub(crate) fn defense_scores(
             let __value = ((if (count < min_defenders) { 10i64 } else { 0i64 })
                 .checked_sub(crate::strategy::grid::distance(
                     &({
-                        let __structural_value = (game).world.clone();
+                        let __structural_value = &(game).world;
                         crate::strategy::grid::DistanceMap {
-                            width: (__structural_value).width.clone(),
-                            height: (__structural_value).height.clone(),
-                            wrap_x: (__structural_value).wrap_x.clone(),
-                            wrap_y: (__structural_value).wrap_y.clone(),
+                            width: (__structural_value).width,
+                            height: (__structural_value).height,
+                            wrap_x: (__structural_value).wrap_x,
+                            wrap_y: (__structural_value).wrap_y,
                         }
                     }),
                     &({
-                        let __structural_value =
-                            (*(origin.clone()).as_ref().ok_or("expected a value")?).clone();
-                        crate::strategy::grid::GridPoint {
-                            x: (__structural_value).x.clone(),
-                            y: (__structural_value).y.clone(),
+                        let __structural_optional = &origin;
+                        {
+                            let __structural_value =
+                                (__structural_optional).as_ref().ok_or("expected a value")?;
+                            crate::strategy::grid::GridPoint {
+                                x: (__structural_value).x,
+                                y: (__structural_value).y,
+                            }
                         }
                     }),
                     &({
-                        let __structural_value =
-                            (*(target).as_ref().ok_or("expected a value")?).clone();
-                        crate::strategy::grid::GridPoint {
-                            x: (__structural_value).x.clone(),
-                            y: (__structural_value).y.clone(),
+                        let __structural_optional = target;
+                        {
+                            let __structural_value =
+                                __structural_optional.ok_or("expected a value")?;
+                            crate::strategy::grid::GridPoint {
+                                x: (__structural_value).x,
+                                y: (__structural_value).y,
+                            }
                         }
                     }),
                 )?)
@@ -131,18 +138,18 @@ pub(crate) fn plan_city_defense(
     }
     let mut scores: indexmap::IndexMap<i64, i64> = defense_scores(game, &unit, min_defenders)?;
     let mut cities: indexmap::IndexMap<i64, crate::openciv3::cities::City> = {
-        let mut __comprehension_result_736: indexmap::IndexMap<i64, crate::openciv3::cities::City> =
+        let mut __comprehension_result_752: indexmap::IndexMap<i64, crate::openciv3::cities::City> =
             indexmap::IndexMap::new();
-        let __comprehension_source_735 = ((game).cities.clone());
-        for city in __comprehension_source_735.iter().cloned() {
+        let __comprehension_source_751 = (&(game).cities);
+        for city in __comprehension_source_751.iter() {
             if ((city).owner == (unit).owner) {
                 {
-                    let (__key, __value) = ((city).id, city.clone());
-                    __comprehension_result_736.insert(__key, __value);
+                    let (__key, __value) = ((city).id, (*city).clone());
+                    __comprehension_result_752.insert(__key, __value);
                 }
             }
         }
-        __comprehension_result_736
+        __comprehension_result_752
     };
     for mut selected in {
         let mut __decorated: Vec<(i64, i64)> = Vec::new();
@@ -191,7 +198,7 @@ pub(crate) fn plan_city_defense(
             crate::openciv3::pathfinding::find_path(
                 game,
                 &unit,
-                &((*(tile).as_ref().ok_or("expected a value")?).clone()),
+                (&tile).as_ref().ok_or("expected a value")?,
                 &({
                     let mut __result = std::collections::BTreeSet::new();
                     for __item in vec![].into_iter() {
@@ -221,27 +228,27 @@ pub(crate) fn advance_defense_plan(
     mut rng: rt::Random,
 ) -> rt::Result<DefenseStep> {
     if (!(({
-        let mut __comprehension_result_738: Vec<bool> = Vec::new();
-        let __comprehension_source_737 = ((game).units.clone());
-        for other in __comprehension_source_737.iter().cloned() {
-            __comprehension_result_738.push(((other).id == (unit).id));
+        let mut __comprehension_result_754: Vec<bool> = Vec::new();
+        let __comprehension_source_753 = (&(game).units);
+        for other in __comprehension_source_753.iter() {
+            __comprehension_result_754.push(((other).id == (unit).id));
         }
-        __comprehension_result_738
+        __comprehension_result_754
     })
     .into_iter()
     .any(|__value| __value))
         || ((&(plan).city).is_some()
             && !(({
-                let mut __comprehension_result_740: Vec<bool> = Vec::new();
-                let __comprehension_source_739 = ((game).cities.clone());
-                for city in __comprehension_source_739.iter().cloned() {
-                    __comprehension_result_740.push(
+                let mut __comprehension_result_756: Vec<bool> = Vec::new();
+                let __comprehension_source_755 = (&(game).cities);
+                for city in __comprehension_source_755.iter() {
+                    __comprehension_result_756.push(
                         ((Some((city).id) == (plan).city.clone())
                             && (((city).owner == (unit).owner)
                                 && (((city).x, (city).y) == (&(plan).path).destination.clone()))),
                     );
                 }
-                __comprehension_result_740
+                __comprehension_result_756
             })
             .into_iter()
             .any(|__value| __value))))
@@ -249,13 +256,15 @@ pub(crate) fn advance_defense_plan(
         unit.defender_destination = None;
         return Ok(DefenseStep {
             plan: None,
+            unit: Some(unit),
             movement: None,
         });
     }
     if (((unit).x, (unit).y) == (&(plan).path).destination.clone()) {
-        crate::openciv3::unit_turns::fortify_unit(unit)?;
+        unit.fortified = true;
         return Ok(DefenseStep {
             plan: None,
+            unit: Some(unit),
             movement: None,
         });
     }
@@ -263,48 +272,59 @@ pub(crate) fn advance_defense_plan(
         unit.defender_destination = None;
         return Ok(DefenseStep {
             plan: None,
+            unit: Some(unit),
             movement: None,
         });
     }
     let mut result: crate::openciv3::unit_movement::MoveResult = {
-        let __call_741_0 = &((*game).clone());
-        let __call_741_1 = &(unit.clone());
-        let __call_741_2 = &({
-            let __star_args_742: Vec<i64> = {
+        let __call_757_0 = game;
+        let __call_757_1 = &unit;
+        let __call_757_2 = &({
+            let __star_args_758: Vec<i64> = {
                 let __tuple_value = &(rt::at(&(&(plan).path).steps, 0i64)?);
                 vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
             };
-            if !(2..=2).contains(&__star_args_742.len()) {
+            if !(2..=2).contains(&__star_args_758.len()) {
                 return Err("wrong function argument count".into());
             }
             crate::openciv3::world::WorldMap__tile_at(
                 &(game).world,
-                rt::at(&__star_args_742, 0 as i64)?,
-                rt::at(&__star_args_742, 1 as i64)?,
+                rt::at(&__star_args_758, 0 as i64)?,
+                rt::at(&__star_args_758, 1 as i64)?,
             )?
         });
-        let __call_741_3 = &(Some(rng.clone()));
-        let __call_741_default_3 = &({
+        let __call_757_3 = &(Some(rng.clone()));
+        let __call_757_default_3 = &({
             let mut __result = std::collections::BTreeSet::new();
             for __item in vec![].into_iter() {
                 __result.insert(__item);
             }
             __result
         });
-        let __call_741_default_4 = None;
+        let __call_757_default_4 = None;
         crate::openciv3::unit_movement::move_unit(
-            __call_741_0,
-            __call_741_1,
-            __call_741_2,
-            __call_741_default_3,
-            __call_741_default_4,
-            __call_741_3,
+            __call_757_0,
+            __call_757_1,
+            __call_757_2,
+            __call_757_default_3,
+            __call_757_default_4,
+            __call_757_3,
         )
     }?;
+    unit = crate::openciv3::unit_movement::apply_move_result(
+        unit,
+        {
+            let __source = &(&(plan).path).steps;
+            let __key = 0i64;
+            &__source[rt::index(__source.len(), __key)?]
+        },
+        &result,
+    )?;
     if ((result).status.clone() == crate::openciv3::unit_movement::MoveStatus::EXHAUSTED) {
         return Ok(DefenseStep {
             plan: Some((*plan).clone()),
             movement: Some(result),
+            unit: Some(unit),
         });
     }
     if (((result).status.clone() != crate::openciv3::unit_movement::MoveStatus::MOVED)
@@ -314,6 +334,7 @@ pub(crate) fn advance_defense_plan(
         return Ok(DefenseStep {
             plan: None,
             movement: Some(result),
+            unit: Some(unit),
         });
     }
     let mut remaining: DefensePlan = {
@@ -328,5 +349,6 @@ pub(crate) fn advance_defense_plan(
     Ok(DefenseStep {
         plan: Some(remaining),
         movement: Some(result),
+        unit: Some(unit),
     })
 }

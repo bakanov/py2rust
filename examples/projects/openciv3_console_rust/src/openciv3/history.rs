@@ -1,12 +1,12 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct HistoryRecord {
-    pub(crate) date: i64,
-    pub(crate) power: i64,
-    pub(crate) score: i64,
-    pub(crate) culture: i64,
-    pub(crate) victory_points: i64,
+pub struct HistoryRecord {
+    pub date: i64,
+    pub power: i64,
+    pub score: i64,
+    pub culture: i64,
+    pub victory_points: i64,
 }
 
 // Python: openciv3/history.py:22
@@ -15,33 +15,33 @@ pub(crate) fn turn_score(
     mut owner: i64,
 ) -> rt::Result<i64> {
     let mut cities: Vec<crate::openciv3::cities::City> = {
-        let mut __comprehension_result_366: Vec<crate::openciv3::cities::City> = Vec::new();
-        let __comprehension_source_365 = ((game).cities.clone());
-        for city in __comprehension_source_365.iter().cloned() {
+        let mut __comprehension_result_377: Vec<crate::openciv3::cities::City> = Vec::new();
+        let __comprehension_source_376 = (&(game).cities);
+        for city in __comprehension_source_376.iter() {
             if ((city).owner == owner) {
-                __comprehension_result_366.push(city.clone());
+                __comprehension_result_377.push((*city).clone());
             }
         }
-        __comprehension_result_366
+        __comprehension_result_377
     };
     let mut city_ids: std::collections::BTreeSet<i64> = {
-        let mut __comprehension_result_368: std::collections::BTreeSet<i64> =
+        let mut __comprehension_result_379: std::collections::BTreeSet<i64> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_367 = (cities.clone());
-        for city in __comprehension_source_367.iter().cloned() {
-            __comprehension_result_368.insert((city).id);
+        let __comprehension_source_378 = (&cities);
+        for city in __comprehension_source_378.iter() {
+            __comprehension_result_379.insert((city).id);
         }
-        __comprehension_result_368
+        __comprehension_result_379
     };
     let mut knowledge: crate::openciv3::visibility::TileKnowledge = (&(game).visibility)
         .get(&(owner))
         .ok_or("missing dict key")?
         .clone();
     let mut territory: i64 = ({
-        let mut __comprehension_result_370: Vec<bool> = Vec::new();
-        let __comprehension_source_369 = ((&(game).world).tiles.clone());
-        for tile in __comprehension_source_369.iter().cloned() {
-            __comprehension_result_370.push(
+        let mut __comprehension_result_381: Vec<bool> = Vec::new();
+        let __comprehension_source_380 = ((&(game).world).tiles.clone());
+        for tile in __comprehension_source_380.into_iter() {
+            __comprehension_result_381.push(
                 ({
                     let __needle = ((tile).x, (tile).y);
                     let __container = &(knowledge).known;
@@ -59,7 +59,7 @@ pub(crate) fn turn_score(
                 } && ((tile).base_terrain != 13i64))),
             );
         }
-        __comprehension_result_370
+        __comprehension_result_381
     })
     .into_iter()
     .map(|value| value as i64)
@@ -108,16 +108,19 @@ pub(crate) fn _single(mut value: f64) -> rt::Result<f64> {
 
 /// Append the player’s score after city updates. Power retains its legacy placeholder.
 // Python: openciv3/history.py:46
-pub(crate) fn record_player_history(
-    game: &crate::openciv3::game_state::GameState,
+pub(crate) fn record_player_history_state(
+    mut game: crate::openciv3::game_state::GameState,
     mut owner: i64,
-) -> rt::Result<Option<HistoryRecord>> {
+) -> rt::Result<(
+    crate::openciv3::game_state::GameState,
+    Option<HistoryRecord>,
+)> {
     if ((game).game_over || {
         let __needle = owner;
         let __container = &(game).history;
         !__container.contains_key(&__needle)
     }) {
-        return Ok(None);
+        return Ok((game, None));
     }
     let mut records: Vec<HistoryRecord> = (&(game).history)
         .get(&(owner))
@@ -138,7 +141,7 @@ pub(crate) fn record_player_history(
     });
     let mut delta: f64 = _single(rt::float_true_div(
         _single(rt::finite(
-            _single((turn_score(game, owner)? as f64))? - _single((previous as f64))?,
+            _single((turn_score(&game, owner)? as f64))? - _single((previous as f64))?,
         )?)?,
         _single(
             (((records).len() as i64)
@@ -161,11 +164,11 @@ pub(crate) fn record_player_history(
         }),
         score: score,
         culture: ({
-            let mut __comprehension_result_372: Vec<i64> = Vec::new();
-            let __comprehension_source_371 = ((game).cities.clone());
-            for city in __comprehension_source_371.iter().cloned() {
+            let mut __comprehension_result_383: Vec<i64> = Vec::new();
+            let __comprehension_source_382 = ((game).cities.clone());
+            for city in __comprehension_source_382.into_iter() {
                 if ((city).owner == owner) {
-                    __comprehension_result_372.push({
+                    __comprehension_result_383.push({
                         let __mapping = &(city).culture;
                         let __key = owner;
                         let __default = 0i64;
@@ -173,7 +176,7 @@ pub(crate) fn record_player_history(
                     });
                 }
             }
-            __comprehension_result_372
+            __comprehension_result_383
         })
         .into_iter()
         .sum::<i64>(),
@@ -187,5 +190,18 @@ pub(crate) fn record_player_history(
     {
         records.push(record.clone());
     };
-    Ok(Some(record))
+    game.history.insert(owner, records);
+    Ok((game, Some(record)))
+}
+
+// Python: openciv3/history.py:65
+pub(crate) fn record_player_history(
+    game: &crate::openciv3::game_state::GameState,
+    mut owner: i64,
+) -> rt::Result<Option<HistoryRecord>> {
+    let (_, mut record): (
+        crate::openciv3::game_state::GameState,
+        Option<HistoryRecord>,
+    ) = record_player_history_state((*game).clone(), owner)?;
+    Ok(record)
 }

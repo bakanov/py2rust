@@ -1,22 +1,22 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct TradeOffer {
-    pub(crate) gold: i64,
-    pub(crate) technologies: Vec<i64>,
-    pub(crate) peace: bool,
-    pub(crate) resources: Vec<i64>,
-    pub(crate) gold_per_turn: i64,
+pub struct TradeOffer {
+    pub gold: i64,
+    pub technologies: Vec<i64>,
+    pub peace: bool,
+    pub resources: Vec<i64>,
+    pub gold_per_turn: i64,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct TradeDeal {
-    pub(crate) proposer: i64,
-    pub(crate) recipient: i64,
-    pub(crate) gives: TradeOffer,
-    pub(crate) receives: TradeOffer,
-    pub(crate) right_of_passage: bool,
-    pub(crate) embargo_target: Option<i64>,
+pub struct TradeDeal {
+    pub proposer: i64,
+    pub recipient: i64,
+    pub gives: TradeOffer,
+    pub receives: TradeOffer,
+    pub right_of_passage: bool,
+    pub embargo_target: Option<i64>,
 }
 
 // Python: openciv3/trading.py:23
@@ -27,10 +27,10 @@ pub(crate) fn TradeOffer__value_for(
 ) -> rt::Result<i64> {
     TradeOffer__validate_shape(self_, game)?;
     let mut technologies: i64 = ({
-        let mut __comprehension_result_1041: Vec<i64> = Vec::new();
-        let __comprehension_source_1040 = ((self_).technologies.clone());
-        for tech in __comprehension_source_1040.iter().cloned() {
-            __comprehension_result_1041.push(crate::openciv3::research::remaining_research_cost(
+        let mut __comprehension_result_1069: Vec<i64> = Vec::new();
+        let __comprehension_source_1068 = ((self_).technologies.clone());
+        for tech in __comprehension_source_1068.into_iter() {
+            __comprehension_result_1069.push(crate::openciv3::research::remaining_research_cost(
                 game,
                 {
                     let __source = &(game).players;
@@ -40,15 +40,15 @@ pub(crate) fn TradeOffer__value_for(
                 tech,
             )?);
         }
-        __comprehension_result_1041
+        __comprehension_result_1069
     })
     .into_iter()
     .sum::<i64>();
     let mut resources: i64 = ({
-        let mut __comprehension_result_1043: Vec<i64> = Vec::new();
-        let __comprehension_source_1042 = ((self_).resources.clone());
-        for index in __comprehension_source_1042.iter().cloned() {
-            __comprehension_result_1043.push(
+        let mut __comprehension_result_1071: Vec<i64> = Vec::new();
+        let __comprehension_source_1070 = (&(self_).resources);
+        for index in __comprehension_source_1070.iter().copied() {
+            __comprehension_result_1071.push(
                 (if (({
                     let __source = &(&(&(game).scenario).rules).resources;
                     let __key = index;
@@ -63,7 +63,7 @@ pub(crate) fn TradeOffer__value_for(
                 }),
             );
         }
-        __comprehension_result_1043
+        __comprehension_result_1071
     })
     .into_iter()
     .sum::<i64>();
@@ -101,10 +101,10 @@ pub(crate) fn TradeOffer__validate_shape(
             .into());
     }
     if ({
-        let mut __comprehension_result_1045: Vec<bool> = Vec::new();
-        let __comprehension_source_1044 = ((self_).technologies.clone());
-        for technology in __comprehension_source_1044.iter().cloned() {
-            __comprehension_result_1045.push(
+        let mut __comprehension_result_1073: Vec<bool> = Vec::new();
+        let __comprehension_source_1072 = (&(self_).technologies);
+        for technology in __comprehension_source_1072.iter().copied() {
+            __comprehension_result_1073.push(
                 !({
                     let __compare_0 = 0i64;
                     let __compare_1 = technology;
@@ -118,7 +118,7 @@ pub(crate) fn TradeOffer__validate_shape(
                 }),
             );
         }
-        __comprehension_result_1045
+        __comprehension_result_1073
     })
     .into_iter()
     .any(|__value| __value)
@@ -136,10 +136,10 @@ pub(crate) fn TradeOffer__validate_shape(
             .into());
     }
     if ({
-        let mut __comprehension_result_1047: Vec<bool> = Vec::new();
-        let __comprehension_source_1046 = ((self_).resources.clone());
-        for index in __comprehension_source_1046.iter().cloned() {
-            __comprehension_result_1047.push(
+        let mut __comprehension_result_1075: Vec<bool> = Vec::new();
+        let __comprehension_source_1074 = (&(self_).resources);
+        for index in __comprehension_source_1074.iter().copied() {
+            __comprehension_result_1075.push(
                 !({
                     let __compare_0 = 0i64;
                     let __compare_1 = index;
@@ -152,7 +152,7 @@ pub(crate) fn TradeOffer__validate_shape(
                 }),
             );
         }
-        __comprehension_result_1047
+        __comprehension_result_1075
     })
     .into_iter()
     .any(|__value| __value)
@@ -192,10 +192,10 @@ pub(crate) fn tradable_technologies(
     let mut technologies: Vec<crate::openciv3::rules::Technology> =
         (&(&(game).scenario).rules).technologies.clone();
     Ok({
-        let mut __comprehension_result_1049: std::collections::BTreeSet<i64> =
+        let mut __comprehension_result_1077: std::collections::BTreeSet<i64> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_1048 = (difference.clone());
-        for index in __comprehension_source_1048.iter().cloned() {
+        let __comprehension_source_1076 = (&difference);
+        for index in __comprehension_source_1076.iter().copied() {
             if !((({
                 let __source = &technologies;
                 let __key = index;
@@ -205,10 +205,10 @@ pub(crate) fn tradable_technologies(
                 & 524288i64)
                 != 0i64)
             {
-                __comprehension_result_1049.insert(index);
+                __comprehension_result_1077.insert(index);
             }
         }
-        __comprehension_result_1049
+        __comprehension_result_1077
     })
 }
 
@@ -286,10 +286,10 @@ pub(crate) fn can_offer_right_of_passage(
         __result
     };
     Ok(({
-        let mut __comprehension_result_1051: Vec<i64> = Vec::new();
-        let __comprehension_source_1050 = (known.clone());
-        for index in __comprehension_source_1050.iter().cloned() {
-            __comprehension_result_1051.push(
+        let mut __comprehension_result_1079: Vec<i64> = Vec::new();
+        let __comprehension_source_1078 = (&known);
+        for index in __comprehension_source_1078.iter().copied() {
+            __comprehension_result_1079.push(
                 (({
                     let __source = &(&(&(game).scenario).rules).technologies;
                     let __key = index;
@@ -299,7 +299,7 @@ pub(crate) fn can_offer_right_of_passage(
                     & 512i64),
             );
         }
-        __comprehension_result_1051
+        __comprehension_result_1079
     })
     .into_iter()
     .any(|__value| __value != 0))
@@ -333,10 +333,10 @@ pub(crate) fn embargo_targets(
         __result
     };
     if !(({
-        let mut __comprehension_result_1053: Vec<i64> = Vec::new();
-        let __comprehension_source_1052 = (known.clone());
-        for index in __comprehension_source_1052.iter().cloned() {
-            __comprehension_result_1053.push(
+        let mut __comprehension_result_1081: Vec<i64> = Vec::new();
+        let __comprehension_source_1080 = (&known);
+        for index in __comprehension_source_1080.iter().copied() {
+            __comprehension_result_1081.push(
                 (({
                     let __source = &(&(&(game).scenario).rules).technologies;
                     let __key = index;
@@ -346,7 +346,7 @@ pub(crate) fn embargo_targets(
                     & 2048i64),
             );
         }
-        __comprehension_result_1053
+        __comprehension_result_1081
     })
     .into_iter()
     .any(|__value| __value != 0))
@@ -365,12 +365,12 @@ pub(crate) fn embargo_targets(
         if (relationship).is_some() {
             (existing).extend(
                 ({
-                    let mut __comprehension_result_1055: Vec<Option<i64>> = Vec::new();
-                    let __comprehension_source_1054 =
+                    let mut __comprehension_result_1083: Vec<Option<i64>> = Vec::new();
+                    let __comprehension_source_1082 =
                         (((*(relationship.clone()).as_ref().ok_or("expected a value")?).clone())
                             .deals
                             .clone());
-                    for deal in __comprehension_source_1054.iter().cloned() {
+                    for deal in __comprehension_source_1082.into_iter() {
                         if (((deal).kind.clone()
                             == crate::openciv3::recurring_deals::DealKind::TRADE_EMBARGO)
                             && ((&(deal).against).is_some() && {
@@ -387,10 +387,10 @@ pub(crate) fn embargo_targets(
                                 }
                             }))
                         {
-                            __comprehension_result_1055.push((deal).against.clone());
+                            __comprehension_result_1083.push((deal).against.clone());
                         }
                     }
-                    __comprehension_result_1055
+                    __comprehension_result_1083
                 })
                 .into_iter()
                 .map(|__value| __value.ok_or("expected a value".into()))
@@ -400,9 +400,9 @@ pub(crate) fn embargo_targets(
     }
     Ok({
         let __set_left = {
-            let mut __comprehension_result_1057: std::collections::BTreeSet<i64> =
+            let mut __comprehension_result_1085: std::collections::BTreeSet<i64> =
                 std::collections::BTreeSet::new();
-            let __comprehension_source_1056 = ({
+            let __comprehension_source_1084 = ({
                 let __set_left = (first).contacts.clone();
                 let __set_right = (second).contacts.clone();
                 let mut __result = std::collections::BTreeSet::new();
@@ -411,7 +411,7 @@ pub(crate) fn embargo_targets(
                 }
                 __result
             });
-            for target in __comprehension_source_1056.iter().cloned() {
+            for target in __comprehension_source_1084.into_iter() {
                 if ({
                     let __compare_0 = 0i64;
                     let __compare_1 = target;
@@ -441,10 +441,10 @@ pub(crate) fn embargo_targets(
                     })
                     .defeated))))
                 {
-                    __comprehension_result_1057.insert(target);
+                    __comprehension_result_1085.insert(target);
                 }
             }
-            __comprehension_result_1057
+            __comprehension_result_1085
         };
         let __set_right = existing;
         let mut __result = std::collections::BTreeSet::new();
@@ -487,13 +487,13 @@ pub(crate) fn validate_deal(
             .into());
     }
     if ({
-        let mut __comprehension_result_1059: Vec<bool> = Vec::new();
-        let __comprehension_source_1058 = ({
+        let mut __comprehension_result_1087: Vec<bool> = Vec::new();
+        let __comprehension_source_1086 = ({
             let __tuple_value = &((left, right));
             vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
         });
-        for owner in __comprehension_source_1058.iter().cloned() {
-            __comprehension_result_1059.push(
+        for owner in __comprehension_source_1086.into_iter() {
+            __comprehension_result_1087.push(
                 (!(({
                     let __source = &(game).players;
                     let __key = owner;
@@ -508,7 +508,7 @@ pub(crate) fn validate_deal(
                     .defeated),
             );
         }
-        __comprehension_result_1059
+        __comprehension_result_1087
     })
     .into_iter()
     .any(|__value| __value)
@@ -536,18 +536,18 @@ pub(crate) fn validate_deal(
         && ((deal).right_of_passage
             || ((&(deal).embargo_target).is_some()
                 || ({
-                    let mut __comprehension_result_1061: Vec<bool> = Vec::new();
-                    let __comprehension_source_1060 = ({
+                    let mut __comprehension_result_1089: Vec<bool> = Vec::new();
+                    let __comprehension_source_1088 = ({
                         let __tuple_value = &(((deal).gives.clone(), (deal).receives.clone()));
                         vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
                     });
-                    for offer in __comprehension_source_1060.iter().cloned() {
-                        __comprehension_result_1061.push(
+                    for offer in __comprehension_source_1088.into_iter() {
+                        __comprehension_result_1089.push(
                             (((offer).gold_per_turn) != 0
                                 || !((offer).resources.clone()).is_empty()),
                         );
                     }
-                    __comprehension_result_1061
+                    __comprehension_result_1089
                 })
                 .into_iter()
                 .any(|__value| __value))))
@@ -578,9 +578,9 @@ pub(crate) fn validate_deal(
         return Err("An embargo requires peace, enabling technology, and a known eligible third civilization".to_string().into());
     }
     let mut network: Option<crate::openciv3::trade_network::TradeNetwork> = (if !({
-        let __boolean_123705967792016 = (&(deal).gives).resources.clone();
-        if !(__boolean_123705967792016).is_empty() {
-            __boolean_123705967792016
+        let __boolean_1090 = (&(deal).gives).resources.clone();
+        if !(__boolean_1090).is_empty() {
+            __boolean_1090
         } else {
             (&(deal).receives).resources.clone()
         }
@@ -612,7 +612,7 @@ pub(crate) fn validate_deal(
     });
     if ((network).is_some()
         && crate::openciv3::trade_network::TradeNetwork__embargoed(
-            &((*(network.clone()).as_ref().ok_or("expected a value")?).clone()),
+            (&network).as_ref().ok_or("expected a value")?,
             left,
             right,
         )?)
@@ -650,10 +650,10 @@ pub(crate) fn validate_deal(
                 .into());
         }
         if ({
-            let mut __comprehension_result_1063: Vec<bool> = Vec::new();
-            let __comprehension_source_1062 = ((offer).technologies.clone());
-            for technology in __comprehension_source_1062.iter().cloned() {
-                __comprehension_result_1063.push({
+            let mut __comprehension_result_1092: Vec<bool> = Vec::new();
+            let __comprehension_source_1091 = (&(offer).technologies);
+            for technology in __comprehension_source_1091.iter().copied() {
+                __comprehension_result_1092.push({
                     let __needle = technology;
                     let __container = &({
                         let __source = &(game).players;
@@ -664,7 +664,7 @@ pub(crate) fn validate_deal(
                     !__container.contains(&__needle)
                 });
             }
-            __comprehension_result_1063
+            __comprehension_result_1092
         })
         .into_iter()
         .any(|__value| __value)
@@ -672,10 +672,10 @@ pub(crate) fn validate_deal(
             return Err("Cannot trade an unknown technology".to_string().into());
         }
         if ({
-            let mut __comprehension_result_1065: Vec<bool> = Vec::new();
-            let __comprehension_source_1064 = ((offer).technologies.clone());
-            for technology in __comprehension_source_1064.iter().cloned() {
-                __comprehension_result_1065.push({
+            let mut __comprehension_result_1094: Vec<bool> = Vec::new();
+            let __comprehension_source_1093 = (&(offer).technologies);
+            for technology in __comprehension_source_1093.iter().copied() {
+                __comprehension_result_1094.push({
                     let __needle = technology;
                     let __container = &({
                         let __source = &(game).players;
@@ -686,7 +686,7 @@ pub(crate) fn validate_deal(
                     __container.contains(&__needle)
                 });
             }
-            __comprehension_result_1065
+            __comprehension_result_1094
         })
         .into_iter()
         .any(|__value| __value)
@@ -712,7 +712,7 @@ pub(crate) fn validate_deal(
                         .collect::<std::collections::BTreeSet<_>>());
                     let __right =
                         &(crate::openciv3::trade_network::TradeNetwork__exportable_resources(
-                            &((*(network.clone()).as_ref().ok_or("expected a value")?).clone()),
+                            (&network).as_ref().ok_or("expected a value")?,
                             owner,
                             recipient,
                         )?);
@@ -793,9 +793,9 @@ pub(crate) fn suggest_terms(
     let mut seller: crate::openciv3::players::Player = rt::at(&(game).players, (deal).recipient)?;
     if ((requested == 0i64)
         && (!({
-            let __boolean_123705967913552 = (&(deal).gives).technologies.clone();
-            if !(__boolean_123705967913552).is_empty() {
-                __boolean_123705967913552
+            let __boolean_1095 = (&(deal).gives).technologies.clone();
+            if !(__boolean_1095).is_empty() {
+                __boolean_1095
             } else {
                 (&(deal).gives).resources.clone()
             }
@@ -831,8 +831,8 @@ pub(crate) fn suggest_terms(
         )
     });
     let mut candidates: Vec<(i64, i64)> = {
-        let mut __comprehension_result_1067: Vec<(i64, i64)> = Vec::new();
-        let __comprehension_source_1066 = ({
+        let mut __comprehension_result_1097: Vec<(i64, i64)> = Vec::new();
+        let __comprehension_source_1096 = ({
             let __set_left = tradable_technologies(game, (deal).proposer, (deal).recipient)?;
             let __set_right = ((&(deal).gives).technologies.clone())
                 .into_iter()
@@ -843,24 +843,24 @@ pub(crate) fn suggest_terms(
             }
             __result
         });
-        for tech in __comprehension_source_1066.iter().cloned() {
-            __comprehension_result_1067.push((
+        for tech in __comprehension_source_1096.into_iter() {
+            __comprehension_result_1097.push((
                 crate::openciv3::research::remaining_research_cost(game, &seller, tech)?,
                 tech,
             ));
         }
-        __comprehension_result_1067
+        __comprehension_result_1097
     };
     candidates = {
         let mut __sorted = {
-            let mut __comprehension_result_1069: Vec<(i64, i64)> = Vec::new();
-            let __comprehension_source_1068 = (candidates.clone());
-            for (value, tech) in __comprehension_source_1068.iter().cloned() {
-                if (value > 0i64) {
-                    __comprehension_result_1069.push((value, tech));
+            let mut __comprehension_result_1099: Vec<(i64, i64)> = Vec::new();
+            let __comprehension_source_1098 = (&candidates);
+            for (value, tech) in __comprehension_source_1098.iter() {
+                if ((*value).clone() > 0i64) {
+                    __comprehension_result_1099.push(((*value).clone(), (*tech).clone()));
                 }
             }
-            __comprehension_result_1069
+            __comprehension_result_1099
         };
         __sorted.sort();
         __sorted
@@ -874,21 +874,21 @@ pub(crate) fn suggest_terms(
             .checked_sub(available_gold)
             .ok_or("integer overflow")?;
         let mut index: i64 = {
-            let __find_source_1070 = (candidates.clone())
+            let __find_source_1100 = (candidates.clone())
                 .into_iter()
                 .enumerate()
                 .map(|(__index, __value)| (__index as i64 + 0i64, __value))
                 .collect::<Vec<_>>();
-            let mut __find_result_1070: i64 = ((candidates).len() as i64)
+            let mut __find_result_1100: i64 = ((candidates).len() as i64)
                 .checked_sub(1i64)
                 .ok_or("integer overflow")?;
-            for (i, (value, _)) in __find_source_1070.iter().cloned() {
+            for (i, (value, _)) in __find_source_1100.into_iter() {
                 if (value >= needed) {
-                    __find_result_1070 = i;
+                    __find_result_1100 = i;
                     break;
                 }
             }
-            __find_result_1070
+            __find_result_1100
         };
         let (mut value, mut technology): (i64, i64) = {
             let __key = index;
@@ -923,25 +923,29 @@ pub(crate) fn suggest_terms(
 
 /// Apply an agreed offer; revalidate stale offers before changing either side.
 // Python: openciv3/trading.py:178
-pub(crate) fn execute_deal(
-    game: &crate::openciv3::game_state::GameState,
+pub(crate) fn execute_deal_state(
+    mut game: crate::openciv3::game_state::GameState,
     deal: &TradeDeal,
-) -> rt::Result<()> {
-    validate_deal(game, deal)?;
+) -> rt::Result<crate::openciv3::game_state::GameState> {
+    validate_deal(&game, deal)?;
     let mut duration: i64 =
         crate::openciv3::rules::RuleCatalog__deal_duration(&(&(game).scenario).rules)?;
     if (&(deal).gives).peace {
-        crate::openciv3::diplomacy_actions::sign_peace(game, (deal).proposer, (deal).recipient)?;
+        game = crate::openciv3::diplomacy_actions::sign_peace_state(
+            &game,
+            (deal).proposer,
+            (deal).recipient,
+        )?;
     } else {
-        crate::openciv3::diplomacy_actions::establish_contact(
-            (*game).clone(),
+        game = crate::openciv3::diplomacy_actions::establish_contact_state(
+            game,
             (deal).proposer,
             (deal).recipient,
         )?;
     }
     if (deal).right_of_passage {
-        crate::openciv3::deal_lifecycle::register_deal(
-            (*game).clone(),
+        game = crate::openciv3::deal_lifecycle::register_deal_state(
+            game.clone(),
             (deal).proposer,
             (deal).recipient,
             &(crate::openciv3::recurring_deals::RecurringDeal____post_init__(
@@ -959,8 +963,8 @@ pub(crate) fn execute_deal(
         )?;
     }
     if (&(deal).embargo_target).is_some() {
-        crate::openciv3::deal_lifecycle::register_deal(
-            (*game).clone(),
+        game = crate::openciv3::deal_lifecycle::register_deal_state(
+            game.clone(),
             (deal).proposer,
             (deal).recipient,
             &(crate::openciv3::recurring_deals::RecurringDeal____post_init__(
@@ -998,17 +1002,25 @@ pub(crate) fn execute_deal(
                 .ok_or("integer overflow")?,
         )
         .ok_or("integer overflow")?;
-    crate::openciv3::research::acquire_technologies(
-        game,
-        &right,
+    right = crate::openciv3::research::acquire_technologies_state(
+        &game,
+        right,
         &((&(deal).gives).technologies.clone()),
     )?;
-    crate::openciv3::research::acquire_technologies(
-        game,
-        &left,
+    left = crate::openciv3::research::acquire_technologies_state(
+        &game,
+        left,
         &((&(deal).receives).technologies.clone()),
     )?;
-    for mut for_target_199_4 in {
+    {
+        let __index = rt::index(game.players.len(), (deal).proposer)?;
+        game.players[__index] = left.clone();
+    }
+    {
+        let __index = rt::index(game.players.len(), (deal).recipient)?;
+        game.players[__index] = right.clone();
+    }
+    for mut for_target_201_4 in {
         let __tuple_items = (
             (left.clone(), right.clone(), (deal).gives.clone()),
             (right.clone(), left.clone(), (deal).receives.clone()),
@@ -1019,10 +1031,10 @@ pub(crate) fn execute_deal(
             crate::openciv3::players::Player,
             crate::openciv3::players::Player,
             TradeOffer,
-        ) = for_target_199_4;
+        ) = for_target_201_4;
         if ((offer).gold_per_turn != 0i64) {
-            crate::openciv3::deal_lifecycle::register_deal(
-                (*game).clone(),
+            game = crate::openciv3::deal_lifecycle::register_deal_state(
+                game.clone(),
                 (seller).civilization,
                 (buyer).civilization,
                 &(crate::openciv3::recurring_deals::RecurringDeal____post_init__(
@@ -1043,8 +1055,8 @@ pub(crate) fn execute_deal(
             let mut resource: crate::openciv3::rules::Resource =
                 rt::at(&(&(&(game).scenario).rules).resources, index)?;
             let mut luxury: bool = ((resource).kind == 1i64);
-            crate::openciv3::deal_lifecycle::register_deal(
-                (*game).clone(),
+            game = crate::openciv3::deal_lifecycle::register_deal_state(
+                game.clone(),
                 (seller).civilization,
                 (buyer).civilization,
                 &(crate::openciv3::recurring_deals::RecurringDeal____post_init__(
@@ -1075,16 +1087,25 @@ pub(crate) fn execute_deal(
             || (&(deal).embargo_target).is_some()))
     {
         {
-            let __call_1071_0 = game;
-            let __call_1071_1 = &None;
-            crate::openciv3::citizen_moods::recalculate_all_moods(__call_1071_0, __call_1071_1)
+            let __call_1101_0 = &game;
+            let __call_1101_1 = &None;
+            crate::openciv3::citizen_moods::recalculate_all_moods(__call_1101_0, __call_1101_1)
         }?;
     }
+    Ok(game)
+}
+
+// Python: openciv3/trading.py:218
+pub(crate) fn execute_deal(
+    game: &crate::openciv3::game_state::GameState,
+    deal: &TradeDeal,
+) -> rt::Result<()> {
+    execute_deal_state((*game).clone(), deal)?;
     Ok(())
 }
 
 /// Legacy greedy AI negotiation; returns an offer without applying it.
-// Python: openciv3/trading.py:215
+// Python: openciv3/trading.py:222
 pub(crate) fn propose_technology_trade(
     game: &crate::openciv3::game_state::GameState,
     mut owner: i64,
@@ -1104,15 +1125,15 @@ pub(crate) fn propose_technology_trade(
         rt::at(&(game).players, other)?,
     );
     if (({
-        let mut __comprehension_result_1073: Vec<bool> = Vec::new();
-        let __comprehension_source_1072 = ({
+        let mut __comprehension_result_1103: Vec<bool> = Vec::new();
+        let __comprehension_source_1102 = ({
             let __tuple_value = &((us.clone(), them.clone()));
             vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
         });
-        for player in __comprehension_source_1072.iter().cloned() {
-            __comprehension_result_1073.push(((player).defeated || !((player).included)));
+        for player in __comprehension_source_1102.into_iter() {
+            __comprehension_result_1103.push(((player).defeated || !((player).included)));
         }
-        __comprehension_result_1073
+        __comprehension_result_1103
     })
     .into_iter()
     .any(|__value| __value)
@@ -1145,34 +1166,34 @@ pub(crate) fn propose_technology_trade(
         __result
     };
     let mut our_prices: indexmap::IndexMap<i64, i64> = {
-        let mut __comprehension_result_1075: indexmap::IndexMap<i64, i64> =
+        let mut __comprehension_result_1105: indexmap::IndexMap<i64, i64> =
             indexmap::IndexMap::new();
-        let __comprehension_source_1074 = (available.clone());
-        for tech in __comprehension_source_1074.iter().cloned() {
+        let __comprehension_source_1104 = (available.clone());
+        for tech in __comprehension_source_1104.into_iter() {
             {
                 let (__key, __value) = (
                     tech,
                     crate::openciv3::research::remaining_research_cost(game, &us, tech)?,
                 );
-                __comprehension_result_1075.insert(__key, __value);
+                __comprehension_result_1105.insert(__key, __value);
             }
         }
-        __comprehension_result_1075
+        __comprehension_result_1105
     };
     let mut their_prices: indexmap::IndexMap<i64, i64> = {
-        let mut __comprehension_result_1077: indexmap::IndexMap<i64, i64> =
+        let mut __comprehension_result_1107: indexmap::IndexMap<i64, i64> =
             indexmap::IndexMap::new();
-        let __comprehension_source_1076 = (available.clone());
-        for tech in __comprehension_source_1076.iter().cloned() {
+        let __comprehension_source_1106 = (available.clone());
+        for tech in __comprehension_source_1106.into_iter() {
             {
                 let (__key, __value) = (
                     tech,
                     crate::openciv3::research::remaining_research_cost(game, &them, tech)?,
                 );
-                __comprehension_result_1077.insert(__key, __value);
+                __comprehension_result_1107.insert(__key, __value);
             }
         }
-        __comprehension_result_1077
+        __comprehension_result_1107
     };
     let mut ours: Vec<i64> = {
         let mut __decorated: Vec<((i64, i64), i64)> = Vec::new();
@@ -1355,7 +1376,7 @@ pub(crate) fn propose_technology_trade(
 }
 
 /// Offer one affordable resource agreement at the negotiation price.
-// Python: openciv3/trading.py:274
+// Python: openciv3/trading.py:281
 pub(crate) fn propose_resource_trade(
     game: &crate::openciv3::game_state::GameState,
     mut owner: i64,
@@ -1379,13 +1400,13 @@ pub(crate) fn propose_resource_trade(
         return Ok(None);
     }
     if ({
-        let mut __comprehension_result_1079: Vec<bool> = Vec::new();
-        let __comprehension_source_1078 = ({
+        let mut __comprehension_result_1109: Vec<bool> = Vec::new();
+        let __comprehension_source_1108 = ({
             let __tuple_value = &((owner, other));
             vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
         });
-        for party in __comprehension_source_1078.iter().cloned() {
-            __comprehension_result_1079.push(
+        for party in __comprehension_source_1108.into_iter() {
+            __comprehension_result_1109.push(
                 (!(({
                     let __source = &(game).players;
                     let __key = party;
@@ -1400,7 +1421,7 @@ pub(crate) fn propose_resource_trade(
                     .defeated),
             );
         }
-        __comprehension_result_1079
+        __comprehension_result_1109
     })
     .into_iter()
     .any(|__value| __value)
@@ -1408,15 +1429,15 @@ pub(crate) fn propose_resource_trade(
         return Ok(None);
     }
     let mut capital_owners: std::collections::BTreeSet<i64> = {
-        let mut __comprehension_result_1081: std::collections::BTreeSet<i64> =
+        let mut __comprehension_result_1111: std::collections::BTreeSet<i64> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_1080 = ((game).cities.clone());
-        for city in __comprehension_source_1080.iter().cloned() {
+        let __comprehension_source_1110 = (&(game).cities);
+        for city in __comprehension_source_1110.iter() {
             if (city).capital {
-                __comprehension_result_1081.insert((city).owner);
+                __comprehension_result_1111.insert((city).owner);
             }
         }
-        __comprehension_result_1081
+        __comprehension_result_1111
     };
     if !({
         let __left = &({
@@ -1452,19 +1473,19 @@ pub(crate) fn propose_resource_trade(
                 _capitals: [].into_iter().collect::<indexmap::IndexMap<_, _>>(),
             },
         )?;
-    for mut for_target_288_4 in {
+    for mut for_target_295_4 in {
         let __tuple_items = ((owner, other), (other, owner));
         [__tuple_items.0, __tuple_items.1]
     } {
-        let (mut buyer, mut seller): (i64, i64) = for_target_288_4;
+        let (mut buyer, mut seller): (i64, i64) = for_target_295_4;
         let mut affordable: Vec<(i64, i64)> = {
-            let mut __comprehension_result_1083: Vec<(i64, i64)> = Vec::new();
+            let mut __comprehension_result_1113: Vec<(i64, i64)> = Vec::new();
             let mut price: i64;
-            let __comprehension_source_1082 =
+            let __comprehension_source_1112 =
                 (crate::openciv3::trade_network::TradeNetwork__exportable_resources(
                     &network, seller, buyer,
                 )?);
-            for index in __comprehension_source_1082.iter().cloned() {
+            for index in __comprehension_source_1112.into_iter() {
                 if ({
                     price = TradeOffer__value_for(
                         &(TradeOffer {
@@ -1485,10 +1506,10 @@ pub(crate) fn propose_resource_trade(
                 })
                 .gold)
                 {
-                    __comprehension_result_1083.push((price, index));
+                    __comprehension_result_1113.push((price, index));
                 }
             }
-            __comprehension_result_1083
+            __comprehension_result_1113
         };
         if (((affordable).len() as i64) != 0i64) {
             let (mut price, mut index): (i64, i64) = {
@@ -1549,7 +1570,7 @@ pub(crate) fn propose_resource_trade(
     Ok(None)
 }
 
-// Python: openciv3/trading.py:236
+// Python: openciv3/trading.py:243
 pub(crate) fn propose_technology_trade__give_value(
     our_prices: &indexmap::IndexMap<i64, i64>,
     their_prices: &indexmap::IndexMap<i64, i64>,
@@ -1559,29 +1580,29 @@ pub(crate) fn propose_technology_trade__give_value(
     Ok((gold)
         .checked_add(
             (({
-                let mut __comprehension_result_1085: Vec<i64> = Vec::new();
-                let __comprehension_source_1084 = (technologies.to_vec());
-                for tech in __comprehension_source_1084.iter().cloned() {
-                    __comprehension_result_1085
+                let mut __comprehension_result_1115: Vec<i64> = Vec::new();
+                let __comprehension_source_1114 = (technologies);
+                for tech in __comprehension_source_1114.iter().copied() {
+                    __comprehension_result_1115
                         .push((our_prices).get(&(tech)).ok_or("missing dict key")?.clone());
                 }
-                __comprehension_result_1085
+                __comprehension_result_1115
             })
             .into_iter()
             .sum::<i64>())
             .max(
                 ({
-                    let mut __comprehension_result_1087: Vec<i64> = Vec::new();
-                    let __comprehension_source_1086 = (technologies.to_vec());
-                    for tech in __comprehension_source_1086.iter().cloned() {
-                        __comprehension_result_1087.push(
+                    let mut __comprehension_result_1117: Vec<i64> = Vec::new();
+                    let __comprehension_source_1116 = (technologies);
+                    for tech in __comprehension_source_1116.iter().copied() {
+                        __comprehension_result_1117.push(
                             (their_prices)
                                 .get(&(tech))
                                 .ok_or("missing dict key")?
                                 .clone(),
                         );
                     }
-                    __comprehension_result_1087
+                    __comprehension_result_1117
                 })
                 .into_iter()
                 .sum::<i64>(),
@@ -1590,7 +1611,7 @@ pub(crate) fn propose_technology_trade__give_value(
         .ok_or("integer overflow")?)
 }
 
-// Python: openciv3/trading.py:240
+// Python: openciv3/trading.py:247
 pub(crate) fn propose_technology_trade__want_value(
     our_prices: &indexmap::IndexMap<i64, i64>,
     their_prices: &indexmap::IndexMap<i64, i64>,
@@ -1600,29 +1621,29 @@ pub(crate) fn propose_technology_trade__want_value(
     Ok((gold)
         .checked_add(
             (({
-                let mut __comprehension_result_1089: Vec<i64> = Vec::new();
-                let __comprehension_source_1088 = (technologies.to_vec());
-                for tech in __comprehension_source_1088.iter().cloned() {
-                    __comprehension_result_1089
+                let mut __comprehension_result_1119: Vec<i64> = Vec::new();
+                let __comprehension_source_1118 = (technologies);
+                for tech in __comprehension_source_1118.iter().copied() {
+                    __comprehension_result_1119
                         .push((our_prices).get(&(tech)).ok_or("missing dict key")?.clone());
                 }
-                __comprehension_result_1089
+                __comprehension_result_1119
             })
             .into_iter()
             .sum::<i64>())
             .min(
                 ({
-                    let mut __comprehension_result_1091: Vec<i64> = Vec::new();
-                    let __comprehension_source_1090 = (technologies.to_vec());
-                    for tech in __comprehension_source_1090.iter().cloned() {
-                        __comprehension_result_1091.push(
+                    let mut __comprehension_result_1121: Vec<i64> = Vec::new();
+                    let __comprehension_source_1120 = (technologies);
+                    for tech in __comprehension_source_1120.iter().copied() {
+                        __comprehension_result_1121.push(
                             (their_prices)
                                 .get(&(tech))
                                 .ok_or("missing dict key")?
                                 .clone(),
                         );
                     }
-                    __comprehension_result_1091
+                    __comprehension_result_1121
                 })
                 .into_iter()
                 .sum::<i64>(),

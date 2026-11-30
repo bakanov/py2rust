@@ -1,25 +1,25 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct MovementEnd {
-    pub(crate) jobs: Vec<crate::openciv3::worker_jobs::JobCompletion>,
-    pub(crate) shipwrecks: Vec<String>,
+pub struct MovementEnd {
+    pub jobs: Vec<crate::openciv3::worker_jobs::JobCompletion>,
+    pub shipwrecks: Vec<String>,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct PlayerRound {
-    pub(crate) owner: i64,
-    pub(crate) treasury: crate::openciv3::treasury::TreasuryUpdate,
-    pub(crate) discovery: Option<i64>,
-    pub(crate) expanded: Vec<i64>,
-    pub(crate) population_changes: Vec<(i64, i64)>,
-    pub(crate) units_created: Vec<i64>,
-    pub(crate) buildings_created: Vec<(i64, i64)>,
-    pub(crate) cities_destroyed: Vec<i64>,
-    pub(crate) destroyed_city_names: Vec<String>,
+pub struct PlayerRound {
+    pub owner: i64,
+    pub treasury: crate::openciv3::treasury::TreasuryUpdate,
+    pub discovery: Option<i64>,
+    pub expanded: Vec<i64>,
+    pub population_changes: Vec<(i64, i64)>,
+    pub units_created: Vec<i64>,
+    pub buildings_created: Vec<(i64, i64)>,
+    pub cities_destroyed: Vec<i64>,
+    pub destroyed_city_names: Vec<String>,
 }
 
-// Python: openciv3/turn_phases.py:46
+// Python: openciv3/turn_phases.py:47
 pub(crate) fn _sink_exposed_ships(
     game: &crate::openciv3::game_state::GameState,
     mut owner: i64,
@@ -49,14 +49,13 @@ pub(crate) fn _sink_exposed_ships(
             crate::openciv3::world::WorldMap__tile_at(&(game).world, (ship).x, (ship).y)?;
         if ((tile).is_some()
             && ({
-                let __call_1097_0 = &kind;
-                let __call_1097_1 =
-                    &((*(tile.clone()).as_ref().ok_or("expected a value")?).clone());
-                let __call_1097_2 = safe_sea;
+                let __call_1127_0 = &kind;
+                let __call_1127_1 = (&tile).as_ref().ok_or("expected a value")?;
+                let __call_1127_2 = safe_sea;
                 crate::openciv3::naval_risk::hazardous_waters(
-                    __call_1097_0,
-                    __call_1097_1,
-                    __call_1097_2,
+                    __call_1127_0,
+                    __call_1127_1,
+                    __call_1127_2,
                 )
             }? && (rt::random_random(&rng) < chance)))
         {
@@ -67,35 +66,35 @@ pub(crate) fn _sink_exposed_ships(
     }
     crate::openciv3::unit_lifecycle::remove_units((*game).clone(), &losses)?;
     Ok(({
-        let mut __comprehension_result_1099: Vec<String> = Vec::new();
-        let __comprehension_source_1098 = (losses.clone());
-        for ship in __comprehension_source_1098.iter().cloned() {
-            __comprehension_result_1099.push((ship).name.clone());
+        let mut __comprehension_result_1129: Vec<String> = Vec::new();
+        let __comprehension_source_1128 = (&losses);
+        for ship in __comprehension_source_1128.iter() {
+            __comprehension_result_1129.push((ship).name.clone());
         }
-        __comprehension_result_1099
+        __comprehension_result_1129
     })
     .iter()
     .cloned()
     .collect::<Vec<_>>())
 }
 
-// Python: openciv3/turn_phases.py:63
+// Python: openciv3/turn_phases.py:64
 pub(crate) fn end_player_movement(
     mut game: crate::openciv3::game_state::GameState,
     mut owner: i64,
     mut rng: rt::Random,
 ) -> rt::Result<MovementEnd> {
     let (mut game, mut result): (crate::openciv3::game_state::GameState, MovementEnd) = {
-        let __call_1100_0 = game;
-        let __call_1100_1 = owner;
-        let __call_1100_2 = rng.clone();
-        end_player_movement_state(__call_1100_0, __call_1100_1, __call_1100_2)
+        let __call_1130_0 = game;
+        let __call_1130_1 = owner;
+        let __call_1130_2 = rng.clone();
+        end_player_movement_state(__call_1130_0, __call_1130_1, __call_1130_2)
     }?;
     Ok(result)
 }
 
 /// Commit worker contributions, resolve shipwrecks, and end movement once.
-// Python: openciv3/turn_phases.py:68
+// Python: openciv3/turn_phases.py:69
 pub(crate) fn end_player_movement_state(
     mut game: crate::openciv3::game_state::GameState,
     mut owner: i64,
@@ -106,10 +105,27 @@ pub(crate) fn end_player_movement_state(
         return Err("Player movement phase already ended".to_string().into());
     }
     let mut completed: Vec<crate::openciv3::worker_jobs::JobCompletion> = vec![];
-    for mut unit in (&(game).units).iter().cloned().collect::<Vec<_>>() {
+    for mut for_target_75_4 in ((game).units.clone())
+        .into_iter()
+        .enumerate()
+        .map(|(__index, __value)| (__index as i64 + 0i64, __value))
+        .collect::<Vec<_>>()
+    {
+        let (mut index, mut unit): (i64, crate::openciv3::units::Unit) = for_target_75_4;
         if ((unit).owner == owner) {
+            let mut worker_state: (
+                crate::openciv3::game_state::GameState,
+                crate::openciv3::units::Unit,
+                Option<crate::openciv3::worker_jobs::JobCompletion>,
+            ) = crate::openciv3::worker_jobs::advance_worker_game_state(game, unit.clone())?;
+            game = (worker_state).0.clone();
+            let mut updated_unit: crate::openciv3::units::Unit = (worker_state).1.clone();
             let mut result: Option<crate::openciv3::worker_jobs::JobCompletion> =
-                crate::openciv3::worker_jobs::advance_worker(&game, unit)?;
+                (worker_state).2.clone();
+            {
+                let __index = rt::index(game.units.len(), index)?;
+                game.units[__index] = updated_unit;
+            }
             if (result).is_some() {
                 {
                     completed.push((*(result).as_ref().ok_or("expected a value")?).clone());
@@ -134,17 +150,17 @@ pub(crate) fn end_player_movement_state(
     ))
 }
 
-// Python: openciv3/turn_phases.py:84
+// Python: openciv3/turn_phases.py:89
 pub(crate) fn advance_economic_round(
     mut game: crate::openciv3::game_state::GameState,
     mut rng: rt::Random,
     year: &Option<i64>,
 ) -> rt::Result<Vec<PlayerRound>> {
     let (mut game, mut reports): (crate::openciv3::game_state::GameState, Vec<PlayerRound>) = {
-        let __call_1101_0 = game;
-        let __call_1101_1 = rng.clone();
-        let __call_1101_2 = year;
-        advance_economic_round_state(__call_1101_0, __call_1101_1, __call_1101_2)
+        let __call_1131_0 = game;
+        let __call_1131_1 = rng.clone();
+        let __call_1131_2 = year;
+        advance_economic_round_state(__call_1131_0, __call_1131_1, __call_1131_2)
     }?;
     Ok(reports)
 }
@@ -153,7 +169,7 @@ pub(crate) fn advance_economic_round(
 ///
 /// The turn controller supplies movement; victory remains a pending phase.
 /// The scenario calendar supplies the year unless explicitly overridden.
-// Python: openciv3/turn_phases.py:89
+// Python: openciv3/turn_phases.py:94
 pub(crate) fn advance_economic_round_state(
     mut game: crate::openciv3::game_state::GameState,
     mut rng: rt::Random,
@@ -184,10 +200,42 @@ pub(crate) fn advance_economic_round_state(
         (*((*year).clone()).as_ref().ok_or("expected a value")?).clone()
     });
     let mut barbarians: Vec<crate::openciv3::units::Unit> = {
-        let __call_1102_0 = game.clone();
-        let __call_1102_1 = rng.clone();
-        crate::openciv3::barbarian_spawning::spawn_barbarians(__call_1102_0, __call_1102_1)
+        let __call_1132_0 = game.clone();
+        let __call_1132_1 = rng.clone();
+        crate::openciv3::barbarian_spawning::spawn_barbarians(__call_1132_0, __call_1132_1)
     }?;
+    for mut barbarian in (barbarians).iter() {
+        if !(({
+            let mut __comprehension_result_1134: Vec<bool> = Vec::new();
+            let __comprehension_source_1133 = (&(game).units);
+            for candidate in __comprehension_source_1133.iter() {
+                __comprehension_result_1134.push(((candidate).id == (barbarian).id));
+            }
+            __comprehension_result_1134
+        })
+        .into_iter()
+        .any(|__value| __value))
+        {
+            ((game).units).push((*barbarian).clone());
+            game.next_unit_id = ((game).next_unit_id).max(
+                ((barbarian).id)
+                    .checked_add(1i64)
+                    .ok_or("integer overflow")?,
+            );
+        }
+    }
+    if (((barbarians).len() as i64) != 0i64) {
+        game.visibility = crate::openciv3::visibility::update_visibility(
+            &(game).world,
+            &(game).cities,
+            &(game).units,
+            &(&(game).scenario).rules,
+            &(game).ownership,
+            (game).visibility.clone(),
+            None,
+            &None,
+        )?;
+    }
     crate::openciv3::victory::score_victory_locations(&game)?;
     game.turn = ((game).turn).checked_add(1i64).ok_or("integer overflow")?;
     game.year = next_year;
@@ -199,36 +247,51 @@ pub(crate) fn advance_economic_round_state(
             continue;
         }
         let mut cities: Vec<crate::openciv3::cities::City> = {
-            let mut __comprehension_result_1104: Vec<crate::openciv3::cities::City> = Vec::new();
-            let __comprehension_source_1103 = ((game).cities.clone());
-            for city in __comprehension_source_1103.iter().cloned() {
+            let mut __comprehension_result_1136: Vec<crate::openciv3::cities::City> = Vec::new();
+            let __comprehension_source_1135 = (&(game).cities);
+            for city in __comprehension_source_1135.iter() {
                 if ((city).owner == (player).civilization) {
-                    __comprehension_result_1104.push(city.clone());
+                    __comprehension_result_1136.push((*city).clone());
                 }
             }
-            __comprehension_result_1104
+            __comprehension_result_1136
         };
-        let mut created_units: Vec<i64> = {
-            let mut __comprehension_result_1106: Vec<i64> = Vec::new();
-            let __comprehension_source_1105 =
-                (crate::openciv3::starting_bonus::spawn_starting_bonus(
-                    &game,
-                    (player).civilization,
-                )?);
-            for unit in __comprehension_source_1105.iter().cloned() {
-                __comprehension_result_1106.push((unit).id);
+        let mut bonus_units: Vec<crate::openciv3::units::Unit> =
+            crate::openciv3::starting_bonus::spawn_starting_bonus(&game, (player).civilization)?;
+        for mut bonus in (bonus_units).iter() {
+            if !(({
+                let mut __comprehension_result_1138: Vec<bool> = Vec::new();
+                let __comprehension_source_1137 = (&(game).units);
+                for candidate in __comprehension_source_1137.iter() {
+                    __comprehension_result_1138.push(((candidate).id == (bonus).id));
+                }
+                __comprehension_result_1138
+            })
+            .into_iter()
+            .any(|__value| __value))
+            {
+                ((game).units).push((*bonus).clone());
+                game.next_unit_id = ((game).next_unit_id)
+                    .max(((bonus).id).checked_add(1i64).ok_or("integer overflow")?);
             }
-            __comprehension_result_1106
+        }
+        let mut created_units: Vec<i64> = {
+            let mut __comprehension_result_1140: Vec<i64> = Vec::new();
+            let __comprehension_source_1139 = (&bonus_units);
+            for unit in __comprehension_source_1139.iter() {
+                __comprehension_result_1140.push((unit).id);
+            }
+            __comprehension_result_1140
         };
         if crate::openciv3::players::Player__barbarian(&player)? {
             {
                 let __values = {
-                    let mut __comprehension_result_1108: Vec<i64> = Vec::new();
-                    let __comprehension_source_1107 = (barbarians.clone());
-                    for unit in __comprehension_source_1107.iter().cloned() {
-                        __comprehension_result_1108.push((unit).id);
+                    let mut __comprehension_result_1142: Vec<i64> = Vec::new();
+                    let __comprehension_source_1141 = (&barbarians);
+                    for unit in __comprehension_source_1141.iter() {
+                        __comprehension_result_1142.push((unit).id);
                     }
-                    __comprehension_result_1108
+                    __comprehension_result_1142
                 };
                 created_units.extend(__values);
             };
@@ -265,41 +328,41 @@ pub(crate) fn advance_economic_round_state(
                     .ok_or("integer overflow")?,
             );
             {
-                let __call_1109_0 = &(game.clone());
-                let __call_1109_1 = city.clone();
-                let __call_1109_2 = (corruption)
+                let __call_1143_0 = &(game.clone());
+                let __call_1143_1 = city.clone();
+                let __call_1143_2 = (corruption)
                     .get(&((city).id))
                     .ok_or("missing dict key")?
                     .clone();
-                let __call_1109_3 = Some(
+                let __call_1143_3 = Some(
                     crate::openciv3::trade_network::TradeNetwork__luxury_count(&network, &city)?,
                 );
-                let __call_1109_4 = &(Some(hydro.clone()));
-                let __call_1109_5 = &(Some(true));
+                let __call_1143_4 = &(Some(hydro.clone()));
+                let __call_1143_5 = &(Some(true));
                 crate::openciv3::citizen_moods::recalculate_moods(
-                    __call_1109_0,
-                    __call_1109_1,
-                    __call_1109_2,
-                    __call_1109_3,
-                    __call_1109_4,
-                    __call_1109_5,
+                    __call_1143_0,
+                    __call_1143_1,
+                    __call_1143_2,
+                    __call_1143_3,
+                    __call_1143_4,
+                    __call_1143_5,
                 )
             }?;
         }
         let mut treasury: crate::openciv3::treasury::TreasuryUpdate = {
-            let __call_1110_0 = &game;
-            let __call_1110_1 = player.clone();
-            let __call_1110_2 = rng.clone();
-            crate::openciv3::treasury::settle_treasury(__call_1110_0, __call_1110_1, __call_1110_2)
+            let __call_1144_0 = &game;
+            let __call_1144_1 = player.clone();
+            let __call_1144_2 = rng.clone();
+            crate::openciv3::treasury::settle_treasury(__call_1144_0, __call_1144_1, __call_1144_2)
         }?;
         let (mut player, mut discovery): (crate::openciv3::players::Player, Option<i64>) = {
-            let __call_1111_0 = &game;
-            let __call_1111_1 = player.clone();
-            let __call_1111_2 = Some((treasury).science_income);
+            let __call_1145_0 = &game;
+            let __call_1145_1 = player.clone();
+            let __call_1145_2 = Some((treasury).science_income);
             crate::openciv3::research::advance_research_result(
-                __call_1111_0,
-                __call_1111_1,
-                __call_1111_2,
+                __call_1145_0,
+                __call_1145_1,
+                __call_1145_2,
             )
         }?;
         {
@@ -312,7 +375,10 @@ pub(crate) fn advance_economic_round_state(
         let mut destroyed: Vec<i64> = vec![];
         let mut destroyed_names: Vec<String> = vec![];
         for mut city in cities {
-            if crate::openciv3::city_culture::advance_city_culture(&game, city.clone())? {
+            let (mut city, mut culture_expanded): (crate::openciv3::cities::City, bool) =
+                crate::openciv3::city_culture::advance_city_culture_state(&game, city.clone())?;
+            if culture_expanded {
+                game = crate::openciv3::city_culture::refresh_ownership_state(game)?;
                 {
                     expanded.push((city).id);
                 };
@@ -324,18 +390,18 @@ pub(crate) fn advance_economic_round_state(
                     Some(hydro.clone()),
                 )?;
             let mut city_index: i64 = (&({
-                let mut __comprehension_result_1113: Vec<i64> = Vec::new();
-                let __comprehension_source_1112 = (((game).cities.clone())
+                let mut __comprehension_result_1147: Vec<i64> = Vec::new();
+                let __comprehension_source_1146 = (((game).cities.clone())
                     .into_iter()
                     .enumerate()
                     .map(|(__index, __value)| (__index as i64 + 0i64, __value))
                     .collect::<Vec<_>>());
-                for (index, candidate) in __comprehension_source_1112.iter().cloned() {
+                for (index, candidate) in __comprehension_source_1146.into_iter() {
                     if ((candidate).id == (city).id) {
-                        __comprehension_result_1113.push(index);
+                        __comprehension_result_1147.push(index);
                     }
                 }
-                __comprehension_result_1113
+                __comprehension_result_1147
             }))
                 .iter()
                 .next()
@@ -363,17 +429,64 @@ pub(crate) fn advance_economic_round_state(
             corruption = crate::openciv3::corruption::corruption_levels(&game)?;
             let mut finished: bool = false;
             if (&(city).producing_unit).is_some() {
-                let mut unit: Option<crate::openciv3::units::Unit> =
-                    crate::openciv3::city_production::advance_unit_production(
-                        &game,
-                        city.clone(),
-                        (corruption)
-                            .get(&((city).id))
-                            .ok_or("missing dict key")?
-                            .clone(),
-                        &(Some(hydro.clone())),
-                    )?;
+                let (mut updated_city, mut unit): (
+                    crate::openciv3::cities::City,
+                    Option<crate::openciv3::units::Unit>,
+                ) = crate::openciv3::city_production::advance_unit_production_state(
+                    &game,
+                    city.clone(),
+                    (corruption)
+                        .get(&((city).id))
+                        .ok_or("missing dict key")?
+                        .clone(),
+                    &(Some(hydro.clone())),
+                )?;
+                city = updated_city.clone();
                 if (unit).is_some() {
+                    if !(({
+                        let mut __comprehension_result_1149: Vec<bool> = Vec::new();
+                        let __comprehension_source_1148 = (&(game).units);
+                        for candidate in __comprehension_source_1148.iter() {
+                            __comprehension_result_1149.push(
+                                ((candidate).id
+                                    == ((*(unit.clone()).as_ref().ok_or("expected a value")?)
+                                        .clone())
+                                    .id),
+                            );
+                        }
+                        __comprehension_result_1149
+                    })
+                    .into_iter()
+                    .any(|__value| __value))
+                    {
+                        ((game).units)
+                            .push((*(unit.clone()).as_ref().ok_or("expected a value")?).clone());
+                        game.next_unit_id = ((game).next_unit_id).max(
+                            (((*(unit.clone()).as_ref().ok_or("expected a value")?).clone()).id)
+                                .checked_add(1i64)
+                                .ok_or("integer overflow")?,
+                        );
+                        game.visibility = {
+                            let __call_1150_0 = &(game).world;
+                            let __call_1150_1 = &(game).cities;
+                            let __call_1150_2 = &(game).units;
+                            let __call_1150_3 = &(&(game).scenario).rules;
+                            let __call_1150_4 = &(game).ownership;
+                            let __call_1150_5 = (game).visibility.clone();
+                            let __call_1150_6 = &(Some((player).civilization));
+                            let __call_1150_default_6 = None;
+                            crate::openciv3::visibility::update_visibility(
+                                __call_1150_0,
+                                __call_1150_1,
+                                __call_1150_2,
+                                __call_1150_3,
+                                __call_1150_4,
+                                __call_1150_5,
+                                __call_1150_default_6,
+                                __call_1150_6,
+                            )
+                        }?;
+                    }
                     {
                         created_units.push(
                             ((*(unit.clone()).as_ref().ok_or("expected a value")?).clone()).id,
@@ -405,38 +518,61 @@ pub(crate) fn advance_economic_round_state(
                     }
                 }
             }
+            {
+                let __index = rt::index(game.cities.len(), city_index)?;
+                game.cities[__index] = city.clone();
+            }
             if (finished
                 || ((&(city).producing_unit).is_none()
                     && ((&(city).producing_building).is_none()
                         && (&(city).producing_inflow).is_none())))
             {
-                crate::civ3_ai::production_ai::ProductionChoice__apply(
+                city = crate::civ3_ai::production_ai::ProductionChoice__apply(
                     &({
-                        let __call_1114_0 = &game;
-                        let __call_1114_1 = &city;
-                        let __call_1114_2 = (corruption)
+                        let __call_1151_0 = &game;
+                        let __call_1151_1 = &city;
+                        let __call_1151_2 = (corruption)
                             .get(&((city).id))
                             .ok_or("missing dict key")?
                             .clone();
-                        let __call_1114_3 = rng.clone();
-                        let __call_1114_4 = &workers;
-                        let __call_1114_default_5 = None;
-                        let __call_1114_default_6 = None;
+                        let __call_1151_3 = rng.clone();
+                        let __call_1151_4 = &workers;
+                        let __call_1151_default_5 = None;
+                        let __call_1151_default_6 = false;
                         crate::civ3_ai::production_ai::choose_production(
-                            __call_1114_0,
-                            __call_1114_1,
-                            __call_1114_2,
-                            __call_1114_3,
-                            __call_1114_4,
-                            __call_1114_default_5,
-                            __call_1114_default_6,
+                            __call_1151_0,
+                            __call_1151_1,
+                            __call_1151_2,
+                            __call_1151_3,
+                            __call_1151_4,
+                            __call_1151_default_5,
+                            __call_1151_default_6,
                         )
                     }?),
-                    &city,
+                    city.clone(),
                 )?;
+                {
+                    let __index = rt::index(game.cities.len(), city_index)?;
+                    game.cities[__index] = city;
+                }
             }
         }
-        crate::openciv3::history::record_player_history(&game, (player).civilization)?;
+        if (((created_units).len() as i64) != 0i64) {
+            game.visibility = crate::openciv3::visibility::update_visibility(
+                &(game).world,
+                &(game).cities,
+                &(game).units,
+                &(&(game).scenario).rules,
+                &(game).ownership,
+                (game).visibility.clone(),
+                None,
+                &None,
+            )?;
+        }
+        game =
+            (crate::openciv3::history::record_player_history_state(game, (player).civilization)?)
+                .0
+                .clone();
         if (match ((player).golden_age_turns.clone()) {
             Some(value) => value,
             None => 0i64,
@@ -466,12 +602,14 @@ pub(crate) fn advance_economic_round_state(
         };
     }
     for mut player in (game).players.clone() {
-        crate::openciv3::unit_turns::begin_player_unit_turn(
-            &game,
-            (player).civilization,
-            false,
-            &None,
-        )?;
+        let (mut updated_game, _): (crate::openciv3::game_state::GameState, i64) =
+            crate::openciv3::unit_turns::begin_player_unit_turn_state(
+                game,
+                (player).civilization,
+                false,
+                &None,
+            )?;
+        game = updated_game.clone();
         {
             let __index = rt::index(game.players.len(), (player).civilization)?;
             game.players
@@ -480,5 +618,15 @@ pub(crate) fn advance_economic_round_state(
                 .has_played_current_turn = false;
         }
     }
+    game.visibility = crate::openciv3::visibility::update_visibility(
+        &(game).world,
+        &(game).cities,
+        &(game).units,
+        &(&(game).scenario).rules,
+        &(game).ownership,
+        (game).visibility.clone(),
+        None,
+        &None,
+    )?;
     Ok((game, (reports).iter().cloned().collect::<Vec<_>>()))
 }

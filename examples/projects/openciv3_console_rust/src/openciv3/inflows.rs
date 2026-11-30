@@ -1,12 +1,12 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
-pub(crate) enum Inflow {
+pub enum Inflow {
     WEALTH,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
-pub(crate) enum WealthRule {
+pub enum WealthRule {
     UNAVAILABLE,
     NO_YIELD,
     COMMERCE,

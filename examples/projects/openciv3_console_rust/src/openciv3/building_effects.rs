@@ -11,13 +11,13 @@ pub(crate) fn effective_buildings(
     let mut result: Vec<crate::openciv3::cities::CityBuilding> =
         (&(city).buildings).iter().cloned().collect::<Vec<_>>();
     let mut constructed: std::collections::BTreeSet<i64> = {
-        let mut __comprehension_result_262: std::collections::BTreeSet<i64> =
+        let mut __comprehension_result_268: std::collections::BTreeSet<i64> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_261 = ((city).buildings.clone());
-        for item in __comprehension_source_261.iter().cloned() {
-            __comprehension_result_262.insert((item).building);
+        let __comprehension_source_267 = (&(city).buildings);
+        for item in __comprehension_source_267.iter() {
+            __comprehension_result_268.insert((item).building);
         }
-        __comprehension_result_262
+        __comprehension_result_268
     };
     let mut target_tile: Option<crate::openciv3::world::Tile> =
         crate::openciv3::world::WorldMap__tile_at(world, (city).x, (city).y)?;
@@ -109,37 +109,37 @@ pub(crate) fn spaceship_requirements(
     });
     if (((configured).len() as i64) != 0i64) {
         return Ok({
-            let mut __comprehension_result_264: indexmap::IndexMap<i64, i64> =
+            let mut __comprehension_result_270: indexmap::IndexMap<i64, i64> =
                 indexmap::IndexMap::new();
-            let __comprehension_source_263 = ((configured.clone())
+            let __comprehension_source_269 = ((configured.clone())
                 .into_iter()
                 .enumerate()
                 .map(|(__index, __value)| (__index as i64 + 0i64, __value))
                 .collect::<Vec<_>>());
-            for (part, count) in __comprehension_source_263.iter().cloned() {
+            for (part, count) in __comprehension_source_269.into_iter() {
                 if (count > 0i64) {
                     {
                         let (__key, __value) = (part, count);
-                        __comprehension_result_264.insert(__key, __value);
+                        __comprehension_result_270.insert(__key, __value);
                     }
                 }
             }
-            __comprehension_result_264
+            __comprehension_result_270
         });
     }
     Ok({
-        let mut __comprehension_result_266: indexmap::IndexMap<i64, i64> =
+        let mut __comprehension_result_272: indexmap::IndexMap<i64, i64> =
             indexmap::IndexMap::new();
-        let __comprehension_source_265 = ((rules).buildings.clone());
-        for building in __comprehension_source_265.iter().cloned() {
+        let __comprehension_source_271 = (&(rules).buildings);
+        for building in __comprehension_source_271.iter() {
             if ((building).spaceship_part >= 0i64) {
                 {
                     let (__key, __value) = ((building).spaceship_part, 1i64);
-                    __comprehension_result_266.insert(__key, __value);
+                    __comprehension_result_272.insert(__key, __value);
                 }
             }
         }
-        __comprehension_result_266
+        __comprehension_result_272
     })
 }
 
@@ -151,12 +151,12 @@ pub(crate) fn spaceship_parts_built(
     Ok({
         let mut __counts: indexmap::IndexMap<i64, i64> = indexmap::IndexMap::new();
         for __item in ({
-            let mut __comprehension_result_269: Vec<i64> = Vec::new();
+            let mut __comprehension_result_275: Vec<i64> = Vec::new();
             let mut part: i64;
-            let __comprehension_source_267 = (cities.to_vec());
-            for city in __comprehension_source_267.iter().cloned() {
-                let __comprehension_source_268 = ((city).buildings.clone());
-                for item in __comprehension_source_268.iter().cloned() {
+            let __comprehension_source_273 = (cities);
+            for city in __comprehension_source_273.iter() {
+                let __comprehension_source_274 = ((city).buildings.clone());
+                for item in __comprehension_source_274.into_iter() {
                     if ({
                         part = ({
                             let __source = &(rules).buildings;
@@ -167,11 +167,11 @@ pub(crate) fn spaceship_parts_built(
                         part
                     } >= 0i64)
                     {
-                        __comprehension_result_269.push(part);
+                        __comprehension_result_275.push(part);
                     }
                 }
             }
-            __comprehension_result_269
+            __comprehension_result_275
         })
         .into_iter()
         {
@@ -194,19 +194,19 @@ pub(crate) fn culture_rates(
     mut year: i64,
 ) -> rt::Result<indexmap::IndexMap<i64, i64>> {
     Ok({
-        let mut __comprehension_result_273: indexmap::IndexMap<i64, i64> =
+        let mut __comprehension_result_279: indexmap::IndexMap<i64, i64> =
             indexmap::IndexMap::new();
-        let __comprehension_source_270 = (cities.to_vec());
-        for city in __comprehension_source_270.iter().cloned() {
+        let __comprehension_source_276 = (cities.to_vec());
+        for city in __comprehension_source_276.into_iter() {
             {
                 let (__key, __value) = (
                     (city).id,
                     ({
-                        let mut __comprehension_result_272: Vec<i64> = Vec::new();
-                        let __comprehension_source_271 =
+                        let mut __comprehension_result_278: Vec<i64> = Vec::new();
+                        let __comprehension_source_277 =
                             (effective_buildings(&city, cities, players, world, rules)?);
-                        for item in __comprehension_source_271.iter().cloned() {
-                            __comprehension_result_272.push(
+                        for item in __comprehension_source_277.into_iter() {
+                            __comprehension_result_278.push(
                                 (({
                                     let __source = &(rules).buildings;
                                     let __key = (item).building;
@@ -225,14 +225,14 @@ pub(crate) fn culture_rates(
                                     .ok_or("integer overflow")?,
                             );
                         }
-                        __comprehension_result_272
+                        __comprehension_result_278
                     })
                     .into_iter()
                     .sum::<i64>(),
                 );
-                __comprehension_result_273.insert(__key, __value);
+                __comprehension_result_279.insert(__key, __value);
             }
         }
-        __comprehension_result_273
+        __comprehension_result_279
     })
 }

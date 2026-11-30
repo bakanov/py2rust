@@ -37,19 +37,19 @@ pub(crate) fn can_grow(
     .known_technologies
     .clone();
     let mut buildings: Vec<crate::openciv3::building_rules::Building> = {
-        let mut __comprehension_result_1000: Vec<crate::openciv3::building_rules::Building> =
+        let mut __comprehension_result_1019: Vec<crate::openciv3::building_rules::Building> =
             Vec::new();
-        let __comprehension_source_999 = (crate::openciv3::building_effects::effective_buildings(
+        let __comprehension_source_1018 = (crate::openciv3::building_effects::effective_buildings(
             city,
             &(game).cities,
             &(game).players,
             &(game).world,
             &rules,
         )?);
-        for item in __comprehension_source_999.iter().cloned() {
-            __comprehension_result_1000.push(rt::at(&(rules).buildings, (item).building)?);
+        for item in __comprehension_source_1018.into_iter() {
+            __comprehension_result_1019.push(rt::at(&(rules).buildings, (item).building)?);
         }
-        __comprehension_result_1000
+        __comprehension_result_1019
     };
     let mut effects: i64 = 0i64;
     for mut building in buildings {
@@ -62,9 +62,9 @@ pub(crate) fn can_grow(
         }
     }
     if !(crate::openciv3::hydrology::Hydrology__fresh_access(
-        &((*(hydro).as_ref().ok_or("expected a value")?).clone()),
+        (&hydro).as_ref().ok_or("expected a value")?,
         &(game).world,
-        &((*(center).as_ref().ok_or("expected a value")?).clone()),
+        (&center).as_ref().ok_or("expected a value")?,
     )? || (effects & (2048i64 | 4096i64)) != 0)
     {
         return Ok(false);
@@ -88,26 +88,26 @@ pub(crate) fn can_join_city(
         && (((prototype).orders & 8589934592i64) != 0
             && ((&(unit).transported_by).is_none()
                 && (!(({
-                    let mut __comprehension_result_1002: Vec<bool> = Vec::new();
-                    let __comprehension_source_1001 = ((game).units.clone());
-                    for u in __comprehension_source_1001.iter().cloned() {
-                        __comprehension_result_1002
+                    let mut __comprehension_result_1021: Vec<bool> = Vec::new();
+                    let __comprehension_source_1020 = (&(game).units);
+                    for u in __comprehension_source_1020.iter() {
+                        __comprehension_result_1021
                             .push(((u).transported_by.clone() == Some((unit).id)));
                     }
-                    __comprehension_result_1002
+                    __comprehension_result_1021
                 })
                 .into_iter()
                 .any(|__value| __value))
                     && {
-                        let __call_1003_0 = &((*game).clone());
-                        let __call_1003_1 = &((*city).clone());
-                        let __call_1003_2 = (1i64).max((prototype).population_cost);
-                        let __call_1003_default_2 = None;
+                        let __call_1022_0 = &((*game).clone());
+                        let __call_1022_1 = &((*city).clone());
+                        let __call_1022_2 = (1i64).max((prototype).population_cost);
+                        let __call_1022_default_2 = None;
                         can_grow(
-                            __call_1003_0,
-                            __call_1003_1,
-                            __call_1003_default_2,
-                            __call_1003_2,
+                            __call_1022_0,
+                            __call_1022_1,
+                            __call_1022_default_2,
+                            __call_1022_2,
                         )
                     }?)))))
 }
@@ -121,22 +121,22 @@ pub(crate) fn join_city(
     if ((((unit).x, (unit).y) != ((city).x, (city).y))
         || (!(can_join_city(game, unit, &city)?)
             || (!(({
-                let mut __comprehension_result_1005: Vec<bool> = Vec::new();
-                let __comprehension_source_1004 = ((game).units.clone());
-                for other in __comprehension_source_1004.iter().cloned() {
-                    __comprehension_result_1005.push(((other).id == (unit).id));
+                let mut __comprehension_result_1024: Vec<bool> = Vec::new();
+                let __comprehension_source_1023 = (&(game).units);
+                for other in __comprehension_source_1023.iter() {
+                    __comprehension_result_1024.push(((other).id == (unit).id));
                 }
-                __comprehension_result_1005
+                __comprehension_result_1024
             })
             .into_iter()
             .any(|__value| __value))
                 || !(({
-                    let mut __comprehension_result_1007: Vec<bool> = Vec::new();
-                    let __comprehension_source_1006 = ((game).cities.clone());
-                    for other in __comprehension_source_1006.iter().cloned() {
-                        __comprehension_result_1007.push(((other).id == (city).id));
+                    let mut __comprehension_result_1026: Vec<bool> = Vec::new();
+                    let __comprehension_source_1025 = (&(game).cities);
+                    for other in __comprehension_source_1025.iter() {
+                        __comprehension_result_1026.push(((other).id == (city).id));
                     }
-                    __comprehension_result_1007
+                    __comprehension_result_1026
                 })
                 .into_iter()
                 .any(|__value| __value)))))
@@ -145,19 +145,19 @@ pub(crate) fn join_city(
     }
     let mut rules: crate::openciv3::rules::RuleCatalog = (&(game).scenario).rules.clone();
     let mut citizen: Option<i64> = {
-        let __find_source_1008 = ((rules).citizens.clone())
+        let __find_source_1027 = ((rules).citizens.clone())
             .into_iter()
             .enumerate()
             .map(|(__index, __value)| (__index as i64 + 0i64, __value))
             .collect::<Vec<_>>();
-        let mut __find_result_1008: Option<i64> = None;
-        for (i, kind) in __find_source_1008.iter().cloned() {
+        let mut __find_result_1027: Option<i64> = None;
+        for (i, kind) in __find_source_1027.into_iter() {
             if (kind).default_citizen {
-                __find_result_1008 = Some(i);
+                __find_result_1027 = Some(i);
                 break;
             }
         }
-        __find_result_1008
+        __find_result_1027
     };
     if (citizen).is_none() {
         return Err("Joining requires a default citizen type".to_string().into());
@@ -171,10 +171,10 @@ pub(crate) fn join_city(
         .population_cost,
     );
     ((city).residents).extend({
-        let mut __comprehension_result_1010: Vec<crate::openciv3::cities::Resident> = Vec::new();
-        let __comprehension_source_1009 = ((0i64..count).collect::<Vec<i64>>());
-        for _ in __comprehension_source_1009.iter().cloned() {
-            __comprehension_result_1010.push(crate::openciv3::cities::Resident {
+        let mut __comprehension_result_1029: Vec<crate::openciv3::cities::Resident> = Vec::new();
+        let __comprehension_source_1028 = ((0i64..count).collect::<Vec<i64>>());
+        for _ in __comprehension_source_1028.into_iter() {
+            __comprehension_result_1029.push(crate::openciv3::cities::Resident {
                 citizen_type: (*(citizen.clone()).as_ref().ok_or("expected a value")?).clone(),
                 nationality: (unit).nationality,
                 city: (city).id,
@@ -182,7 +182,7 @@ pub(crate) fn join_city(
                 mood: 0i64,
             });
         }
-        __comprehension_result_1010
+        __comprehension_result_1029
     });
     crate::openciv3::citizen_allocation::allocate_citizens(
         &(game).scenario,
@@ -193,22 +193,22 @@ pub(crate) fn join_city(
     )?;
     crate::openciv3::unit_lifecycle::remove_unit(game, unit)?;
     {
-        let __call_1011_0 = &((*game).clone());
-        let __call_1011_1 = city.clone();
-        let __call_1011_2 = (crate::openciv3::corruption::corruption_levels(game)?)
+        let __call_1030_0 = &((*game).clone());
+        let __call_1030_1 = city.clone();
+        let __call_1030_2 = (crate::openciv3::corruption::corruption_levels(game)?)
             .get(&((city).id))
             .ok_or("missing dict key")?
             .clone();
-        let __call_1011_3 = &None;
-        let __call_1011_default_3 = None;
-        let __call_1011_default_4 = &None;
+        let __call_1030_3 = &None;
+        let __call_1030_default_3 = None;
+        let __call_1030_default_4 = &None;
         crate::openciv3::citizen_moods::recalculate_moods(
-            __call_1011_0,
-            __call_1011_1,
-            __call_1011_2,
-            __call_1011_default_3,
-            __call_1011_default_4,
-            __call_1011_3,
+            __call_1030_0,
+            __call_1030_1,
+            __call_1030_2,
+            __call_1030_default_3,
+            __call_1030_default_4,
+            __call_1030_3,
         )
     }?;
     Ok(())
@@ -264,19 +264,19 @@ pub(crate) fn advance_city_growth_result(
     }
     let mut rules: crate::openciv3::rules::RuleCatalog = (&(game).scenario).rules.clone();
     let mut default: Option<i64> = {
-        let __find_source_1012 = ((rules).citizens.clone())
+        let __find_source_1031 = ((rules).citizens.clone())
             .into_iter()
             .enumerate()
             .map(|(__index, __value)| (__index as i64 + 0i64, __value))
             .collect::<Vec<_>>();
-        let mut __find_result_1012: Option<i64> = None;
-        for (index, citizen) in __find_source_1012.iter().cloned() {
+        let mut __find_result_1031: Option<i64> = None;
+        for (index, citizen) in __find_source_1031.into_iter() {
             if (citizen).default_citizen {
-                __find_result_1012 = Some(index);
+                __find_result_1031 = Some(index);
                 break;
             }
         }
-        __find_result_1012
+        __find_result_1031
     };
     if (default).is_none() {
         return Err("City growth needs a default citizen type"
@@ -284,16 +284,16 @@ pub(crate) fn advance_city_growth_result(
             .into());
     }
     let mut granary: bool = ({
-        let mut __comprehension_result_1014: Vec<i64> = Vec::new();
-        let __comprehension_source_1013 = (crate::openciv3::building_effects::effective_buildings(
+        let mut __comprehension_result_1033: Vec<i64> = Vec::new();
+        let __comprehension_source_1032 = (crate::openciv3::building_effects::effective_buildings(
             &city,
             &(game).cities,
             &(game).players,
             &(game).world,
             &rules,
         )?);
-        for item in __comprehension_source_1013.iter().cloned() {
-            __comprehension_result_1014.push(
+        for item in __comprehension_source_1032.into_iter() {
+            __comprehension_result_1033.push(
                 (({
                     let __source = &(rules).buildings;
                     let __key = (item).building;
@@ -303,7 +303,7 @@ pub(crate) fn advance_city_growth_result(
                     & 512i64),
             );
         }
-        __comprehension_result_1014
+        __comprehension_result_1033
     })
     .into_iter()
     .any(|__value| __value != 0);
@@ -315,18 +315,18 @@ pub(crate) fn advance_city_growth_result(
         mood: 0i64,
     });
     let mut city_index: i64 = (&({
-        let mut __comprehension_result_1016: Vec<i64> = Vec::new();
-        let __comprehension_source_1015 = (((game).cities.clone())
+        let mut __comprehension_result_1035: Vec<i64> = Vec::new();
+        let __comprehension_source_1034 = (((game).cities.clone())
             .into_iter()
             .enumerate()
             .map(|(__index, __value)| (__index as i64 + 0i64, __value))
             .collect::<Vec<_>>());
-        for (index, candidate) in __comprehension_source_1015.iter().cloned() {
+        for (index, candidate) in __comprehension_source_1034.into_iter() {
             if ((candidate).id == (city).id) {
-                __comprehension_result_1016.push(index);
+                __comprehension_result_1035.push(index);
             }
         }
-        __comprehension_result_1016
+        __comprehension_result_1035
     }))
         .iter()
         .next()
@@ -344,36 +344,36 @@ pub(crate) fn advance_city_growth_result(
         None,
     )?;
     city = (&({
-        let mut __comprehension_result_1018: Vec<crate::openciv3::cities::City> = Vec::new();
-        let __comprehension_source_1017 = ((game).cities.clone());
-        for candidate in __comprehension_source_1017.iter().cloned() {
+        let mut __comprehension_result_1037: Vec<crate::openciv3::cities::City> = Vec::new();
+        let __comprehension_source_1036 = (&(game).cities);
+        for candidate in __comprehension_source_1036.iter() {
             if ((candidate).id == (city).id) {
-                __comprehension_result_1018.push(candidate.clone());
+                __comprehension_result_1037.push((*candidate).clone());
             }
         }
-        __comprehension_result_1018
+        __comprehension_result_1037
     }))
         .iter()
         .next()
         .cloned()
         .ok_or("StopIteration")?;
     {
-        let __call_1019_0 = &(game.clone());
-        let __call_1019_1 = city.clone();
-        let __call_1019_2 = (crate::openciv3::corruption::corruption_levels(&game)?)
+        let __call_1038_0 = &(game.clone());
+        let __call_1038_1 = city.clone();
+        let __call_1038_2 = (crate::openciv3::corruption::corruption_levels(&game)?)
             .get(&((city).id))
             .ok_or("missing dict key")?
             .clone();
-        let __call_1019_3 = &hydro;
-        let __call_1019_4 = &None;
-        let __call_1019_default_3 = None;
+        let __call_1038_3 = &hydro;
+        let __call_1038_4 = &None;
+        let __call_1038_default_3 = None;
         crate::openciv3::citizen_moods::recalculate_moods(
-            __call_1019_0,
-            __call_1019_1,
-            __call_1019_2,
-            __call_1019_default_3,
-            __call_1019_3,
-            __call_1019_4,
+            __call_1038_0,
+            __call_1038_1,
+            __call_1038_2,
+            __call_1038_default_3,
+            __call_1038_3,
+            __call_1038_4,
         )
     }?;
     city.food_stored = (if granary {

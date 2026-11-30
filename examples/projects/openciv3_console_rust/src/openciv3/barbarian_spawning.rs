@@ -10,13 +10,13 @@ pub(crate) fn select_barbarian_type(
         rt::at(&(&(&(game).scenario).rules).global_rules, 0i64)?;
     if (((rules).barbarian_sea_unit_type >= 0i64)
         && (({
-            let mut __comprehension_result_1116: Vec<bool> = Vec::new();
-            let __comprehension_source_1115 =
+            let mut __comprehension_result_1153: Vec<bool> = Vec::new();
+            let __comprehension_source_1152 =
                 (crate::openciv3::world::WorldMap__neighbors(&(game).world, camp)?);
-            for tile in __comprehension_source_1115.iter().cloned() {
-                __comprehension_result_1116.push(crate::openciv3::hydrology::is_water(&tile)?);
+            for tile in __comprehension_source_1152.into_iter() {
+                __comprehension_result_1153.push(crate::openciv3::hydrology::is_water(&tile)?);
             }
-            __comprehension_result_1116
+            __comprehension_result_1153
         })
         .into_iter()
         .any(|__value| __value)
@@ -44,15 +44,15 @@ pub(crate) fn select_spawn_tile(
         return Ok(Some((*camp).clone()));
     }
     let mut occupied: std::collections::BTreeSet<(i64, i64)> = {
-        let mut __comprehension_result_1118: std::collections::BTreeSet<(i64, i64)> =
+        let mut __comprehension_result_1155: std::collections::BTreeSet<(i64, i64)> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_1117 = ((game).units.clone());
-        for unit in __comprehension_source_1117.iter().cloned() {
+        let __comprehension_source_1154 = (&(game).units);
+        for unit in __comprehension_source_1154.iter() {
             if ((unit).owner != 0i64) {
-                __comprehension_result_1118.insert(((unit).x, (unit).y));
+                __comprehension_result_1155.insert(((unit).x, (unit).y));
             }
         }
-        __comprehension_result_1118
+        __comprehension_result_1155
     };
     for mut radius in {
         let __tuple_items = (1i64, 2i64);
@@ -115,14 +115,14 @@ pub(crate) fn spawn_barbarians(
         return Err("Invalid barbarian activity".to_string().into());
     }
     let mut camps: Vec<crate::openciv3::world::Tile> = {
-        let mut __comprehension_result_1120: Vec<crate::openciv3::world::Tile> = Vec::new();
-        let __comprehension_source_1119 = ((&(game).world).tiles.clone());
-        for tile in __comprehension_source_1119.iter().cloned() {
+        let mut __comprehension_result_1157: Vec<crate::openciv3::world::Tile> = Vec::new();
+        let __comprehension_source_1156 = (&(&(game).world).tiles);
+        for tile in __comprehension_source_1156.iter() {
             if (((tile).overlays & 128i64) != 0i64) {
-                __comprehension_result_1120.push(tile.clone());
+                __comprehension_result_1157.push((*tile).clone());
             }
         }
-        __comprehension_result_1120
+        __comprehension_result_1157
     };
     if (((game).barbarian_activity == (1i64).checked_neg().ok_or("integer overflow")?)
         || !(((camps).len() as i64) != 0i64))
@@ -164,8 +164,7 @@ pub(crate) fn spawn_barbarians(
     let mut count: i64 = rt::ceil(
         ((rt::struct_unpack_float(
             &(rt::struct_pack_float(rt::finite(
-                rate * ((rt::random_randrange(&(rng.clone()), 0i64, ((camps).len() as i64))?)
-                    as f64),
+                rate * ((rt::random_randrange(&rng, 0i64, ((camps).len() as i64))?) as f64),
             )?)?),
         )?,))
             .0
@@ -190,19 +189,19 @@ pub(crate) fn spawn_barbarians(
     })
     .barbarian_spawn_hit_points;
     let mut experience: Option<i64> = {
-        let __find_source_1121 = ((rules).experience_levels.clone())
+        let __find_source_1158 = ((rules).experience_levels.clone())
             .into_iter()
             .enumerate()
             .map(|(__index, __value)| (__index as i64 + 0i64, __value))
             .collect::<Vec<_>>();
-        let mut __find_result_1121: Option<i64> = None;
-        for (index, level) in __find_source_1121.iter().cloned() {
+        let mut __find_result_1158: Option<i64> = None;
+        for (index, level) in __find_source_1158.into_iter() {
             if ((level).base_hit_points == hit_points) {
-                __find_result_1121 = Some(index);
+                __find_result_1158 = Some(index);
                 break;
             }
         }
-        __find_result_1121
+        __find_result_1158
     };
     if (experience).is_none() {
         return Err({

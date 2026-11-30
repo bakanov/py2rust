@@ -1,7 +1,7 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
-pub(crate) enum MoveStatus {
+pub enum MoveStatus {
     MOVED,
     EXHAUSTED,
     BLOCKED,
@@ -11,34 +11,34 @@ pub(crate) enum MoveStatus {
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct AttackCue {
-    pub(crate) unit: i64,
-    pub(crate) origin: (i64, i64),
-    pub(crate) target: (i64, i64),
-    pub(crate) defender: i64,
+pub struct AttackCue {
+    pub unit: i64,
+    pub origin: (i64, i64),
+    pub target: (i64, i64),
+    pub defender: i64,
 }
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct MoveResult {
-    pub(crate) status: MoveStatus,
-    pub(crate) intent: crate::openciv3::unit_entry::EntryIntent,
-    pub(crate) cost: f64,
-    pub(crate) camp_gold: i64,
-    pub(crate) contacts: Vec<i64>,
-    pub(crate) combat: Option<crate::openciv3::combat::CombatResult>,
-    pub(crate) city_destroyed: Option<crate::openciv3::city_lifecycle::CityDestruction>,
-    pub(crate) raid: Option<crate::openciv3::city_lifecycle::CityRaid>,
-    pub(crate) attack_cue: Option<AttackCue>,
-    pub(crate) camp_cleared: bool,
-    pub(crate) protection_wars: Vec<crate::openciv3::diplomacy_actions::WarDeclaration>,
+pub struct MoveResult {
+    pub status: MoveStatus,
+    pub intent: crate::openciv3::unit_entry::EntryIntent,
+    pub cost: f64,
+    pub camp_gold: i64,
+    pub contacts: Vec<i64>,
+    pub combat: Option<crate::openciv3::combat::CombatResult>,
+    pub city_destroyed: Option<crate::openciv3::city_lifecycle::CityDestruction>,
+    pub raid: Option<crate::openciv3::city_lifecycle::CityRaid>,
+    pub attack_cue: Option<AttackCue>,
+    pub camp_cleared: bool,
+    pub protection_wars: Vec<crate::openciv3::diplomacy_actions::WarDeclaration>,
 }
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct PathProgress {
-    pub(crate) remaining: crate::openciv3::pathfinding::UnitPath,
-    pub(crate) moves: Vec<MoveResult>,
-    pub(crate) stopped: Option<MoveResult>,
-    pub(crate) cancelled: bool,
+pub struct PathProgress {
+    pub remaining: crate::openciv3::pathfinding::UnitPath,
+    pub moves: Vec<MoveResult>,
+    pub stopped: Option<MoveResult>,
+    pub cancelled: bool,
 }
 
 // Python: openciv3/unit_movement.py:58
@@ -55,28 +55,28 @@ pub(crate) fn _discover_neighbors(
     }
     let mut discovered: std::collections::BTreeSet<i64> = std::collections::BTreeSet::new();
     let mut cities: indexmap::IndexMap<i64, crate::openciv3::cities::City> = {
-        let mut __comprehension_result_678: indexmap::IndexMap<i64, crate::openciv3::cities::City> =
+        let mut __comprehension_result_693: indexmap::IndexMap<i64, crate::openciv3::cities::City> =
             indexmap::IndexMap::new();
-        let __comprehension_source_677 = ((game).cities.clone());
-        for city in __comprehension_source_677.iter().cloned() {
+        let __comprehension_source_692 = (&(game).cities);
+        for city in __comprehension_source_692.iter() {
             {
-                let (__key, __value) = ((city).id, city.clone());
-                __comprehension_result_678.insert(__key, __value);
+                let (__key, __value) = ((city).id, (*city).clone());
+                __comprehension_result_693.insert(__key, __value);
             }
         }
-        __comprehension_result_678
+        __comprehension_result_693
     };
     for mut neighbor in crate::openciv3::world::WorldMap__neighbors(&(game).world, tile)? {
         let mut point: (i64, i64) = ((neighbor).x, (neighbor).y);
         let mut others: Vec<i64> = {
-            let mut __comprehension_result_680: Vec<i64> = Vec::new();
-            let __comprehension_source_679 = ((game).units.clone());
-            for other in __comprehension_source_679.iter().cloned() {
+            let mut __comprehension_result_695: Vec<i64> = Vec::new();
+            let __comprehension_source_694 = (&(game).units);
+            for other in __comprehension_source_694.iter() {
                 if (((other).x, (other).y) == point.clone()) {
-                    __comprehension_result_680.push((other).owner);
+                    __comprehension_result_695.push((other).owner);
                 }
             }
-            __comprehension_result_680
+            __comprehension_result_695
         };
         let mut claim: Option<i64> = ((game).ownership.clone()).get(&(point)).cloned();
         if (claim).is_some() {
@@ -106,11 +106,7 @@ pub(crate) fn _discover_neighbors(
                     discovered.insert(other_id);
                 };
             }
-            crate::openciv3::diplomacy_actions::establish_contact(
-                (*game).clone(),
-                (unit).owner,
-                other_id,
-            )?;
+            crate::openciv3::diplomacy_actions::establish_contact(game, (unit).owner, other_id)?;
         }
     }
     Ok(({
@@ -139,12 +135,12 @@ pub(crate) fn move_unit(
     rng: &Option<rt::Random>,
 ) -> rt::Result<MoveResult> {
     if !(({
-        let mut __comprehension_result_682: Vec<bool> = Vec::new();
-        let __comprehension_source_681 = ((game).units.clone());
-        for other in __comprehension_source_681.iter().cloned() {
-            __comprehension_result_682.push(((other).id == (unit).id));
+        let mut __comprehension_result_697: Vec<bool> = Vec::new();
+        let __comprehension_source_696 = (&(game).units);
+        for other in __comprehension_source_696.iter() {
+            __comprehension_result_697.push(((other).id == (unit).id));
         }
-        __comprehension_result_682
+        __comprehension_result_697
     })
     .into_iter()
     .any(|__value| __value))
@@ -181,7 +177,7 @@ pub(crate) fn move_unit(
                 let __needle = __value;
                 let __container = &(crate::openciv3::world::WorldMap__neighbors(
                     &(game).world,
-                    &((*(source.clone()).as_ref().ok_or("expected a value")?).clone()),
+                    (&source).as_ref().ok_or("expected a value")?,
                 )?);
                 !__container.contains(&__needle)
             }
@@ -222,11 +218,8 @@ pub(crate) fn move_unit(
     if (((kind).domain == 1i64)
         && crate::openciv3::hydrology::land_strip(
             &(game).world,
-            &((*(source.clone()).as_ref().ok_or("expected a value")?).clone()),
-            &((*((*destination).clone())
-                .as_ref()
-                .ok_or("expected a value")?)
-            .clone()),
+            (&source).as_ref().ok_or("expected a value")?,
+            (destination).as_ref().ok_or("expected a value")?,
         )?)
     {
         return Ok(MoveResult {
@@ -244,26 +237,23 @@ pub(crate) fn move_unit(
         });
     }
     let mut intent: crate::openciv3::unit_entry::EntryIntent = {
-        let __call_683_0 = game;
-        let __call_683_1 = unit;
-        let __call_683_2 = destination;
-        let __call_683_3 = false;
+        let __call_698_0 = game;
+        let __call_698_1 = unit;
+        let __call_698_2 = destination;
+        let __call_698_3 = false;
         crate::openciv3::unit_entry::resolve_entry(
-            __call_683_0,
-            __call_683_1,
-            __call_683_2,
-            __call_683_3,
+            __call_698_0,
+            __call_698_1,
+            __call_698_2,
+            __call_698_3,
         )
     }?;
     if ((intent.clone() == crate::openciv3::unit_entry::EntryIntent::FIGHT) && (rng).is_some()) {
         return _combat_move(
             (*game).clone(),
             (*unit).clone(),
-            &((*(source).as_ref().ok_or("expected a value")?).clone()),
-            &((*((*destination).clone())
-                .as_ref()
-                .ok_or("expected a value")?)
-            .clone()),
+            (&source).as_ref().ok_or("expected a value")?,
+            (destination).as_ref().ok_or("expected a value")?,
             (*((*rng).clone()).as_ref().ok_or("expected a value")?).clone(),
             passage,
             (*(camp_gold).as_ref().ok_or("expected a value")?).clone(),
@@ -291,24 +281,21 @@ pub(crate) fn move_unit(
         });
     }
     let mut cost: f64 = {
-        let __call_684_0 = game;
-        let __call_684_1 = (unit).owner;
-        let __call_684_2 = &((*(source).as_ref().ok_or("expected a value")?).clone());
-        let __call_684_3 = &((*((*destination).clone())
-            .as_ref()
-            .ok_or("expected a value")?)
-        .clone());
-        let __call_684_4 = passage;
-        let __call_684_5 = &(Some((unit).prototype));
-        let __call_684_6 = false;
+        let __call_699_0 = game;
+        let __call_699_1 = (unit).owner;
+        let __call_699_2 = (&source).as_ref().ok_or("expected a value")?;
+        let __call_699_3 = (destination).as_ref().ok_or("expected a value")?;
+        let __call_699_4 = passage;
+        let __call_699_5 = &(Some((unit).prototype));
+        let __call_699_6 = false;
         crate::openciv3::pathfinding::movement_cost(
-            __call_684_0,
-            __call_684_1,
-            __call_684_2,
-            __call_684_3,
-            __call_684_4,
-            __call_684_5,
-            __call_684_6,
+            __call_699_0,
+            __call_699_1,
+            __call_699_2,
+            __call_699_3,
+            __call_699_4,
+            __call_699_5,
+            __call_699_6,
         )
     }?;
     if (cost < ((0i64) as f64)) {
@@ -344,13 +331,13 @@ pub(crate) fn _enter_tile(
         && (((kind).capacity <= 0i64)
             || (!(((kind).orders & 256i64) != 0i64)
                 || ({
-                    let mut __comprehension_result_686: Vec<bool> = Vec::new();
-                    let __comprehension_source_685 = (passengers.clone());
-                    for other in __comprehension_source_685.iter().cloned() {
-                        __comprehension_result_686
+                    let mut __comprehension_result_701: Vec<bool> = Vec::new();
+                    let __comprehension_source_700 = (&passengers);
+                    for other in __comprehension_source_700.iter() {
+                        __comprehension_result_701
                             .push((((other).x, (other).y) != ((unit).x, (unit).y)));
                     }
-                    __comprehension_result_686
+                    __comprehension_result_701
                 })
                 .into_iter()
                 .any(|__value| __value))))
@@ -414,18 +401,18 @@ pub(crate) fn _enter_tile(
         game.world = {
             let mut __replacement = ((game).world.clone()).clone();
             __replacement.tiles = ({
-                let mut __comprehension_result_688: Vec<crate::openciv3::world::Tile> = Vec::new();
-                let __comprehension_source_687 = ((&(game).world).tiles.clone());
-                for tile in __comprehension_source_687.iter().cloned() {
-                    __comprehension_result_688.push(
-                        (if (tile.clone() == destination.clone()) {
+                let mut __comprehension_result_703: Vec<crate::openciv3::world::Tile> = Vec::new();
+                let __comprehension_source_702 = (&(&(game).world).tiles);
+                for tile in __comprehension_source_702.iter() {
+                    __comprehension_result_703.push(
+                        (if ((*tile).clone() == destination.clone()) {
                             cleared.clone()
                         } else {
-                            tile.clone()
+                            (*tile).clone()
                         }),
                     );
                 }
-                __comprehension_result_688
+                __comprehension_result_703
             })
             .iter()
             .cloned()
@@ -445,36 +432,35 @@ pub(crate) fn _enter_tile(
                 let __container = &(knowledge).known_overlays;
                 __container.contains_key(&__needle)
             } {
-                knowledge.known_overlays.insert(
-                    point.clone(),
-                    ((&(knowledge).known_overlays)
-                        .get(&(point.clone()))
-                        .ok_or("missing dict key")?
-                        .clone()
-                        & !(128i64)),
-                );
+                let mut overlays: i64 = (&(knowledge).known_overlays)
+                    .get(&(point.clone()))
+                    .ok_or("missing dict key")?
+                    .clone();
+                knowledge
+                    .known_overlays
+                    .insert(point, (overlays & !(128i64)));
             }
         }
     }
     let mut contacts: Vec<i64> = _discover_neighbors(&game, &unit, &destination)?;
     game.visibility = {
-        let __call_689_0 = &(game).world;
-        let __call_689_1 = &(game).cities;
-        let __call_689_2 = &(game).units;
-        let __call_689_3 = &(&(game).scenario).rules;
-        let __call_689_4 = &(game).ownership;
-        let __call_689_5 = (game).visibility.clone();
-        let __call_689_6 = &(Some((unit).owner));
-        let __call_689_default_6 = None;
+        let __call_704_0 = &(game).world;
+        let __call_704_1 = &(game).cities;
+        let __call_704_2 = &(game).units;
+        let __call_704_3 = &(&(game).scenario).rules;
+        let __call_704_4 = &(game).ownership;
+        let __call_704_5 = (game).visibility.clone();
+        let __call_704_6 = &(Some((unit).owner));
+        let __call_704_default_6 = None;
         crate::openciv3::visibility::update_visibility(
-            __call_689_0,
-            __call_689_1,
-            __call_689_2,
-            __call_689_3,
-            __call_689_4,
-            __call_689_5,
-            __call_689_default_6,
-            __call_689_6,
+            __call_704_0,
+            __call_704_1,
+            __call_704_2,
+            __call_704_3,
+            __call_704_4,
+            __call_704_5,
+            __call_704_default_6,
+            __call_704_6,
         )
     }?;
     Ok(MoveResult {
@@ -492,7 +478,7 @@ pub(crate) fn _enter_tile(
     })
 }
 
-// Python: openciv3/unit_movement.py:163
+// Python: openciv3/unit_movement.py:164
 pub(crate) fn _combat_move(
     mut game: crate::openciv3::game_state::GameState,
     mut unit: crate::openciv3::units::Unit,
@@ -505,9 +491,9 @@ pub(crate) fn _combat_move(
     let mut defender: Option<crate::openciv3::units::Unit> =
         crate::openciv3::combat_strength::top_defender(&game, &unit, destination, &None)?;
     let mut city: Option<crate::openciv3::cities::City> = {
-        let __find_source_690 = (game).cities.clone();
-        let mut __find_result_690: Option<crate::openciv3::cities::City> = None;
-        for city in __find_source_690.iter().cloned() {
+        let __find_source_705 = (game).cities.clone();
+        let mut __find_result_705: Option<crate::openciv3::cities::City> = None;
+        for city in __find_source_705.into_iter() {
             if ((((city).x, (city).y) == ((destination).x, (destination).y))
                 && crate::openciv3::diplomacy::Diplomacy__at_war(
                     &(game).diplomacy,
@@ -515,11 +501,11 @@ pub(crate) fn _combat_move(
                     (city).owner,
                 )?)
             {
-                __find_result_690 = Some(city.clone());
+                __find_result_705 = Some(city.clone());
                 break;
             }
         }
-        __find_result_690
+        __find_result_705
     };
     let mut battle: Option<crate::openciv3::combat::CombatResult> = None;
     let mut cue: Option<AttackCue> = None;
@@ -555,11 +541,11 @@ pub(crate) fn _combat_move(
         }
         unit.fortified = false;
         battle = Some({
-            let __call_691_0 = game.clone();
-            let __call_691_1 = unit.clone();
-            let __call_691_2 = (*(defender.clone()).as_ref().ok_or("expected a value")?).clone();
-            let __call_691_3 = rng.clone();
-            crate::openciv3::combat::fight(__call_691_0, __call_691_1, __call_691_2, __call_691_3)
+            let __call_706_0 = game.clone();
+            let __call_706_1 = unit.clone();
+            let __call_706_2 = (*(defender.clone()).as_ref().ok_or("expected a value")?).clone();
+            let __call_706_3 = rng.clone();
+            crate::openciv3::combat::fight(__call_706_0, __call_706_1, __call_706_2, __call_706_3)
         }?);
         cue = Some(AttackCue {
             unit: (unit).id,
@@ -641,21 +627,21 @@ pub(crate) fn _combat_move(
         }
     }
     let mut cost: f64 = {
-        let __call_692_0 = &game;
-        let __call_692_1 = (unit).owner;
-        let __call_692_2 = source;
-        let __call_692_3 = destination;
-        let __call_692_4 = passage;
-        let __call_692_5 = &(Some((unit).prototype));
-        let __call_692_6 = false;
+        let __call_707_0 = &game;
+        let __call_707_1 = (unit).owner;
+        let __call_707_2 = source;
+        let __call_707_3 = destination;
+        let __call_707_4 = passage;
+        let __call_707_5 = &(Some((unit).prototype));
+        let __call_707_6 = false;
         crate::openciv3::pathfinding::movement_cost(
-            __call_692_0,
-            __call_692_1,
-            __call_692_2,
-            __call_692_3,
-            __call_692_4,
-            __call_692_5,
-            __call_692_6,
+            __call_707_0,
+            __call_707_1,
+            __call_707_2,
+            __call_707_3,
+            __call_707_4,
+            __call_707_5,
+            __call_707_6,
         )
     }?;
     let mut result: MoveResult = _enter_tile(
@@ -666,20 +652,21 @@ pub(crate) fn _combat_move(
         cost,
         camp_gold,
     )?;
+    unit = apply_move_result(unit, &(((destination).x, (destination).y)), &result)?;
     let mut destroyed: Option<crate::openciv3::city_lifecycle::CityDestruction> = None;
     let mut raid: Option<crate::openciv3::city_lifecycle::CityRaid> = None;
     let mut wars: Vec<crate::openciv3::diplomacy_actions::WarDeclaration> = vec![];
     if ((city).is_some()
         && ({
-            let mut __comprehension_result_694: Vec<bool> = Vec::new();
-            let __comprehension_source_693 = ((game).cities.clone());
-            for other in __comprehension_source_693.iter().cloned() {
-                __comprehension_result_694.push(
+            let mut __comprehension_result_709: Vec<bool> = Vec::new();
+            let __comprehension_source_708 = (&(game).cities);
+            for other in __comprehension_source_708.iter() {
+                __comprehension_result_709.push(
                     ((other).id
                         == ((*(city.clone()).as_ref().ok_or("expected a value")?).clone()).id),
                 );
             }
-            __comprehension_result_694
+            __comprehension_result_709
         })
         .into_iter()
         .any(|__value| __value))
@@ -688,7 +675,7 @@ pub(crate) fn _combat_move(
             raid = Some(crate::openciv3::city_lifecycle::ransack_city(
                 &game,
                 &unit,
-                &((*(city).as_ref().ok_or("expected a value")?).clone()),
+                (&city).as_ref().ok_or("expected a value")?,
             )?);
         } else {
             if ((battle).is_none()
@@ -697,21 +684,21 @@ pub(crate) fn _combat_move(
                         != ((*(city.clone()).as_ref().ok_or("expected a value")?).clone()).owner)))
             {
                 wars = {
-                    let __call_695_0 = &game;
-                    let __call_695_1 = (unit).owner;
-                    let __call_695_2 =
+                    let __call_710_0 = &game;
+                    let __call_710_1 = (unit).owner;
+                    let __call_710_2 =
                         ((*(city.clone()).as_ref().ok_or("expected a value")?).clone()).owner;
-                    let __call_695_3 = &((
+                    let __call_710_3 = &((
                         ((*(city.clone()).as_ref().ok_or("expected a value")?).clone()).x,
                         ((*(city.clone()).as_ref().ok_or("expected a value")?).clone()).y,
                     ));
-                    let __call_695_4 = rng.clone();
+                    let __call_710_4 = rng.clone();
                     crate::openciv3::diplomacy_actions::honor_mutual_protection(
-                        __call_695_0,
-                        __call_695_1,
-                        __call_695_2,
-                        __call_695_3,
-                        __call_695_4,
+                        __call_710_0,
+                        __call_710_1,
+                        __call_710_2,
+                        __call_710_3,
+                        __call_710_4,
                     )
                 }?;
             }
@@ -734,8 +721,7 @@ pub(crate) fn _combat_move(
                         .checked_add(
                             (((*(scoring).as_ref().ok_or("expected a value")?).clone()).city)
                                 .checked_mul(crate::openciv3::cities::City__size(
-                                    &((*(city.clone()).as_ref().ok_or("expected a value")?)
-                                        .clone()),
+                                    (&city).as_ref().ok_or("expected a value")?,
                                 )?)
                                 .ok_or("integer overflow")?,
                         )
@@ -743,13 +729,13 @@ pub(crate) fn _combat_move(
                 }
             }
             destroyed = Some({
-                let __call_696_0 = &game;
-                let __call_696_1 = &((*(city).as_ref().ok_or("expected a value")?).clone());
-                let __call_696_2 = true;
+                let __call_711_0 = &game;
+                let __call_711_1 = (&city).as_ref().ok_or("expected a value")?;
+                let __call_711_2 = true;
                 crate::openciv3::city_lifecycle::destroy_city(
-                    __call_696_0,
-                    __call_696_1,
-                    __call_696_2,
+                    __call_711_0,
+                    __call_711_1,
+                    __call_711_2,
                 )
             }?);
         }
@@ -771,8 +757,29 @@ pub(crate) fn _combat_move(
     })
 }
 
+// Python: openciv3/unit_movement.py:215
+pub(crate) fn apply_move_result(
+    mut unit: crate::openciv3::units::Unit,
+    point: &(i64, i64),
+    result: &MoveResult,
+) -> rt::Result<crate::openciv3::units::Unit> {
+    if (((result).status.clone() == MoveStatus::MOVED)
+        && (((unit).x, (unit).y) != (*point).clone()))
+    {
+        let mut tuple_fields_217_8: (i64, i64) = ((unit).x, (unit).y);
+        unit.previous_x = (tuple_fields_217_8).0.clone();
+        unit.previous_y = (tuple_fields_217_8).1.clone();
+        let mut tuple_fields_218_8: (i64, i64) = (*point).clone();
+        unit.x = (tuple_fields_218_8).0.clone();
+        unit.y = (tuple_fields_218_8).1.clone();
+        unit.movement_remaining =
+            (0.0f64).max(rt::finite((unit).movement_remaining - (result).cost)?);
+    }
+    Ok(unit)
+}
+
 /// Run available steps, preserving a blocked or exhausted step for the caller.
-// Python: openciv3/unit_movement.py:221
+// Python: openciv3/unit_movement.py:231
 pub(crate) fn follow_path(
     game: &crate::openciv3::game_state::GameState,
     unit: &crate::openciv3::units::Unit,
@@ -802,40 +809,40 @@ pub(crate) fn follow_path(
             cancelled: false,
         });
     }
-    for mut for_target_228_4 in ((path).steps.clone())
+    for mut for_target_238_4 in ((path).steps.clone())
         .into_iter()
         .enumerate()
         .map(|(__index, __value)| (__index as i64 + 0i64, __value))
         .collect::<Vec<_>>()
     {
-        let (mut index, mut point): (i64, (i64, i64)) = for_target_228_4;
+        let (mut index, mut point): (i64, (i64, i64)) = for_target_238_4;
         let mut result: MoveResult = {
-            let __call_697_0 = &((*game).clone());
-            let __call_697_1 = &((*unit).clone());
-            let __call_697_2 = &({
-                let __star_args_698: Vec<i64> = {
+            let __call_712_0 = game;
+            let __call_712_1 = unit;
+            let __call_712_2 = &({
+                let __star_args_713: Vec<i64> = {
                     let __tuple_value = &(point.clone());
                     vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
                 };
-                if !(2..=2).contains(&__star_args_698.len()) {
+                if !(2..=2).contains(&__star_args_713.len()) {
                     return Err("wrong function argument count".into());
                 }
                 crate::openciv3::world::WorldMap__tile_at(
                     &(game).world,
-                    rt::at(&__star_args_698, 0 as i64)?,
-                    rt::at(&__star_args_698, 1 as i64)?,
+                    rt::at(&__star_args_713, 0 as i64)?,
+                    rt::at(&__star_args_713, 1 as i64)?,
                 )?
             });
-            let __call_697_3 = passage;
-            let __call_697_4 = (*camp_gold).clone();
-            let __call_697_5 = rng;
+            let __call_712_3 = passage;
+            let __call_712_4 = (*camp_gold).clone();
+            let __call_712_5 = rng;
             move_unit(
-                __call_697_0,
-                __call_697_1,
-                __call_697_2,
-                __call_697_3,
-                __call_697_4,
-                __call_697_5,
+                __call_712_0,
+                __call_712_1,
+                __call_712_2,
+                __call_712_3,
+                __call_712_4,
+                __call_712_5,
             )
         }?;
         if ((&(result).combat).is_some() || (&(result).raid).is_some()) {

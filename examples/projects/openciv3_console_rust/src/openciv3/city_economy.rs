@@ -1,36 +1,36 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct CorruptibleYield {
-    pub(crate) useful: i64,
-    pub(crate) lost: i64,
+pub struct CorruptibleYield {
+    pub useful: i64,
+    pub lost: i64,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct CityFood {
-    pub(crate) produced: i64,
-    pub(crate) consumed: i64,
-    pub(crate) surplus: i64,
-    pub(crate) food_box: i64,
-    pub(crate) turns: Option<i64>,
+pub struct CityFood {
+    pub produced: i64,
+    pub consumed: i64,
+    pub surplus: i64,
+    pub food_box: i64,
+    pub turns: Option<i64>,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct CityProduction {
-    pub(crate) gross: i64,
-    pub(crate) useful: i64,
-    pub(crate) lost: i64,
-    pub(crate) cost: Option<i64>,
-    pub(crate) turns: Option<i64>,
+pub struct CityProduction {
+    pub gross: i64,
+    pub useful: i64,
+    pub lost: i64,
+    pub cost: Option<i64>,
+    pub turns: Option<i64>,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct Commerce {
-    pub(crate) corrupted: i64,
-    pub(crate) taxes: i64,
-    pub(crate) beakers: i64,
-    pub(crate) happiness: i64,
-    pub(crate) wealth: i64,
+pub struct Commerce {
+    pub corrupted: i64,
+    pub taxes: i64,
+    pub beakers: i64,
+    pub happiness: i64,
+    pub wealth: i64,
 }
 
 // Python: openciv3/city_economy.py:21
@@ -155,19 +155,19 @@ pub(crate) fn city_tile_yields(
     let mut civilization: crate::openciv3::scenario_model::Civilization =
         rt::at(&(&(game).scenario).civilizations, (city).owner)?;
     let mut buildings: Vec<crate::openciv3::building_rules::Building> = {
-        let mut __comprehension_result_618: Vec<crate::openciv3::building_rules::Building> =
+        let mut __comprehension_result_632: Vec<crate::openciv3::building_rules::Building> =
             Vec::new();
-        let __comprehension_source_617 = (crate::openciv3::building_effects::effective_buildings(
+        let __comprehension_source_631 = (crate::openciv3::building_effects::effective_buildings(
             city,
             &(game).cities,
             &(game).players,
             &world,
             &rules,
         )?);
-        for item in __comprehension_source_617.iter().cloned() {
-            __comprehension_result_618.push(rt::at(&(rules).buildings, (item).building)?);
+        for item in __comprehension_source_631.into_iter() {
+            __comprehension_result_632.push(rt::at(&(rules).buildings, (item).building)?);
         }
-        __comprehension_result_618
+        __comprehension_result_632
     };
     let mut center: Option<crate::openciv3::world::Tile> =
         crate::openciv3::world::WorldMap__tile_at(&world, (city).x, (city).y)?;
@@ -175,38 +175,38 @@ pub(crate) fn city_tile_yields(
         return Err("City is outside the map".to_string().into());
     }
     let mut total: crate::civ::economy::Yield = {
-        let __call_619_0 = &((*(center.clone()).as_ref().ok_or("expected a value")?).clone());
-        let __call_619_1 = &(player.clone());
-        let __call_619_2 = &(Some(civilization.clone()));
-        let __call_619_3 = &(rules.clone());
-        let __call_619_4 = &(Some((*city).clone()));
-        let __call_619_5 = crate::openciv3::hydrology::Hydrology__fresh_access(
-            &((*(hydro.clone()).as_ref().ok_or("expected a value")?).clone()),
+        let __call_633_0 = &((*(center.clone()).as_ref().ok_or("expected a value")?).clone());
+        let __call_633_1 = &(player.clone());
+        let __call_633_2 = &(Some(civilization.clone()));
+        let __call_633_3 = &(rules.clone());
+        let __call_633_4 = &(Some((*city).clone()));
+        let __call_633_5 = crate::openciv3::hydrology::Hydrology__fresh_access(
+            (&hydro).as_ref().ok_or("expected a value")?,
             &world,
-            &((*(center.clone()).as_ref().ok_or("expected a value")?).clone()),
+            (&center).as_ref().ok_or("expected a value")?,
         )?;
-        let __call_619_6 = crate::openciv3::hydrology::Hydrology__coastal(
-            &((*(hydro.clone()).as_ref().ok_or("expected a value")?).clone()),
+        let __call_633_6 = crate::openciv3::hydrology::Hydrology__coastal(
+            (&hydro).as_ref().ok_or("expected a value")?,
             &world,
-            &((*(center.clone()).as_ref().ok_or("expected a value")?).clone()),
+            (&center).as_ref().ok_or("expected a value")?,
         )?;
-        let __call_619_7 = &(buildings.clone());
-        let __call_619_8 = &(Some(
+        let __call_633_7 = &(buildings.clone());
+        let __call_633_8 = &(Some(
             (crate::openciv3::hydrology::river_edges(
                 &world,
-                &((*(center.clone()).as_ref().ok_or("expected a value")?).clone()),
+                (&center).as_ref().ok_or("expected a value")?,
             )?) != 0,
         ));
         crate::openciv3::yields::tile_yield(
-            __call_619_0,
-            __call_619_1,
-            __call_619_2,
-            __call_619_3,
-            __call_619_4,
-            __call_619_5,
-            __call_619_6,
-            __call_619_7,
-            __call_619_8,
+            __call_633_0,
+            __call_633_1,
+            __call_633_2,
+            __call_633_3,
+            __call_633_4,
+            __call_633_5,
+            __call_633_6,
+            __call_633_7,
+            __call_633_8,
         )
     }?;
     for mut resident in (&(city).residents).iter() {
@@ -214,50 +214,50 @@ pub(crate) fn city_tile_yields(
             continue;
         }
         let mut tile: Option<crate::openciv3::world::Tile> = {
-            let __star_args_620: Vec<i64> = {
+            let __star_args_634: Vec<i64> = {
                 let __tuple_value = &((*((resident).tile_worked.clone())
                     .as_ref()
                     .ok_or("expected a value")?)
                 .clone());
                 vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
             };
-            if !(2..=2).contains(&__star_args_620.len()) {
+            if !(2..=2).contains(&__star_args_634.len()) {
                 return Err("wrong function argument count".into());
             }
             crate::openciv3::world::WorldMap__tile_at(
                 &world,
-                rt::at(&__star_args_620, 0 as i64)?,
-                rt::at(&__star_args_620, 1 as i64)?,
+                rt::at(&__star_args_634, 0 as i64)?,
+                rt::at(&__star_args_634, 1 as i64)?,
             )?
         };
         if (tile).is_none() {
             return Err("Citizen works an invalid tile".to_string().into());
         }
         let mut value: crate::civ::economy::Yield = {
-            let __call_621_0 = &((*(tile.clone()).as_ref().ok_or("expected a value")?).clone());
-            let __call_621_1 = &(player.clone());
-            let __call_621_2 = &(Some(civilization.clone()));
-            let __call_621_3 = &(rules.clone());
-            let __call_621_4 = &(buildings.clone());
-            let __call_621_5 = &(Some(
+            let __call_635_0 = &((*(tile.clone()).as_ref().ok_or("expected a value")?).clone());
+            let __call_635_1 = &(player.clone());
+            let __call_635_2 = &(Some(civilization.clone()));
+            let __call_635_3 = &(rules.clone());
+            let __call_635_4 = &(buildings.clone());
+            let __call_635_5 = &(Some(
                 (crate::openciv3::hydrology::river_edges(
                     &world,
-                    &((*(tile.clone()).as_ref().ok_or("expected a value")?).clone()),
+                    (&tile).as_ref().ok_or("expected a value")?,
                 )?) != 0,
             ));
-            let __call_621_default_4 = &None;
-            let __call_621_default_5 = false;
-            let __call_621_default_6 = false;
+            let __call_635_default_4 = &None;
+            let __call_635_default_5 = false;
+            let __call_635_default_6 = false;
             crate::openciv3::yields::tile_yield(
-                __call_621_0,
-                __call_621_1,
-                __call_621_2,
-                __call_621_3,
-                __call_621_default_4,
-                __call_621_default_5,
-                __call_621_default_6,
-                __call_621_4,
-                __call_621_5,
+                __call_635_0,
+                __call_635_1,
+                __call_635_2,
+                __call_635_3,
+                __call_635_default_4,
+                __call_635_default_5,
+                __call_635_default_6,
+                __call_635_4,
+                __call_635_5,
             )
         }?;
         total = crate::civ::economy::Yield {
@@ -315,16 +315,16 @@ pub(crate) fn city_production(
 ) -> rt::Result<CityProduction> {
     let mut rules: crate::openciv3::rules::RuleCatalog = (&(game).scenario).rules.clone();
     crate::openciv3::cities::City__validate_production(
-        &((*city).clone()),
+        city,
         ((&(rules).units).len() as i64),
         ((&(rules).buildings).len() as i64),
     )?;
     let mut player: crate::openciv3::players::Player = rt::at(&(game).players, (city).owner)?;
     let mut total: crate::civ::economy::Yield = city_tile_yields(game, city, (*hydro).clone())?;
     let mut yield_: CorruptibleYield = {
-        let __call_622_0 = (total).shields;
-        let __call_622_1 = corruption;
-        let __call_622_2 = ((if (disorder).is_none() {
+        let __call_636_0 = (total).shields;
+        let __call_636_1 = corruption;
+        let __call_636_2 = ((if (disorder).is_none() {
             (city).disorder
         } else {
             ((*disorder).clone()).is_some()
@@ -334,7 +334,7 @@ pub(crate) fn city_production(
             &__source[rt::index(__source.len(), __key)?]
         })
         .transition_type);
-        after_corruption(__call_622_0, __call_622_1, __call_622_2)
+        after_corruption(__call_636_0, __call_636_1, __call_636_2)
     }?;
     let mut cost: Option<i64> = (if (&(city).producing_unit).is_none() {
         None
@@ -442,9 +442,9 @@ pub(crate) fn city_commerce(
     let mut rules: crate::openciv3::rules::RuleCatalog = (&(game).scenario).rules.clone();
     let mut gross: i64 = (city_tile_yields(game, city, (*hydro).clone())?).commerce;
     let mut adjusted: CorruptibleYield = {
-        let __call_623_0 = gross;
-        let __call_623_1 = corruption;
-        let __call_623_2 = (({
+        let __call_637_0 = gross;
+        let __call_637_1 = corruption;
+        let __call_637_2 = (({
             let __source = &(rules).governments;
             let __key = (player).government;
             &__source[rt::index(__source.len(), __key)?]
@@ -455,7 +455,7 @@ pub(crate) fn city_commerce(
             } else {
                 ((*disorder).clone()).is_some()
             }) && respect_disorder));
-        after_corruption(__call_623_0, __call_623_1, __call_623_2)
+        after_corruption(__call_637_0, __call_637_1, __call_637_2)
     }?;
     let (mut taxes, mut science, mut luxury): (i64, i64, i64) = split_commerce(
         (adjusted).useful,
@@ -548,37 +548,37 @@ pub(crate) fn city_commerce(
             == (crate::openciv3::inflows::WealthRule::COMMERCE))
     {
         let mut shields: i64 = ({
-            let __call_624_0 = game;
-            let __call_624_1 = city;
-            let __call_624_2 = corruption;
-            let __call_624_3 = hydro;
-            let __call_624_4 = disorder;
+            let __call_638_0 = game;
+            let __call_638_1 = city;
+            let __call_638_2 = corruption;
+            let __call_638_3 = hydro;
+            let __call_638_4 = disorder;
             city_production(
-                __call_624_0,
-                __call_624_1,
-                __call_624_2,
-                __call_624_3,
-                __call_624_4,
+                __call_638_0,
+                __call_638_1,
+                __call_638_2,
+                __call_638_3,
+                __call_638_4,
             )
         }?)
         .useful;
         let mut doubled: bool = ({
-            let mut __comprehension_result_626: Vec<i64> = Vec::new();
-            let __comprehension_source_625 = (((rules).technologies.clone())
+            let mut __comprehension_result_640: Vec<i64> = Vec::new();
+            let __comprehension_source_639 = (((rules).technologies.clone())
                 .into_iter()
                 .enumerate()
                 .map(|(__index, __value)| (__index as i64 + 0i64, __value))
                 .collect::<Vec<_>>());
-            for (index, technology) in __comprehension_source_625.iter().cloned() {
+            for (index, technology) in __comprehension_source_639.into_iter() {
                 if {
                     let __needle = index;
                     let __container = &(player).known_technologies;
                     __container.contains(&__needle)
                 } {
-                    __comprehension_result_626.push(((technology).effects & 4096i64));
+                    __comprehension_result_640.push(((technology).effects & 4096i64));
                 }
             }
-            __comprehension_result_626
+            __comprehension_result_640
         })
         .into_iter()
         .any(|__value| __value != 0);
@@ -609,10 +609,10 @@ pub(crate) fn city_maintenance(
     city: &crate::openciv3::cities::City,
 ) -> rt::Result<i64> {
     Ok(({
-        let mut __comprehension_result_628: Vec<i64> = Vec::new();
-        let __comprehension_source_627 = ((city).buildings.clone());
-        for item in __comprehension_source_627.iter().cloned() {
-            __comprehension_result_628.push(
+        let mut __comprehension_result_642: Vec<i64> = Vec::new();
+        let __comprehension_source_641 = (&(city).buildings);
+        for item in __comprehension_source_641.iter() {
+            __comprehension_result_642.push(
                 ({
                     let __source = &(&(&(game).scenario).rules).buildings;
                     let __key = (item).building;
@@ -621,7 +621,7 @@ pub(crate) fn city_maintenance(
                 .maintenance_cost,
             );
         }
-        __comprehension_result_628
+        __comprehension_result_642
     })
     .into_iter()
     .sum::<i64>())

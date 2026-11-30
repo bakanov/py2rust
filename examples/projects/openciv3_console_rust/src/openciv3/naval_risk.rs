@@ -14,13 +14,13 @@ pub(crate) fn safe_sea_travel(
     .known_technologies
     .clone();
     Ok(({
-        let mut __comprehension_result_780: Vec<bool> = Vec::new();
-        let __comprehension_source_778 = ((game).cities.clone());
-        for city in __comprehension_source_778.iter().cloned() {
+        let mut __comprehension_result_792: Vec<bool> = Vec::new();
+        let __comprehension_source_790 = (&(game).cities);
+        for city in __comprehension_source_790.iter() {
             if ((city).owner == owner) {
-                let __comprehension_source_779 = ((city).buildings.clone());
-                for building in __comprehension_source_779.iter().cloned() {
-                    __comprehension_result_780.push(
+                let __comprehension_source_791 = (&(city).buildings);
+                for building in __comprehension_source_791.iter() {
+                    __comprehension_result_792.push(
                         ((({
                             let __source = &(rules).buildings;
                             let __key = (building).building;
@@ -43,7 +43,7 @@ pub(crate) fn safe_sea_travel(
                 }
             }
         }
-        __comprehension_result_780
+        __comprehension_result_792
     })
     .into_iter()
     .any(|__value| __value))

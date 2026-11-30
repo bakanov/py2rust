@@ -8,11 +8,11 @@ pub(crate) fn acquire_technology(
     mut start_queued: bool,
 ) -> rt::Result<bool> {
     let (mut player, mut acquired): (crate::openciv3::players::Player, bool) = {
-        let __call_819_0 = (*game).clone();
-        let __call_819_1 = player;
-        let __call_819_2 = technology;
-        let __call_819_3 = start_queued;
-        acquire_technology_result(__call_819_0, __call_819_1, __call_819_2, __call_819_3)
+        let __call_831_0 = (*game).clone();
+        let __call_831_1 = player;
+        let __call_831_2 = technology;
+        let __call_831_3 = start_queued;
+        acquire_technology_result(__call_831_0, __call_831_1, __call_831_2, __call_831_3)
     }?;
     Ok(acquired)
 }
@@ -49,16 +49,18 @@ pub(crate) fn acquire_technology_result(
     let mut tech: crate::openciv3::rules::Technology = rt::at(&technologies, technology)?;
     if (((tech).effects & 2097152i64) != 0
         && !(({
-            let mut __comprehension_result_821: Vec<bool> = Vec::new();
-            let __comprehension_source_820 = ((game).players.clone());
-            for other in __comprehension_source_820.iter().cloned() {
-                __comprehension_result_821.push({
-                    let __needle = technology;
-                    let __container = &(other).known_technologies;
-                    __container.contains(&__needle)
-                });
+            let mut __comprehension_result_833: Vec<bool> = Vec::new();
+            let __comprehension_source_832 = (&(game).players);
+            for other in __comprehension_source_832.iter() {
+                __comprehension_result_833.push(
+                    (((other).civilization != (player).civilization) && {
+                        let __needle = technology;
+                        let __container = &(other).known_technologies;
+                        __container.contains(&__needle)
+                    }),
+                );
             }
-            __comprehension_result_821
+            __comprehension_result_833
         })
         .into_iter()
         .any(|__value| __value)))
@@ -69,10 +71,10 @@ pub(crate) fn acquire_technology_result(
     }
     ((player).known_technologies).insert(technology);
     if ({
-        let mut __comprehension_result_823: Vec<bool> = Vec::new();
-        let __comprehension_source_822 = ((&(&(game).scenario).rules).worker_jobs.clone());
-        for job in __comprehension_source_822.iter().cloned() {
-            __comprehension_result_823.push(
+        let mut __comprehension_result_835: Vec<bool> = Vec::new();
+        let __comprehension_source_834 = ((&(&(game).scenario).rules).worker_jobs.clone());
+        for job in __comprehension_source_834.into_iter() {
+            __comprehension_result_835.push(
                 ({
                     let __needle = crate::openciv3::worker_rules::improvement_for(&job)?;
                     let __container = &({
@@ -83,7 +85,7 @@ pub(crate) fn acquire_technology_result(
                 } && ((job).prerequisite == technology)),
             );
         }
-        __comprehension_result_823
+        __comprehension_result_835
     })
     .into_iter()
     .any(|__value| __value)
@@ -91,14 +93,14 @@ pub(crate) fn acquire_technology_result(
         game.world = crate::openciv3::city_roads::connect_city_roads(
             &((game).world.clone()),
             &({
-                let mut __comprehension_result_825: Vec<crate::openciv3::cities::City> = Vec::new();
-                let __comprehension_source_824 = ((game).cities.clone());
-                for city in __comprehension_source_824.iter().cloned() {
+                let mut __comprehension_result_837: Vec<crate::openciv3::cities::City> = Vec::new();
+                let __comprehension_source_836 = (&(game).cities);
+                for city in __comprehension_source_836.iter() {
                     if ((city).owner == (player).civilization) {
-                        __comprehension_result_825.push(city.clone());
+                        __comprehension_result_837.push((*city).clone());
                     }
                 }
-                __comprehension_result_825
+                __comprehension_result_837
             }),
             &(game).players,
             &(&(game).scenario).rules,
@@ -119,15 +121,15 @@ pub(crate) fn acquire_technology_result(
     if ((((player).era).checked_add(1i64).ok_or("integer overflow")?
         < crate::openciv3::scenario_model::ScenarioDefinition__era_count(&(game).scenario)?)
         && ({
-            let mut __comprehension_result_827: Vec<bool> = Vec::new();
-            let __comprehension_source_826 = ((technologies.clone())
+            let mut __comprehension_result_839: Vec<bool> = Vec::new();
+            let __comprehension_source_838 = ((technologies.clone())
                 .into_iter()
                 .enumerate()
                 .map(|(__index, __value)| (__index as i64 + 0i64, __value))
                 .collect::<Vec<_>>());
-            for (index, item) in __comprehension_source_826.iter().cloned() {
+            for (index, item) in __comprehension_source_838.into_iter() {
                 if ((item).era == (player).era) {
-                    __comprehension_result_827.push(
+                    __comprehension_result_839.push(
                         ({
                             let __needle = index;
                             let __container = &(player).known_technologies;
@@ -136,7 +138,7 @@ pub(crate) fn acquire_technology_result(
                     );
                 }
             }
-            __comprehension_result_827
+            __comprehension_result_839
         })
         .into_iter()
         .all(|__value| __value))
@@ -147,18 +149,18 @@ pub(crate) fn acquire_technology_result(
         select_research(&game, player.clone(), &None)?;
     }
     player.research_queue = {
-        let mut __comprehension_result_829: Vec<i64> = Vec::new();
-        let __comprehension_source_828 = ((player).research_queue.clone());
-        for item in __comprehension_source_828.iter().cloned() {
+        let mut __comprehension_result_841: Vec<i64> = Vec::new();
+        let __comprehension_source_840 = (&(player).research_queue);
+        for item in __comprehension_source_840.iter().copied() {
             if {
                 let __needle = item;
                 let __container = &(player).known_technologies;
                 !__container.contains(&__needle)
             } {
-                __comprehension_result_829.push(item);
+                __comprehension_result_841.push(item);
             }
         }
-        __comprehension_result_829
+        __comprehension_result_841
     };
     if start_queued {
         start_queued_research(&game, &player)?;
@@ -167,11 +169,11 @@ pub(crate) fn acquire_technology_result(
 }
 
 // Python: openciv3/research.py:52
-pub(crate) fn claim_free_technology(
+pub(crate) fn claim_free_technology_state(
     game: &crate::openciv3::game_state::GameState,
     mut player: crate::openciv3::players::Player,
     mut technology: i64,
-) -> rt::Result<bool> {
+) -> rt::Result<(crate::openciv3::players::Player, bool)> {
     if !({
         let __compare_0 = 0i64;
         let __compare_1 = technology;
@@ -193,33 +195,50 @@ pub(crate) fn claim_free_technology(
             __container.contains(&__needle)
         } || ((tech).era > (player).era)))
     {
-        return Ok(false);
+        return Ok((player, false));
     }
     player.free_technologies = ((player).free_technologies)
         .checked_sub(1i64)
         .ok_or("integer overflow")?;
-    acquire_technology(game, player, technology, true)?;
-    Ok(true)
+    let (mut player, _): (crate::openciv3::players::Player, bool) =
+        acquire_technology_result((*game).clone(), player.clone(), technology, true)?;
+    Ok((player, true))
+}
+
+// Python: openciv3/research.py:64
+pub(crate) fn claim_free_technology(
+    game: &crate::openciv3::game_state::GameState,
+    player: &crate::openciv3::players::Player,
+    mut technology: i64,
+) -> rt::Result<bool> {
+    let (_, mut claimed): (crate::openciv3::players::Player, bool) =
+        claim_free_technology_state(game, (*player).clone(), technology)?;
+    Ok(claimed)
 }
 
 /// Spend automated free advances, then choose the cheapest available technology.
-// Python: openciv3/research.py:64
-pub(crate) fn pick_ai_research(
+// Python: openciv3/research.py:69
+pub(crate) fn pick_ai_research_state(
     game: &crate::openciv3::game_state::GameState,
     mut player: crate::openciv3::players::Player,
     mut automated_human: bool,
-) -> rt::Result<()> {
+) -> rt::Result<crate::openciv3::players::Player> {
     if (((player).human && !(automated_human))
         || (crate::openciv3::players::Player__barbarian(&player)?
             || ((player).defeated || !((player).included))))
     {
-        return Ok(());
+        return Ok(player);
     }
     while ((player).free_technologies > 0i64) {
         let mut available: Vec<i64> = available_technologies(game, &player)?;
-        if (!(((available).len() as i64) != 0i64)
-            || !(claim_free_technology(game, player.clone(), rt::at(&available, 0i64)?)?))
-        {
+        if !(((available).len() as i64) != 0i64) {
+            break;
+        }
+        let mut claim: (crate::openciv3::players::Player, bool) =
+            claim_free_technology_state(game, player, rt::at(&available, 0i64)?)?;
+        player = (claim).0.clone();
+        let mut claimed: bool = (claim).1.clone();
+        if !(claimed) {
             break;
         }
     }
@@ -233,25 +252,32 @@ pub(crate) fn pick_ai_research(
             None => true,
         })
     {
-        return Ok(());
+        return Ok(player);
     }
     player.research_queue = {
-        let mut __comprehension_result_831: Vec<i64> = Vec::new();
-        let __comprehension_source_830 = ((player).research_queue.clone());
-        for item in __comprehension_source_830.iter().cloned() {
+        let mut __comprehension_result_843: Vec<i64> = Vec::new();
+        let __comprehension_source_842 = (&(player).research_queue);
+        for item in __comprehension_source_842.iter().copied() {
             if {
                 let __needle = item;
                 let __container = &(player).known_technologies;
                 !__container.contains(&__needle)
             } {
-                __comprehension_result_831.push(item);
+                __comprehension_result_843.push(item);
             }
         }
-        __comprehension_result_831
+        __comprehension_result_843
     };
-    select_research(game, player.clone(), &None)?;
-    if start_queued_research(game, &player)? {
-        return Ok(());
+    player = select_research(game, player, &None)?;
+    if (((&(player).research_queue).len() as i64) != 0i64) {
+        let mut head: i64 = rt::at(&(player).research_queue, 0i64)?;
+        if {
+            let __needle = head;
+            let __container = &(available_technologies(game, &player)?);
+            __container.contains(&__needle)
+        } {
+            return select_research(game, player, &(Some(head)));
+        }
     }
     let mut available: Vec<i64> = available_technologies(game, &player)?;
     if (((available).len() as i64) != 0i64) {
@@ -259,36 +285,51 @@ pub(crate) fn pick_ai_research(
         player.research_queue = {
             let mut __left: Vec<i64> = vec![target];
             let __right: Vec<i64> = {
-                let mut __comprehension_result_833: Vec<i64> = Vec::new();
-                let __comprehension_source_832 = ((player).research_queue.clone());
-                for item in __comprehension_source_832.iter().cloned() {
+                let mut __comprehension_result_845: Vec<i64> = Vec::new();
+                let __comprehension_source_844 = (&(player).research_queue);
+                for item in __comprehension_source_844.iter().copied() {
                     if (item != target) {
-                        __comprehension_result_833.push(item);
+                        __comprehension_result_845.push(item);
                     }
                 }
-                __comprehension_result_833
+                __comprehension_result_845
             };
             __left.extend(__right);
             __left
         };
-        select_research(game, player, &(Some(target)))?;
+        player = select_research(game, player, &(Some(target)))?;
     }
+    Ok(player)
+}
+
+// Python: openciv3/research.py:99
+pub(crate) fn pick_ai_research(
+    game: &crate::openciv3::game_state::GameState,
+    player: &crate::openciv3::players::Player,
+    mut automated_human: bool,
+) -> rt::Result<()> {
+    {
+        let __call_846_0 = game;
+        let __call_846_1 = (*player).clone();
+        let __call_846_2 = automated_human;
+        pick_ai_research_state(__call_846_0, __call_846_1, __call_846_2)
+    }?;
     Ok(())
 }
 
 /// Grant a trade's advances before spending AI bonuses or choosing research.
-// Python: openciv3/research.py:86
-pub(crate) fn acquire_technologies(
+// Python: openciv3/research.py:103
+pub(crate) fn acquire_technologies_state(
     game: &crate::openciv3::game_state::GameState,
-    player: &crate::openciv3::players::Player,
+    mut player: crate::openciv3::players::Player,
     technologies: &[i64],
-) -> rt::Result<()> {
+) -> rt::Result<crate::openciv3::players::Player> {
     let mut targets: Vec<i64> = (technologies).iter().cloned().collect::<Vec<_>>();
     if ({
-        let mut __comprehension_result_835: Vec<bool> = Vec::new();
-        let __comprehension_source_834 = (targets.clone());
-        for item in __comprehension_source_834.iter().cloned() {
-            __comprehension_result_835.push(
+        let mut __comprehension_result_848: Vec<bool> = Vec::new();
+        let __comprehension_source_847 = (&targets);
+        for item in __comprehension_source_847.iter().copied() {
+            __comprehension_result_848.push(
                 !({
                     let __compare_0 = 0i64;
                     let __compare_1 = item;
@@ -302,7 +343,7 @@ pub(crate) fn acquire_technologies(
                 }),
             );
         }
-        __comprehension_result_835
+        __comprehension_result_848
     })
     .into_iter()
     .any(|__value| __value)
@@ -310,30 +351,40 @@ pub(crate) fn acquire_technologies(
         return Err("Invalid technology index".to_string().into());
     }
     for mut target in targets {
-        {
-            let __call_836_0 = game;
-            let __call_836_1 = (*player).clone();
-            let __call_836_2 = target;
-            let __call_836_3 = false;
-            acquire_technology(__call_836_0, __call_836_1, __call_836_2, __call_836_3)
+        let (mut player, _): (crate::openciv3::players::Player, bool) = {
+            let __call_849_0 = (*game).clone();
+            let __call_849_1 = player.clone();
+            let __call_849_2 = target;
+            let __call_849_3 = false;
+            acquire_technology_result(__call_849_0, __call_849_1, __call_849_2, __call_849_3)
         }?;
     }
-    start_queued_research(game, player)?;
-    pick_ai_research(game, (*player).clone(), false)?;
+    start_queued_research(game, &player)?;
+    player = pick_ai_research_state(game, player, false)?;
+    Ok(player)
+}
+
+// Python: openciv3/research.py:115
+pub(crate) fn acquire_technologies(
+    game: &crate::openciv3::game_state::GameState,
+    player: &crate::openciv3::players::Player,
+    technologies: &[i64],
+) -> rt::Result<()> {
+    acquire_technologies_state(game, (*player).clone(), technologies)?;
     Ok(())
 }
 
-// Python: openciv3/research.py:97
+// Python: openciv3/research.py:119
 pub(crate) fn advance_research(
     game: &crate::openciv3::game_state::GameState,
     mut player: crate::openciv3::players::Player,
     income: &Option<i64>,
 ) -> rt::Result<Option<i64>> {
     let (mut player, mut technology): (crate::openciv3::players::Player, Option<i64>) = {
-        let __call_837_0 = game;
-        let __call_837_1 = player;
-        let __call_837_2 = (*income).clone();
-        advance_research_result(__call_837_0, __call_837_1, __call_837_2)
+        let __call_850_0 = game;
+        let __call_850_1 = player;
+        let __call_850_2 = (*income).clone();
+        advance_research_result(__call_850_0, __call_850_1, __call_850_2)
     }?;
     Ok(technology)
 }
@@ -342,7 +393,7 @@ pub(crate) fn advance_research(
 ///
 /// The future turn coordinator must call this once, before city growth.
 /// Completed human research waits for the selection popup; AI picks immediately.
-// Python: openciv3/research.py:102
+// Python: openciv3/research.py:124
 pub(crate) fn advance_research_result(
     game: &crate::openciv3::game_state::GameState,
     mut player: crate::openciv3::players::Player,
@@ -387,11 +438,11 @@ pub(crate) fn advance_research_result(
         return Ok((player, None));
     }
     let (mut player, mut acquired): (crate::openciv3::players::Player, bool) = {
-        let __call_838_0 = (*game).clone();
-        let __call_838_1 = player.clone();
-        let __call_838_2 = (*(technology.clone()).as_ref().ok_or("expected a value")?).clone();
-        let __call_838_3 = false;
-        acquire_technology_result(__call_838_0, __call_838_1, __call_838_2, __call_838_3)
+        let __call_851_0 = (*game).clone();
+        let __call_851_1 = player.clone();
+        let __call_851_2 = (*(technology.clone()).as_ref().ok_or("expected a value")?).clone();
+        let __call_851_3 = false;
+        acquire_technology_result(__call_851_0, __call_851_1, __call_851_2, __call_851_3)
     }?;
     player.researching = None;
     let mut scoring: Option<crate::openciv3::scenario_model::VictoryPointRules> =
@@ -417,12 +468,12 @@ pub(crate) fn advance_research_result(
             )?)
             .ok_or("integer overflow")?;
     }
-    pick_ai_research(game, player.clone(), false)?;
+    pick_ai_research(game, &player, false)?;
     Ok((player, technology))
 }
 
 /// Build a prerequisite-first path, rejecting cycles and bad references.
-// Python: openciv3/research.py:137
+// Python: openciv3/research.py:159
 pub(crate) fn research_path(
     game: &crate::openciv3::game_state::GameState,
     player: &crate::openciv3::players::Player,
@@ -498,10 +549,10 @@ pub(crate) fn research_path(
         .prerequisites
         .clone();
         if ({
-            let mut __comprehension_result_840: Vec<bool> = Vec::new();
-            let __comprehension_source_839 = (prerequisites.clone());
-            for item in __comprehension_source_839.iter().cloned() {
-                __comprehension_result_840.push(
+            let mut __comprehension_result_853: Vec<bool> = Vec::new();
+            let __comprehension_source_852 = (&prerequisites);
+            for item in __comprehension_source_852.iter().copied() {
+                __comprehension_result_853.push(
                     !({
                         let __compare_0 = 0i64;
                         let __compare_1 = item;
@@ -514,7 +565,7 @@ pub(crate) fn research_path(
                     }),
                 );
             }
-            __comprehension_result_840
+            __comprehension_result_853
         })
         .into_iter()
         .any(|__value| __value)
@@ -558,7 +609,7 @@ pub(crate) fn research_path(
     Ok(result)
 }
 
-// Python: openciv3/research.py:169
+// Python: openciv3/research.py:191
 pub(crate) fn start_queued_research(
     game: &crate::openciv3::game_state::GameState,
     player: &crate::openciv3::players::Player,
@@ -578,7 +629,7 @@ pub(crate) fn start_queued_research(
     Ok(true)
 }
 
-// Python: openciv3/research.py:179
+// Python: openciv3/research.py:201
 pub(crate) fn queue_research(
     game: &crate::openciv3::game_state::GameState,
     mut player: crate::openciv3::players::Player,
@@ -618,18 +669,18 @@ pub(crate) fn queue_research(
         }
         {
             let __values = {
-                let mut __comprehension_result_842: Vec<i64> = Vec::new();
-                let __comprehension_source_841 = (path.clone());
-                for item in __comprehension_source_841.iter().cloned() {
+                let mut __comprehension_result_855: Vec<i64> = Vec::new();
+                let __comprehension_source_854 = (&path);
+                for item in __comprehension_source_854.iter().copied() {
                     if {
                         let __needle = item;
                         let __container = &queue;
                         !__container.contains(&__needle)
                     } {
-                        __comprehension_result_842.push(item);
+                        __comprehension_result_855.push(item);
                     }
                 }
-                __comprehension_result_842
+                __comprehension_result_855
             };
             queue.extend(__values);
         };
@@ -642,7 +693,7 @@ pub(crate) fn queue_research(
     Ok(())
 }
 
-// Python: openciv3/research.py:193
+// Python: openciv3/research.py:215
 pub(crate) fn available_technologies(
     game: &crate::openciv3::game_state::GameState,
     player: &crate::openciv3::players::Player,
@@ -652,37 +703,37 @@ pub(crate) fn available_technologies(
     Ok({
         let mut __decorated: Vec<(i64, i64)> = Vec::new();
         for __item in ({
-            let mut __comprehension_result_846: Vec<i64> = Vec::new();
-            let __comprehension_source_843 = ((technologies.clone())
+            let mut __comprehension_result_859: Vec<i64> = Vec::new();
+            let __comprehension_source_856 = ((technologies.clone())
                 .into_iter()
                 .enumerate()
                 .map(|(__index, __value)| (__index as i64 + 0i64, __value))
                 .collect::<Vec<_>>());
-            for (index, tech) in __comprehension_source_843.iter().cloned() {
+            for (index, tech) in __comprehension_source_856.into_iter() {
                 if ({
                     let __needle = index;
                     let __container = &(player).known_technologies;
                     !__container.contains(&__needle)
                 } && (((tech).era <= (player).era)
                     && ({
-                        let mut __comprehension_result_845: Vec<bool> = Vec::new();
-                        let __comprehension_source_844 = ((tech).prerequisites.clone());
-                        for prerequisite in __comprehension_source_844.iter().cloned() {
-                            __comprehension_result_845.push({
+                        let mut __comprehension_result_858: Vec<bool> = Vec::new();
+                        let __comprehension_source_857 = (&(tech).prerequisites);
+                        for prerequisite in __comprehension_source_857.iter().copied() {
+                            __comprehension_result_858.push({
                                 let __needle = prerequisite;
                                 let __container = &(player).known_technologies;
                                 __container.contains(&__needle)
                             });
                         }
-                        __comprehension_result_845
+                        __comprehension_result_858
                     })
                     .into_iter()
                     .all(|__value| __value)))
                 {
-                    __comprehension_result_846.push(index);
+                    __comprehension_result_859.push(index);
                 }
             }
-            __comprehension_result_846
+            __comprehension_result_859
         })
         .into_iter()
         {
@@ -712,12 +763,12 @@ pub(crate) fn available_technologies(
     })
 }
 
-// Python: openciv3/research.py:201
+// Python: openciv3/research.py:223
 pub(crate) fn select_research(
     game: &crate::openciv3::game_state::GameState,
     mut player: crate::openciv3::players::Player,
     technology: &Option<i64>,
-) -> rt::Result<()> {
+) -> rt::Result<crate::openciv3::players::Player> {
     if ((technology).is_some()
         && match ((*technology).clone()) {
             Some(__value) => {
@@ -733,11 +784,11 @@ pub(crate) fn select_research(
     player.researching = (*technology).clone();
     player.beakers = 0i64;
     player.turns_researched = 0i64;
-    Ok(())
+    Ok(player)
 }
 
 /// Preserve C# float intermediate rounding before flooring the cost.
-// Python: openciv3/research.py:209
+// Python: openciv3/research.py:232
 pub(crate) fn _single(mut value: f64) -> rt::Result<f64> {
     Ok(
         ((rt::struct_unpack_float(&(rt::struct_pack_float(value)?))?,))
@@ -746,7 +797,7 @@ pub(crate) fn _single(mut value: f64) -> rt::Result<f64> {
     )
 }
 
-// Python: openciv3/research.py:214
+// Python: openciv3/research.py:237
 pub(crate) fn remaining_research_cost(
     game: &crate::openciv3::game_state::GameState,
     player: &crate::openciv3::players::Player,
@@ -772,16 +823,16 @@ pub(crate) fn remaining_research_cost(
             .into());
     }
     let mut living: i64 = ({
-        let mut __comprehension_result_848: Vec<bool> = Vec::new();
-        let __comprehension_source_847 = ((game).players.clone());
-        for other in __comprehension_source_847.iter().cloned() {
-            __comprehension_result_848.push(
+        let mut __comprehension_result_861: Vec<bool> = Vec::new();
+        let __comprehension_source_860 = (&(game).players);
+        for other in __comprehension_source_860.iter() {
+            __comprehension_result_861.push(
                 ((other).included
-                    && (!(crate::openciv3::players::Player__barbarian(&other)?)
+                    && (!(crate::openciv3::players::Player__barbarian(other)?)
                         && !((other).defeated))),
             );
         }
-        __comprehension_result_848
+        __comprehension_result_861
     })
     .into_iter()
     .map(|value| value as i64)
@@ -790,10 +841,10 @@ pub(crate) fn remaining_research_cost(
         return Err("Research requires a living civilization".to_string().into());
     }
     let mut known: i64 = ({
-        let mut __comprehension_result_850: Vec<bool> = Vec::new();
-        let __comprehension_source_849 = ((game).players.clone());
-        for other in __comprehension_source_849.iter().cloned() {
-            __comprehension_result_850.push(
+        let mut __comprehension_result_863: Vec<bool> = Vec::new();
+        let __comprehension_source_862 = (&(game).players);
+        for other in __comprehension_source_862.iter() {
+            __comprehension_result_863.push(
                 ({
                     let __needle = ((player).civilization, (other).civilization);
                     let __container = &(&(game).diplomacy).relationships;
@@ -805,7 +856,7 @@ pub(crate) fn remaining_research_cost(
                 }),
             );
         }
-        __comprehension_result_850
+        __comprehension_result_863
     })
     .into_iter()
     .map(|value| value as i64)
@@ -851,7 +902,7 @@ pub(crate) fn remaining_research_cost(
     Ok((0i64).max(rt::floor(cost)?))
 }
 
-// Python: openciv3/research.py:237
+// Python: openciv3/research.py:260
 pub(crate) fn estimate_research_turns(
     game: &crate::openciv3::game_state::GameState,
     player: &crate::openciv3::players::Player,

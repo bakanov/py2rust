@@ -1,12 +1,12 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct TreasuryUpdate {
-    pub(crate) net_gold: i64,
-    pub(crate) science_income: i64,
-    pub(crate) removed_units: Vec<i64>,
-    pub(crate) science_cuts: i64,
-    pub(crate) luxury_cuts: i64,
+pub struct TreasuryUpdate {
+    pub net_gold: i64,
+    pub science_income: i64,
+    pub removed_units: Vec<i64>,
+    pub science_cuts: i64,
+    pub luxury_cuts: i64,
 }
 
 /// Settle before production; preserve pre-cut science for the research phase.
@@ -46,17 +46,17 @@ pub(crate) fn settle_treasury(
         if ((commerce).unit_support > 0i64) {
             while ((crate::openciv3::player_economy::unit_support(game, &player)?).cost > 0i64) {
                 let mut candidates: Vec<crate::openciv3::units::Unit> = {
-                    let mut __comprehension_result_1178: Vec<crate::openciv3::units::Unit> =
+                    let mut __comprehension_result_1215: Vec<crate::openciv3::units::Unit> =
                         Vec::new();
-                    let __comprehension_source_1177 = ((game).units.clone());
-                    for unit in __comprehension_source_1177.iter().cloned() {
+                    let __comprehension_source_1214 = ((game).units.clone());
+                    for unit in __comprehension_source_1214.into_iter() {
                         if (((unit).owner == (player).civilization)
                             && crate::openciv3::player_economy::requires_unit_support(game, &unit)?)
                         {
-                            __comprehension_result_1178.push(unit.clone());
+                            __comprehension_result_1215.push(unit.clone());
                         }
                     }
-                    __comprehension_result_1178
+                    __comprehension_result_1215
                 };
                 if !(((candidates).len() as i64) != 0i64) {
                     return Err("Treasury owes upkeep with no supported units to disband"
@@ -68,11 +68,7 @@ pub(crate) fn settle_treasury(
                         &((*game).clone()),
                         &(rt::at(
                             &(candidates.clone()),
-                            rt::random_randrange(
-                                &(rng.clone()),
-                                0i64,
-                                ((candidates).len() as i64),
-                            )?,
+                            rt::random_randrange(&rng, 0i64, ((candidates).len() as i64))?,
                         )?),
                     )?;
                 {

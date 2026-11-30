@@ -54,6 +54,10 @@ from .rules.strings import render_string_call, select_string_rule
 from .rust_text import quote as quote
 
 
+def _simple_projection(node: ast.AST) -> bool:
+    return isinstance(node, ast.Name) or (isinstance(node, ast.Attribute) and _simple_projection(node.value))
+
+
 class ServiceError(ValueError):
     def __init__(self, message: str, node: ast.AST) -> None:
         self.lineno = getattr(node, "lineno", 1)
@@ -378,6 +382,29 @@ class ServiceCompiler:
         if expression.type.name == "optional" and expected.name == "bool":
             return Expr(f"({expression.code}).is_some()", expected)
         if expression.type.name == "optional" and expected.name != "optional":
+            inner = expression.type.args[0]
+            if expected.name in self.records and inner.name in self.records and expected.name != inner.name:
+                consume = expression.consume or self.consuming_projection(node, expression.type)
+                source = expression
+                if not consume and _simple_projection(node):
+                    place = self.local_read(node)
+                    if place is not None and place.type == expression.type:
+                        source = place
+                unwrapped = (
+                    Expr('__structural_optional.ok_or("expected a value")?', inner, consume=True)
+                    if consume
+                    else Expr('(__structural_optional).as_ref().ok_or("expected a value")?', inner, borrowed=True)
+                )
+                self.record_decision(
+                    node,
+                    "optional_projection",
+                    "move" if consume else "borrow",
+                    "last_use_optional_source" if consume else "optional_structural_source",
+                )
+                converted = self.convert(unwrapped, expected, node)
+                source_code = source.code if consume else self.reference(source)
+                return Expr(f"{{ let __structural_optional = {source_code}; {converted.code} }}", expected)
+            self.record_decision(node, "optional_projection", "materialize", "owned_result_required")
             unwrapped = Expr(
                 f'(*({expression.code}).as_ref().ok_or("expected a value")?).clone()', expression.type.args[0]
             )
@@ -487,9 +514,27 @@ class ServiceCompiler:
             if all(
                 field in source_fields and source_fields[field][0] == typ for field, (typ, _) in expected_fields.items()
             ):
-                fields = ", ".join(f"{field}: __item.{field}.clone()" for field in expected_fields)
+                consume = expression.consume or self.consuming_projection(node, expression.type)
+                source = expression
+                if not consume and _simple_projection(node):
+                    place = self.local_read(node)
+                    if place is not None and place.type == expression.type:
+                        source = Expr(self.reference(place), place.type, borrowed=True)
+                if consume:
+                    self.record_decision(node, "structural_conversion", "move", "last_use_structural_source")
+                elif source is not expression:
+                    self.record_decision(node, "structural_conversion", "borrow", "project_items_from_source_place")
+                elif _simple_projection(node):
+                    self.record_decision(node, "structural_conversion", "copy", "structural_source_place_unavailable")
+                else:
+                    self.record_decision(node, "structural_conversion", "materialize", "computed_structural_source")
+                iterator = "iter" if source is not expression else "into_iter"
+                fields = ", ".join(
+                    f"{field}: __item.{field}{'' if consume or typ.name in {'int', 'float', 'bool', 'None'} else '.clone()'}"
+                    for field, (typ, _) in expected_fields.items()
+                )
                 return Expr(
-                    f"({expression.code}).into_iter().map(|__item| {expected.args[0].name} {{ {fields} }})"
+                    f"({source.code}).{iterator}().map(|__item| {expected.args[0].name} {{ {fields} }})"
                     ".collect::<Vec<_>>()",
                     expected,
                 )
@@ -499,10 +544,27 @@ class ServiceCompiler:
             if all(
                 field in source_fields and source_fields[field][0] == typ for field, (typ, _) in expected_fields.items()
             ):
+                consume = expression.consume or self.consuming_projection(node, expression.type)
+                source = expression
+                if not consume and _simple_projection(node):
+                    place = self.local_read(node)
+                    if place is not None and place.type == expression.type:
+                        source = Expr(self.reference(place), place.type, borrowed=True)
+                if consume:
+                    self.record_decision(node, "structural_conversion", "move", "last_use_structural_source")
+                elif source is not expression:
+                    self.record_decision(node, "structural_conversion", "borrow", "project_fields_from_source_place")
+                elif _simple_projection(node):
+                    self.record_decision(node, "structural_conversion", "copy", "structural_source_place_unavailable")
+                else:
+                    self.record_decision(node, "structural_conversion", "materialize", "computed_structural_source")
                 value = "__structural_value"
-                fields = ", ".join(f"{field}: ({value}).{field}.clone()" for field in expected_fields)
+                fields = ", ".join(
+                    f"{field}: ({value}).{field}{'' if consume or typ.name in {'int', 'float', 'bool', 'None'} else '.clone()'}"
+                    for field, (typ, _) in expected_fields.items()
+                )
                 return Expr(
-                    f"{{ let {value} = {expression.code}; {expected.name} {{ {fields} }} }}",
+                    f"{{ let {value} = {source.code}; {expected.name} {{ {fields} }} }}",
                     expected,
                 )
         self.error(
@@ -557,6 +619,28 @@ class ServiceCompiler:
         """Borrow local collection paths; callers must return owned results."""
         borrowed = self.local_read(node)
         return borrowed if borrowed is not None else self.expr(node)
+
+    def consuming_projection(self, node: ast.AST, typ: Type) -> bool:
+        return (
+            isinstance(node, ast.Name)
+            and self.comprehension_depth == 0
+            and typ.name not in self.shared_records
+            and self.can_move_local(node, typ)
+        )
+
+    def borrowed_optional(self, node: ast.AST, expected: Type) -> Expr | None:
+        if expected.name not in self.records:
+            return None
+        value = self.expr(node)
+        if value.type.name != "optional" or value.type.args[0] != expected:
+            return None
+        source = value
+        if _simple_projection(node):
+            place = self.local_read(node)
+            if place is not None and place.type == value.type:
+                source = place
+        self.record_decision(node, "optional_projection", "borrow", "callee_borrows_record")
+        return Expr(f'({self.reference(source)}).as_ref().ok_or("expected a value")?', expected, borrowed=True)
 
     def record_decision(self, node: ast.AST, operation: str, mode: str, reason: str) -> None:
         if self.collect_costs and self.current_function is not None:

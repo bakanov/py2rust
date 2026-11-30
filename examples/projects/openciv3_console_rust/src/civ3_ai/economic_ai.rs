@@ -27,28 +27,28 @@ pub(crate) fn reassign_city_citizens(
     let mut rules: crate::openciv3::rules::RuleCatalog = (&(game).scenario).rules.clone();
     let mut player: crate::openciv3::players::Player = rt::at(&(game).players, (city).owner)?;
     let mut default: Option<i64> = {
-        let __find_source_781 = ((rules).citizens.clone())
+        let __find_source_793 = ((rules).citizens.clone())
             .into_iter()
             .enumerate()
             .map(|(__index, __value)| (__index as i64 + 0i64, __value))
             .collect::<Vec<_>>();
-        let mut __find_result_781: Option<i64> = None;
-        for (i, kind) in __find_source_781.iter().cloned() {
+        let mut __find_result_793: Option<i64> = None;
+        for (i, kind) in __find_source_793.into_iter() {
             if (kind).default_citizen {
-                __find_result_781 = Some(i);
+                __find_result_793 = Some(i);
                 break;
             }
         }
-        __find_result_781
+        __find_result_793
     };
     let mut specialists: Vec<i64> = {
-        let mut __comprehension_result_783: Vec<i64> = Vec::new();
-        let __comprehension_source_782 = (((rules).citizens.clone())
+        let mut __comprehension_result_795: Vec<i64> = Vec::new();
+        let __comprehension_source_794 = (((rules).citizens.clone())
             .into_iter()
             .enumerate()
             .map(|(__index, __value)| (__index as i64 + 0i64, __value))
             .collect::<Vec<_>>());
-        for (i, kind) in __comprehension_source_782.iter().cloned() {
+        for (i, kind) in __comprehension_source_794.into_iter() {
             if (!((kind).default_citizen)
                 && (((kind).prerequisite < 0i64) || {
                     let __needle = (kind).prerequisite;
@@ -56,10 +56,10 @@ pub(crate) fn reassign_city_citizens(
                     __container.contains(&__needle)
                 }))
             {
-                __comprehension_result_783.push(i);
+                __comprehension_result_795.push(i);
             }
         }
-        __comprehension_result_783
+        __comprehension_result_795
     };
     if ((default).is_none() || !(((specialists).len() as i64) != 0i64)) {
         return Err(
@@ -104,24 +104,24 @@ pub(crate) fn reassign_city_citizens(
         rt::assertion(false, &("".to_string()))?;
     }
     let mut centers: std::collections::BTreeSet<(i64, i64)> = {
-        let mut __comprehension_result_785: std::collections::BTreeSet<(i64, i64)> =
+        let mut __comprehension_result_797: std::collections::BTreeSet<(i64, i64)> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_784 = ((game).cities.clone());
-        for other in __comprehension_source_784.iter().cloned() {
-            __comprehension_result_785.insert(((other).x, (other).y));
+        let __comprehension_source_796 = (&(game).cities);
+        for other in __comprehension_source_796.iter() {
+            __comprehension_result_797.insert(((other).x, (other).y));
         }
-        __comprehension_result_785
+        __comprehension_result_797
     };
     let mut occupied: std::collections::BTreeSet<(i64, i64)> = {
-        let mut __comprehension_result_788: std::collections::BTreeSet<(i64, i64)> =
+        let mut __comprehension_result_800: std::collections::BTreeSet<(i64, i64)> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_786 = ((game).cities.clone());
-        for other in __comprehension_source_786.iter().cloned() {
+        let __comprehension_source_798 = (&(game).cities);
+        for other in __comprehension_source_798.iter() {
             if ((other).id != (city).id) {
-                let __comprehension_source_787 = ((other).residents.clone());
-                for resident in __comprehension_source_787.iter().cloned() {
+                let __comprehension_source_799 = (&(other).residents);
+                for resident in __comprehension_source_799.iter() {
                     if (&(resident).tile_worked).is_some() {
-                        __comprehension_result_788.insert(
+                        __comprehension_result_800.insert(
                             (*((resident).tile_worked.clone())
                                 .as_ref()
                                 .ok_or("expected a value")?)
@@ -131,27 +131,27 @@ pub(crate) fn reassign_city_citizens(
                 }
             }
         }
-        __comprehension_result_788
+        __comprehension_result_800
     };
     let mut owned: std::collections::BTreeSet<i64> = {
-        let mut __comprehension_result_790: std::collections::BTreeSet<i64> =
+        let mut __comprehension_result_802: std::collections::BTreeSet<i64> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_789 = ((game).cities.clone());
-        for other in __comprehension_source_789.iter().cloned() {
+        let __comprehension_source_801 = (&(game).cities);
+        for other in __comprehension_source_801.iter() {
             if ((other).owner == (city).owner) {
-                __comprehension_result_790.insert((other).id);
+                __comprehension_result_802.insert((other).id);
             }
         }
-        __comprehension_result_790
+        __comprehension_result_802
     };
     let mut candidates: Vec<crate::openciv3::world::Tile> = {
-        let mut __comprehension_result_792: Vec<crate::openciv3::world::Tile> = Vec::new();
-        let __comprehension_source_791 = (crate::strategy::grid::within_rank(
+        let mut __comprehension_result_804: Vec<crate::openciv3::world::Tile> = Vec::new();
+        let __comprehension_source_803 = (crate::strategy::grid::within_rank(
             &((game).world.clone()),
             &((*(center.clone()).as_ref().ok_or("expected a value")?).clone()),
             crate::openciv3::rules::RuleCatalog__workable_rank(&rules)?,
         )?);
-        for tile in __comprehension_source_791.iter().cloned() {
+        for tile in __comprehension_source_803.into_iter() {
             if ({
                 let __needle = ((tile).x, (tile).y);
                 let __container = &centers;
@@ -167,10 +167,10 @@ pub(crate) fn reassign_city_citizens(
                 }
                 None => false,
             }) {
-                __comprehension_result_792.push(tile.clone());
+                __comprehension_result_804.push(tile.clone());
             }
         }
-        __comprehension_result_792
+        __comprehension_result_804
     };
     let mut residents: Vec<crate::openciv3::cities::Resident> =
         (&(city).residents).iter().cloned().collect::<Vec<_>>();
@@ -200,18 +200,18 @@ pub(crate) fn reassign_city_citizens(
             )
             .ok_or("integer overflow")?;
         let mut available: Vec<crate::openciv3::world::Tile> = {
-            let mut __comprehension_result_794: Vec<crate::openciv3::world::Tile> = Vec::new();
-            let __comprehension_source_793 = (candidates.clone());
-            for tile in __comprehension_source_793.iter().cloned() {
+            let mut __comprehension_result_806: Vec<crate::openciv3::world::Tile> = Vec::new();
+            let __comprehension_source_805 = (&candidates);
+            for tile in __comprehension_source_805.iter() {
                 if {
                     let __needle = ((tile).x, (tile).y);
                     let __container = &occupied;
                     !__container.contains(&__needle)
                 } {
-                    __comprehension_result_794.push(tile.clone());
+                    __comprehension_result_806.push((*tile).clone());
                 }
             }
-            __comprehension_result_794
+            __comprehension_result_806
         };
         let mut best: Option<crate::openciv3::world::Tile> = '__extreme: {
             let __values = &available;
@@ -255,7 +255,7 @@ pub(crate) fn reassign_city_citizens(
                 game,
                 &city,
                 &rules,
-                &((*(best.clone()).as_ref().ok_or("expected a value")?).clone()),
+                (&best).as_ref().ok_or("expected a value")?,
                 food_target,
             )? <= ((0i64) as f64)))
         {
@@ -295,15 +295,15 @@ pub(crate) fn reassign_city_citizens(
                     )
                     .ok_or("integer overflow")?;
                 let mut workers: Vec<crate::openciv3::cities::Resident> = {
-                    let mut __comprehension_result_796: Vec<crate::openciv3::cities::Resident> =
+                    let mut __comprehension_result_808: Vec<crate::openciv3::cities::Resident> =
                         Vec::new();
-                    let __comprehension_source_795 = ((city).residents.clone());
-                    for other in __comprehension_source_795.iter().cloned() {
+                    let __comprehension_source_807 = (&(city).residents);
+                    for other in __comprehension_source_807.iter() {
                         if (&(other).tile_worked).is_some() {
-                            __comprehension_result_796.push(other.clone());
+                            __comprehension_result_808.push((*other).clone());
                         }
                     }
-                    __comprehension_result_796
+                    __comprehension_result_808
                 };
 
                 target = rt::at(&(workers.clone()), {
@@ -344,14 +344,12 @@ pub(crate) fn reassign_city_citizens(
                 })?;
             }
             if (&(target).tile_worked).is_some() {
-                if !(occupied).remove(
+                (occupied).remove(
                     &((*((target).tile_worked.clone())
                         .as_ref()
                         .ok_or("expected a value")?)
                     .clone()),
-                ) {
-                    return Err("set.remove: missing item".into());
-                };
+                );
             }
             target.tile_worked = None;
             target.citizen_type = entertainer;
@@ -382,14 +380,14 @@ pub(crate) fn adjust_sliders(
             .into());
     }
     let mut cities: Vec<crate::openciv3::cities::City> = {
-        let mut __comprehension_result_798: Vec<crate::openciv3::cities::City> = Vec::new();
-        let __comprehension_source_797 = ((game).cities.clone());
-        for city in __comprehension_source_797.iter().cloned() {
+        let mut __comprehension_result_810: Vec<crate::openciv3::cities::City> = Vec::new();
+        let __comprehension_source_809 = (&(game).cities);
+        for city in __comprehension_source_809.iter() {
             if ((city).owner == (player).civilization) {
-                __comprehension_result_798.push(city.clone());
+                __comprehension_result_810.push((*city).clone());
             }
         }
-        __comprehension_result_798
+        __comprehension_result_810
     };
     let (mut corruption, mut hydro, mut network): (
         indexmap::IndexMap<i64, f64>,
@@ -420,19 +418,19 @@ pub(crate) fn adjust_sliders(
         )?,
     );
     let mut luxuries: indexmap::IndexMap<i64, i64> = {
-        let mut __comprehension_result_800: indexmap::IndexMap<i64, i64> =
+        let mut __comprehension_result_812: indexmap::IndexMap<i64, i64> =
             indexmap::IndexMap::new();
-        let __comprehension_source_799 = (cities.clone());
-        for city in __comprehension_source_799.iter().cloned() {
+        let __comprehension_source_811 = (cities.clone());
+        for city in __comprehension_source_811.into_iter() {
             {
                 let (__key, __value) = (
                     (city).id,
                     crate::openciv3::trade_network::TradeNetwork__luxury_count(&network, &city)?,
                 );
-                __comprehension_result_800.insert(__key, __value);
+                __comprehension_result_812.insert(__key, __value);
             }
         }
-        __comprehension_result_800
+        __comprehension_result_812
     };
     let mut chained_fields_85_4: i64 = 0i64;
     player.science_rate = chained_fields_85_4;
@@ -440,10 +438,10 @@ pub(crate) fn adjust_sliders(
     player.tax_rate = 10i64;
     loop {
         let mut unhappy: i64 = ({
-            let mut __comprehension_result_802: Vec<bool> = Vec::new();
-            let __comprehension_source_801 = (cities.clone());
-            for city in __comprehension_source_801.iter().cloned() {
-                __comprehension_result_802.push(crate::openciv3::citizen_moods::recalculate_moods(
+            let mut __comprehension_result_814: Vec<bool> = Vec::new();
+            let __comprehension_source_813 = (cities.clone());
+            for city in __comprehension_source_813.into_iter() {
+                __comprehension_result_814.push(crate::openciv3::citizen_moods::recalculate_moods(
                     game,
                     city.clone(),
                     (corruption)
@@ -460,7 +458,7 @@ pub(crate) fn adjust_sliders(
                     &(Some(false)),
                 )?);
             }
-            __comprehension_result_802
+            __comprehension_result_814
         })
         .into_iter()
         .map(|value| value as i64)
@@ -479,23 +477,23 @@ pub(crate) fn adjust_sliders(
     }
     for mut city in cities {
         {
-            let __call_803_0 = game;
-            let __call_803_1 = city.clone();
-            let __call_803_2 = (corruption)
+            let __call_815_0 = game;
+            let __call_815_1 = city.clone();
+            let __call_815_2 = (corruption)
                 .get(&((city).id))
                 .ok_or("missing dict key")?
                 .clone();
-            let __call_803_3 = (luxuries)
+            let __call_815_3 = (luxuries)
                 .get(&((city).id))
                 .ok_or("missing dict key")?
                 .clone();
-            let __call_803_4 = &hydro;
+            let __call_815_4 = &hydro;
             reassign_city_citizens(
-                __call_803_0,
-                __call_803_1,
-                __call_803_2,
-                __call_803_3,
-                __call_803_4,
+                __call_815_0,
+                __call_815_1,
+                __call_815_2,
+                __call_815_3,
+                __call_815_4,
             )
         }?;
     }
@@ -524,26 +522,26 @@ pub(crate) fn reassign_city_citizens__resident_score(
     mut target_food: i64,
 ) -> rt::Result<f64> {
     let mut value: crate::civ::economy::Yield = {
-        let __call_804_0 = &((*tile).clone());
-        let __call_804_1 = &((*player).clone());
-        let __call_804_2 = &(Some(rt::at(&(&(game).scenario).civilizations, (city).owner)?));
-        let __call_804_3 = &((*rules).clone());
-        let __call_804_4 =
+        let __call_816_0 = &((*tile).clone());
+        let __call_816_1 = &((*player).clone());
+        let __call_816_2 = &(Some(rt::at(&(&(game).scenario).civilizations, (city).owner)?));
+        let __call_816_3 = &((*rules).clone());
+        let __call_816_4 =
             &(Some((crate::openciv3::hydrology::river_edges(&(game).world, tile)?) != 0));
-        let __call_804_default_4 = &None;
-        let __call_804_default_5 = false;
-        let __call_804_default_6 = false;
-        let __call_804_default_7 = &(vec![]);
+        let __call_816_default_4 = &None;
+        let __call_816_default_5 = false;
+        let __call_816_default_6 = false;
+        let __call_816_default_7 = &(vec![]);
         crate::openciv3::yields::tile_yield(
-            __call_804_0,
-            __call_804_1,
-            __call_804_2,
-            __call_804_3,
-            __call_804_default_4,
-            __call_804_default_5,
-            __call_804_default_6,
-            __call_804_default_7,
-            __call_804_4,
+            __call_816_0,
+            __call_816_1,
+            __call_816_2,
+            __call_816_3,
+            __call_816_default_4,
+            __call_816_default_5,
+            __call_816_default_6,
+            __call_816_default_7,
+            __call_816_4,
         )
     }?;
     crate::openciv3::yields::tile_assignment_score(&value, target_food)
@@ -570,17 +568,17 @@ pub(crate) fn reassign_city_citizens__worker_resident_score(
         rt::assertion(false, &("".to_string()))?;
     }
     let mut tile: Option<crate::openciv3::world::Tile> = {
-        let __star_args_805: Vec<i64> = {
+        let __star_args_817: Vec<i64> = {
             let __tuple_value = &((*(point).as_ref().ok_or("expected a value")?).clone());
             vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
         };
-        if !(2..=2).contains(&__star_args_805.len()) {
+        if !(2..=2).contains(&__star_args_817.len()) {
             return Err("wrong function argument count".into());
         }
         crate::openciv3::world::WorldMap__tile_at(
             &(game).world,
-            rt::at(&__star_args_805, 0 as i64)?,
-            rt::at(&__star_args_805, 1 as i64)?,
+            rt::at(&__star_args_817, 0 as i64)?,
+            rt::at(&__star_args_817, 1 as i64)?,
         )?
     };
     if !((tile).is_some()) {
@@ -591,7 +589,7 @@ pub(crate) fn reassign_city_citizens__worker_resident_score(
         game,
         city,
         rules,
-        &((*(tile).as_ref().ok_or("expected a value")?).clone()),
+        (&tile).as_ref().ok_or("expected a value")?,
         food_target,
     )
 }

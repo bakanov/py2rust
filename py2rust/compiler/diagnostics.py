@@ -52,7 +52,13 @@ def build_report(
             "effects": "conservative transitive summaries; unknown is not pure",
             "costs": "possible symbolic costs, not execution counts, time bounds, or an exhaustive allocation inventory",
             "decisions": "actual parameter ABI, direct-local assignment/return ownership, selected builders, declared views, and direct-local iteration lowering",
-            "strict_checks": ["unknown-effects", "snapshot-iteration", "owned-boundary-copy"],
+            "strict_checks": [
+                "unknown-effects",
+                "snapshot-iteration",
+                "owned-boundary-copy",
+                "structural-source-copy",
+                "optional-unwrap-copy",
+            ],
         },
         "functions": rows,
     }
@@ -86,7 +92,9 @@ def select_and_check(report: dict, symbols: dict, patterns: list[str], denied: l
                     "reason": "unreviewed direct or transitive call/cleanup effects",
                 }
             )
-        if {"snapshot-iteration", "owned-boundary-copy"} & set(denied):
+        if {"snapshot-iteration", "owned-boundary-copy", "structural-source-copy", "optional-unwrap-copy"} & set(
+            denied
+        ):
             all_rows = {item["symbol"]: item for item in report["functions"]}
             pending, visited = [row["symbol"]], set()
             while pending:
@@ -112,6 +120,18 @@ def select_and_check(report: dict, symbols: dict, patterns: list[str], denied: l
                         and decision["mode"] in {"copy", "materialize"}
                     ):
                         check = "owned-boundary-copy"
+                    elif (
+                        "structural-source-copy" in denied
+                        and decision["operation"] == "structural_conversion"
+                        and decision["mode"] == "copy"
+                    ):
+                        check = "structural-source-copy"
+                    elif (
+                        "optional-unwrap-copy" in denied
+                        and decision["operation"] == "optional_projection"
+                        and decision["mode"] == "materialize"
+                    ):
+                        check = "optional-unwrap-copy"
                     if check is not None:
                         violations.append(
                             {

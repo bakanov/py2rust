@@ -1,51 +1,51 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct ProductionChoice {
-    pub(crate) kind: String,
-    pub(crate) index: Option<i64>,
-    pub(crate) score: f64,
+pub struct ProductionChoice {
+    pub kind: String,
+    pub index: Option<i64>,
+    pub score: f64,
 }
 
 // Python: civ3_ai/production_ai.py:44
 pub(crate) fn ProductionChoice__apply(
     self_: &ProductionChoice,
-    city: &crate::openciv3::cities::City,
-) -> rt::Result<()> {
+    mut city: crate::openciv3::cities::City,
+) -> rt::Result<crate::openciv3::cities::City> {
     if (AsRef::<str>::as_ref(&(self_).kind) == "wealth") {
-        crate::openciv3::cities::City__select_inflow(
-            (*city).clone(),
+        city = crate::openciv3::cities::City__select_inflow(
+            city,
             &(Some(crate::openciv3::inflows::Inflow::WEALTH)),
         )?;
     } else {
         if (AsRef::<str>::as_ref(&(self_).kind) == "idle") {
-            crate::openciv3::cities::City__select_inflow((*city).clone(), &None)?;
+            city = crate::openciv3::cities::City__select_inflow(city, &None)?;
         } else {
             if (&(self_).index).is_none() {
                 return Err("Unit/building choice requires an index".to_string().into());
             } else {
                 if (AsRef::<str>::as_ref(&(self_).kind) == "unit") {
-                    crate::openciv3::cities::City__select_unit(
-                        (*city).clone(),
+                    city = crate::openciv3::cities::City__select_unit(
+                        city,
                         (*((self_).index.clone()).as_ref().ok_or("expected a value")?).clone(),
                     )?;
                 } else {
-                    crate::openciv3::cities::City__select_building(
-                        (*city).clone(),
+                    city = crate::openciv3::cities::City__select_building(
+                        city,
                         (*((self_).index.clone()).as_ref().ok_or("expected a value")?).clone(),
                     )?;
                 }
             }
         }
     }
-    Ok(())
+    Ok(city)
 }
 
 /// Rank legal targets with legacy 90–109% random score variation.
 ///
 /// The caller supplies this player's actual mission state and persistent RNG.
 /// Selection is read-only; apply the returned choice after the caller commits.
-// Python: civ3_ai/production_ai.py:57
+// Python: civ3_ai/production_ai.py:58
 pub(crate) fn choose_production(
     game: &crate::openciv3::game_state::GameState,
     city: &crate::openciv3::cities::City,
@@ -53,7 +53,7 @@ pub(crate) fn choose_production(
     mut rng: rt::Random,
     worker_types: &std::collections::BTreeSet<i64>,
     mut reserved_settlements: Option<std::collections::BTreeSet<(i64, i64)>>,
-    mut unescorted_settler: Option<bool>,
+    mut unescorted_settler: bool,
 ) -> rt::Result<ProductionChoice> {
     let mut rules: crate::openciv3::rules::RuleCatalog = (&(game).scenario).rules.clone();
     let mut player: crate::openciv3::players::Player = rt::at(&(game).players, (city).owner)?;
@@ -64,31 +64,30 @@ pub(crate) fn choose_production(
             &None,
         )?);
     }
-    if (unescorted_settler).is_none() {
-        unescorted_settler = Some(
-            ({
-                let mut __comprehension_result_893: Vec<bool> = Vec::new();
-                let __comprehension_source_892 = ((game).units.clone());
-                for unit in __comprehension_source_892.iter().cloned() {
-                    __comprehension_result_893.push(
-                        (((unit).owner == (city).owner)
-                            && ((((unit).x, (unit).y) == ((city).x, (city).y))
-                                && ((&(unit).settler_mission).is_some()
-                                    && (((*((unit).settler_mission.clone())
-                                        .as_ref()
-                                        .ok_or("expected a value")?)
-                                    .clone())
-                                    .escort
-                                    .clone())
-                                    .is_none()))),
-                    );
-                }
-                __comprehension_result_893
-            })
-            .into_iter()
-            .any(|__value| __value),
-        );
+    if !(unescorted_settler) {
+        unescorted_settler = ({
+            let mut __comprehension_result_907: Vec<bool> = Vec::new();
+            let __comprehension_source_906 = (&(game).units);
+            for unit in __comprehension_source_906.iter() {
+                __comprehension_result_907.push(
+                    (((unit).owner == (city).owner)
+                        && ((((unit).x, (unit).y) == ((city).x, (city).y))
+                            && ((&(unit).settler_mission).is_some()
+                                && (((*((unit).settler_mission.clone())
+                                    .as_ref()
+                                    .ok_or("expected a value")?)
+                                .clone())
+                                .escort
+                                .clone())
+                                .is_none()))),
+                );
+            }
+            __comprehension_result_907
+        })
+        .into_iter()
+        .any(|__value| __value);
     }
+    let mut unescorted: bool = (if unescorted_settler { true } else { false });
     let mut network: crate::openciv3::trade_network::TradeNetwork =
         crate::openciv3::trade_network::TradeNetwork____post_init__(
             crate::openciv3::trade_network::TradeNetwork {
@@ -113,66 +112,66 @@ pub(crate) fn choose_production(
     let mut hydro: crate::openciv3::hydrology::Hydrology =
         crate::openciv3::hydrology::Hydrology__from_world(&(game).world)?;
     let mut units: Vec<i64> = {
-        let mut __comprehension_result_896: Vec<i64> = Vec::new();
-        let __comprehension_source_894 =
+        let mut __comprehension_result_910: Vec<i64> = Vec::new();
+        let __comprehension_source_908 =
             ((0i64..((&(rules).units).len() as i64)).collect::<Vec<i64>>());
-        for index in __comprehension_source_894.iter().cloned() {
+        for index in __comprehension_source_908.into_iter() {
             if {
-                let __call_895_0 = game;
-                let __call_895_1 = city;
-                let __call_895_2 = index;
-                let __call_895_3 = Some(network.clone());
-                let __call_895_default_3 = None;
+                let __call_909_0 = game;
+                let __call_909_1 = city;
+                let __call_909_2 = index;
+                let __call_909_3 = Some(network.clone());
+                let __call_909_default_3 = None;
                 crate::openciv3::production_eligibility::can_train(
-                    __call_895_0,
-                    __call_895_1,
-                    __call_895_2,
-                    __call_895_default_3,
-                    __call_895_3,
+                    __call_909_0,
+                    __call_909_1,
+                    __call_909_2,
+                    __call_909_default_3,
+                    __call_909_3,
                 )
             }? {
-                __comprehension_result_896.push(index);
+                __comprehension_result_910.push(index);
             }
         }
-        __comprehension_result_896
+        __comprehension_result_910
     };
     let mut buildings: Vec<i64> = {
-        let mut __comprehension_result_899: Vec<i64> = Vec::new();
-        let __comprehension_source_897 =
+        let mut __comprehension_result_913: Vec<i64> = Vec::new();
+        let __comprehension_source_911 =
             ((0i64..((&(rules).buildings).len() as i64)).collect::<Vec<i64>>());
-        for index in __comprehension_source_897.iter().cloned() {
+        for index in __comprehension_source_911.into_iter() {
             if {
-                let __call_898_0 = game;
-                let __call_898_1 = city;
-                let __call_898_2 = index;
-                let __call_898_3 = Some(network.clone());
-                let __call_898_4 = Some(hydro.clone());
+                let __call_912_0 = game;
+                let __call_912_1 = city;
+                let __call_912_2 = index;
+                let __call_912_3 = Some(network.clone());
+                let __call_912_4 = Some(hydro.clone());
                 crate::openciv3::production_eligibility::can_build(
-                    __call_898_0,
-                    __call_898_1,
-                    __call_898_2,
-                    __call_898_3,
-                    __call_898_4,
+                    __call_912_0,
+                    __call_912_1,
+                    __call_912_2,
+                    __call_912_3,
+                    __call_912_4,
                 )
             }? {
-                __comprehension_result_899.push(index);
+                __comprehension_result_913.push(index);
             }
         }
-        __comprehension_result_899
+        __comprehension_result_913
     };
     let mut sites: indexmap::IndexMap<(i64, i64), f64> = {
-        let __call_900_0 = game;
-        let __call_900_1 = &player;
-        let __call_900_2 = &(((city).x, (city).y));
-        let __call_900_3 = &((*(reserved_settlements).as_ref().ok_or("expected a value")?).clone());
-        let __call_900_default_4 = &({
+        let __call_914_0 = game;
+        let __call_914_1 = &player;
+        let __call_914_2 = &(((city).x, (city).y));
+        let __call_914_3 = &((*(reserved_settlements).as_ref().ok_or("expected a value")?).clone());
+        let __call_914_default_4 = &({
             let mut __result = std::collections::BTreeSet::new();
             for __item in vec![].into_iter() {
                 __result.insert(__item);
             }
             __result
         });
-        let __call_900_default_5 = &(crate::civ3_ai::settler_locations::SettlerWeights {
+        let __call_914_default_5 = &(crate::civ3_ai::settler_locations::SettlerWeights {
             distance_radius: 4i64,
             distance_penalty: (((2i64).checked_neg().ok_or("integer overflow")?) as f64),
             food: ((5i64) as f64),
@@ -183,25 +182,25 @@ pub(crate) fn choose_production(
             strategic: ((20i64) as f64),
             water: ((10i64) as f64),
         });
-        let __call_900_default_6 = None;
+        let __call_914_default_6 = None;
         crate::civ3_ai::settler_locations::settlement_scores(
-            __call_900_0,
-            __call_900_1,
-            __call_900_2,
-            __call_900_3,
-            __call_900_default_4,
-            __call_900_default_5,
-            __call_900_default_6,
+            __call_914_0,
+            __call_914_1,
+            __call_914_2,
+            __call_914_3,
+            __call_914_default_4,
+            __call_914_default_5,
+            __call_914_default_6,
         )
     }?;
     let mut open_sites: i64 = crate::civ3_ai::settler_locations::count_open_sites(game, &sites)?;
     let mut cities: i64 = ({
-        let mut __comprehension_result_902: Vec<bool> = Vec::new();
-        let __comprehension_source_901 = ((game).cities.clone());
-        for other in __comprehension_source_901.iter().cloned() {
-            __comprehension_result_902.push(((other).owner == (city).owner));
+        let mut __comprehension_result_916: Vec<bool> = Vec::new();
+        let __comprehension_source_915 = (&(game).cities);
+        for other in __comprehension_source_915.iter() {
+            __comprehension_result_916.push(((other).owner == (city).owner));
         }
-        __comprehension_result_902
+        __comprehension_result_916
     })
     .into_iter()
     .map(|value| value as i64)
@@ -210,10 +209,10 @@ pub(crate) fn choose_production(
         ((cities < 5i64) || (open_sites > (cities).checked_mul(2i64).ok_or("integer overflow")?));
     let mut best_attack: i64 = '__extreme: {
         let __values = &({
-            let mut __comprehension_result_904: Vec<i64> = Vec::new();
-            let __comprehension_source_903 = (units.clone());
-            for index in __comprehension_source_903.iter().cloned() {
-                __comprehension_result_904.push(
+            let mut __comprehension_result_918: Vec<i64> = Vec::new();
+            let __comprehension_source_917 = (&units);
+            for index in __comprehension_source_917.iter().copied() {
+                __comprehension_result_918.push(
                     ({
                         let __source = &(rules).units;
                         let __key = index;
@@ -222,7 +221,7 @@ pub(crate) fn choose_production(
                     .attack,
                 );
             }
-            __comprehension_result_904
+            __comprehension_result_918
         });
         let mut __items = __values.iter();
         let Some(mut __best) = __items.next() else {
@@ -246,10 +245,10 @@ pub(crate) fn choose_production(
     };
     let mut best_defense: i64 = '__extreme: {
         let __values = &({
-            let mut __comprehension_result_906: Vec<i64> = Vec::new();
-            let __comprehension_source_905 = (units.clone());
-            for index in __comprehension_source_905.iter().cloned() {
-                __comprehension_result_906.push(
+            let mut __comprehension_result_920: Vec<i64> = Vec::new();
+            let __comprehension_source_919 = (&units);
+            for index in __comprehension_source_919.iter().copied() {
+                __comprehension_result_920.push(
                     ({
                         let __source = &(rules).units;
                         let __key = index;
@@ -258,7 +257,7 @@ pub(crate) fn choose_production(
                     .defense,
                 );
             }
-            __comprehension_result_906
+            __comprehension_result_920
         });
         let mut __items = __values.iter();
         let Some(mut __best) = __items.next() else {
@@ -283,31 +282,31 @@ pub(crate) fn choose_production(
     let mut choices: Vec<ProductionChoice> = vec![];
     for mut index in units {
         let mut score: f64 = {
-            let __call_907_0 = game;
-            let __call_907_1 = city;
-            let __call_907_2 = index;
-            let __call_907_3 = corruption;
-            let __call_907_4 = best_attack;
-            let __call_907_5 = best_defense;
-            let __call_907_6 = open_sites;
-            let __call_907_7 = expanding;
-            let __call_907_8 = (unescorted_settler.clone()).is_some();
-            let __call_907_9 = worker_types;
-            let __call_907_10 = Some(network.clone());
-            let __call_907_11 = Some(hydro.clone());
+            let __call_921_0 = game;
+            let __call_921_1 = city;
+            let __call_921_2 = index;
+            let __call_921_3 = corruption;
+            let __call_921_4 = best_attack;
+            let __call_921_5 = best_defense;
+            let __call_921_6 = open_sites;
+            let __call_921_7 = expanding;
+            let __call_921_8 = unescorted;
+            let __call_921_9 = worker_types;
+            let __call_921_10 = Some(network.clone());
+            let __call_921_11 = Some(hydro.clone());
             score_unit(
-                __call_907_0,
-                __call_907_1,
-                __call_907_2,
-                __call_907_3,
-                __call_907_4,
-                __call_907_5,
-                __call_907_6,
-                __call_907_7,
-                __call_907_8,
-                __call_907_9,
-                __call_907_10,
-                __call_907_11,
+                __call_921_0,
+                __call_921_1,
+                __call_921_2,
+                __call_921_3,
+                __call_921_4,
+                __call_921_5,
+                __call_921_6,
+                __call_921_7,
+                __call_921_8,
+                __call_921_9,
+                __call_921_10,
+                __call_921_11,
             )
         }?;
         {
@@ -323,21 +322,21 @@ pub(crate) fn choose_production(
     }
     for mut index in buildings {
         let mut score: f64 = {
-            let __call_908_0 = game;
-            let __call_908_1 = city;
-            let __call_908_2 = index;
-            let __call_908_3 = corruption;
-            let __call_908_4 = expanding;
-            let __call_908_5 = Some(network.clone());
-            let __call_908_6 = Some(hydro.clone());
+            let __call_922_0 = game;
+            let __call_922_1 = city;
+            let __call_922_2 = index;
+            let __call_922_3 = corruption;
+            let __call_922_4 = expanding;
+            let __call_922_5 = Some(network.clone());
+            let __call_922_6 = Some(hydro.clone());
             score_building(
-                __call_908_0,
-                __call_908_1,
-                __call_908_2,
-                __call_908_3,
-                __call_908_4,
-                __call_908_5,
-                __call_908_6,
+                __call_922_0,
+                __call_922_1,
+                __call_922_2,
+                __call_922_3,
+                __call_922_4,
+                __call_922_5,
+                __call_922_6,
             )
         }?;
         {
@@ -411,7 +410,7 @@ pub(crate) fn choose_production(
 }
 
 /// Score a legal unit against the city and the player’s active missions.
-// Python: civ3_ai/production_ai.py:99
+// Python: civ3_ai/production_ai.py:101
 pub(crate) fn score_unit(
     game: &crate::openciv3::game_state::GameState,
     city: &crate::openciv3::cities::City,
@@ -430,20 +429,20 @@ pub(crate) fn score_unit(
     let mut unit: crate::openciv3::unit_rules::UnitPrototype = rt::at(&(rules).units, index)?;
     let mut player: crate::openciv3::players::Player = rt::at(&(game).players, (city).owner)?;
     let mut own_cities: Vec<crate::openciv3::cities::City> = {
-        let mut __comprehension_result_910: Vec<crate::openciv3::cities::City> = Vec::new();
-        let __comprehension_source_909 = ((game).cities.clone());
-        for other in __comprehension_source_909.iter().cloned() {
+        let mut __comprehension_result_924: Vec<crate::openciv3::cities::City> = Vec::new();
+        let __comprehension_source_923 = (&(game).cities);
+        for other in __comprehension_source_923.iter() {
             if ((other).owner == (city).owner) {
-                __comprehension_result_910.push(other.clone());
+                __comprehension_result_924.push((*other).clone());
             }
         }
-        __comprehension_result_910
+        __comprehension_result_924
     };
     let mut at_war: bool = ({
-        let mut __comprehension_result_912: Vec<bool> = Vec::new();
-        let __comprehension_source_911 = ((game).players.clone());
-        for other in __comprehension_source_911.iter().cloned() {
-            __comprehension_result_912.push(
+        let mut __comprehension_result_926: Vec<bool> = Vec::new();
+        let __comprehension_source_925 = ((game).players.clone());
+        for other in __comprehension_source_925.into_iter() {
+            __comprehension_result_926.push(
                 ((other).included
                     && (!(crate::openciv3::players::Player__barbarian(&other)?)
                         && (!((other).defeated)
@@ -454,21 +453,21 @@ pub(crate) fn score_unit(
                             )?))),
             );
         }
-        __comprehension_result_912
+        __comprehension_result_926
     })
     .into_iter()
     .any(|__value| __value);
     let mut guarded: bool = ({
-        let mut __comprehension_result_914: Vec<bool> = Vec::new();
-        let __comprehension_source_913 = ((game).units.clone());
-        for other in __comprehension_source_913.iter().cloned() {
-            __comprehension_result_914.push(
+        let mut __comprehension_result_928: Vec<bool> = Vec::new();
+        let __comprehension_source_927 = ((game).units.clone());
+        for other in __comprehension_source_927.into_iter() {
+            __comprehension_result_928.push(
                 (((other).owner == (city).owner)
                     && ((((other).x, (other).y) == ((city).x, (city).y))
                         && crate::openciv3::unit_entry::can_defend_on_land(game, &other)?)),
             );
         }
-        __comprehension_result_914
+        __comprehension_result_928
     })
     .into_iter()
     .any(|__value| __value);
@@ -490,9 +489,9 @@ pub(crate) fn score_unit(
     if ((unit).domain == 1i64) {
         if (at_war
             || !(crate::openciv3::hydrology::Hydrology__coastal(
-                &((*(hydro.clone()).as_ref().ok_or("expected a value")?).clone()),
+                (&hydro).as_ref().ok_or("expected a value")?,
                 &(game).world,
-                &((*(center).as_ref().ok_or("expected a value")?).clone()),
+                (&center).as_ref().ok_or("expected a value")?,
             )?))
         {
             return Ok(-(1e+300f64));
@@ -503,10 +502,10 @@ pub(crate) fn score_unit(
         .exploration_targets
         .clone();
         let mut explorers: i64 = ({
-            let mut __comprehension_result_916: Vec<bool> = Vec::new();
-            let __comprehension_source_915 = ((game).units.clone());
-            for other in __comprehension_source_915.iter().cloned() {
-                __comprehension_result_916.push(
+            let mut __comprehension_result_930: Vec<bool> = Vec::new();
+            let __comprehension_source_929 = (&(game).units);
+            for other in __comprehension_source_929.iter() {
+                __comprehension_result_930.push(
                     (((other).owner == (city).owner)
                         && ({
                             let __needle = (other).id;
@@ -521,7 +520,7 @@ pub(crate) fn score_unit(
                             == 1i64))),
                 );
             }
-            __comprehension_result_916
+            __comprehension_result_930
         })
         .into_iter()
         .map(|value| value as i64)
@@ -562,10 +561,10 @@ pub(crate) fn score_unit(
             facing_override: None,
         };
         if ({
-            let __call_917_0 = game;
-            let __call_917_1 = &candidate;
-            let __call_917_2 = false;
-            crate::civ3_ai::explorer_ai::plan_exploration(__call_917_0, __call_917_1, __call_917_2)
+            let __call_931_0 = game;
+            let __call_931_1 = &candidate;
+            let __call_931_2 = false;
+            crate::civ3_ai::explorer_ai::plan_exploration(__call_931_0, __call_931_1, __call_931_2)
         }?)
         .is_none()
         {
@@ -640,10 +639,10 @@ pub(crate) fn score_unit(
     }
     if (((unit).orders & 4194304i64) != 0i64) {
         let mut settlers_building: i64 = ({
-            let mut __comprehension_result_919: Vec<bool> = Vec::new();
-            let __comprehension_source_918 = (own_cities.clone());
-            for other in __comprehension_source_918.iter().cloned() {
-                __comprehension_result_919.push(
+            let mut __comprehension_result_933: Vec<bool> = Vec::new();
+            let __comprehension_source_932 = (own_cities.clone());
+            for other in __comprehension_source_932.into_iter() {
+                __comprehension_result_933.push(
                     ((&(other).producing_unit).is_some()
                         && (({
                             let __source = &(rules).units;
@@ -658,7 +657,7 @@ pub(crate) fn score_unit(
                             != 0),
                 );
             }
-            __comprehension_result_919
+            __comprehension_result_933
         })
         .into_iter()
         .map(|value| value as i64)
@@ -695,34 +694,34 @@ pub(crate) fn score_unit(
     } {
         let mut ignored: i64 = ((64i64 | 256i64) | 128i64);
         let mut unimproved: i64 = ({
-            let mut __comprehension_result_922: Vec<bool> = Vec::new();
+            let mut __comprehension_result_936: Vec<bool> = Vec::new();
             let mut tile: Option<crate::openciv3::world::Tile>;
-            let __comprehension_source_920 = ((city).residents.clone());
-            for resident in __comprehension_source_920.iter().cloned() {
+            let __comprehension_source_934 = ((city).residents.clone());
+            for resident in __comprehension_source_934.into_iter() {
                 if ((&(resident).tile_worked).is_some()
                     && ({
                         tile = {
-                            let __star_args_921: Vec<i64> = {
+                            let __star_args_935: Vec<i64> = {
                                 let __tuple_value = &((*((resident).tile_worked.clone())
                                     .as_ref()
                                     .ok_or("expected a value")?)
                                 .clone());
                                 vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
                             };
-                            if !(2..=2).contains(&__star_args_921.len()) {
+                            if !(2..=2).contains(&__star_args_935.len()) {
                                 return Err("wrong function argument count".into());
                             }
                             crate::openciv3::world::WorldMap__tile_at(
                                 &(game).world,
-                                rt::at(&__star_args_921, 0 as i64)?,
-                                rt::at(&__star_args_921, 1 as i64)?,
+                                rt::at(&__star_args_935, 0 as i64)?,
+                                rt::at(&__star_args_935, 1 as i64)?,
                             )?
                         };
                         tile.clone()
                     })
                     .is_some())
                 {
-                    __comprehension_result_922.push(
+                    __comprehension_result_936.push(
                         !((((*(tile.clone()).as_ref().ok_or("expected a value")?).clone())
                             .overlays
                             & !(ignored))
@@ -730,16 +729,16 @@ pub(crate) fn score_unit(
                     );
                 }
             }
-            __comprehension_result_922
+            __comprehension_result_936
         })
         .into_iter()
         .map(|value| value as i64)
         .sum::<i64>();
         let mut workers: i64 = ({
-            let mut __comprehension_result_924: Vec<bool> = Vec::new();
-            let __comprehension_source_923 = ((game).units.clone());
-            for other in __comprehension_source_923.iter().cloned() {
-                __comprehension_result_924.push(
+            let mut __comprehension_result_938: Vec<bool> = Vec::new();
+            let __comprehension_source_937 = (&(game).units);
+            for other in __comprehension_source_937.iter() {
+                __comprehension_result_938.push(
                     (((other).owner == (city).owner) && {
                         let __needle = (other).prototype;
                         let __container = worker_types;
@@ -747,7 +746,7 @@ pub(crate) fn score_unit(
                     }),
                 );
             }
-            __comprehension_result_924
+            __comprehension_result_938
         })
         .into_iter()
         .map(|value| value as i64)
@@ -790,7 +789,7 @@ pub(crate) fn score_unit(
         });
         if ((((own_cities).len() as i64) > 4i64)
             && !(crate::openciv3::trade_network::TradeNetwork__connected_to_capital(
-                &((*(network).as_ref().ok_or("expected a value")?).clone()),
+                (&network).as_ref().ok_or("expected a value")?,
                 city,
             )?))
         {
@@ -800,13 +799,13 @@ pub(crate) fn score_unit(
     Ok(score)
 }
 
-// Python: civ3_ai/production_ai.py:173
+// Python: civ3_ai/production_ai.py:175
 pub(crate) fn weak_economy(player: &crate::openciv3::players::Player) -> rt::Result<bool> {
     Ok((((player).luxury_rate == 0i64)
         && (((player).science_rate == 0i64) && ((player).gold < 100i64))))
 }
 
-// Python: civ3_ai/production_ai.py:177
+// Python: civ3_ai/production_ai.py:179
 pub(crate) fn score_building(
     game: &crate::openciv3::game_state::GameState,
     city: &crate::openciv3::cities::City,
@@ -821,10 +820,10 @@ pub(crate) fn score_building(
         rt::at(&(rules).buildings, index)?;
     let mut player: crate::openciv3::players::Player = rt::at(&(game).players, (city).owner)?;
     let mut at_war: bool = ({
-        let mut __comprehension_result_926: Vec<bool> = Vec::new();
-        let __comprehension_source_925 = ((game).players.clone());
-        for other in __comprehension_source_925.iter().cloned() {
-            __comprehension_result_926.push(
+        let mut __comprehension_result_940: Vec<bool> = Vec::new();
+        let __comprehension_source_939 = ((game).players.clone());
+        for other in __comprehension_source_939.into_iter() {
+            __comprehension_result_940.push(
                 ((other).included
                     && (!(crate::openciv3::players::Player__barbarian(&other)?)
                         && (!((other).defeated)
@@ -835,7 +834,7 @@ pub(crate) fn score_building(
                             )?))),
             );
         }
-        __comprehension_result_926
+        __comprehension_result_940
     })
     .into_iter()
     .any(|__value| __value);
@@ -874,7 +873,7 @@ pub(crate) fn score_building(
     let mut flags: i64 = (building).effects;
     if ((flags & 1024i64) != 0i64) {
         let mut luxuries: i64 = crate::openciv3::trade_network::TradeNetwork__luxury_count(
-            &((*(network).as_ref().ok_or("expected a value")?).clone()),
+            (&network).as_ref().ok_or("expected a value")?,
             city,
         )?;
         score = rt::finite(
@@ -925,21 +924,21 @@ pub(crate) fn score_building(
     }
     if ((building).content_faces > 0i64) {
         let mut unhappy: i64 = ({
-            let mut __comprehension_result_928: Vec<bool> = Vec::new();
-            let __comprehension_source_927 = ((city).residents.clone());
-            for resident in __comprehension_source_927.iter().cloned() {
-                __comprehension_result_928.push(((resident).mood == 2i64));
+            let mut __comprehension_result_942: Vec<bool> = Vec::new();
+            let __comprehension_source_941 = (&(city).residents);
+            for resident in __comprehension_source_941.iter() {
+                __comprehension_result_942.push(((resident).mood == 2i64));
             }
-            __comprehension_result_928
+            __comprehension_result_942
         })
         .into_iter()
         .map(|value| value as i64)
         .sum::<i64>();
         let mut entertainers: i64 = ({
-            let mut __comprehension_result_930: Vec<bool> = Vec::new();
-            let __comprehension_source_929 = ((city).residents.clone());
-            for resident in __comprehension_source_929.iter().cloned() {
-                __comprehension_result_930.push(
+            let mut __comprehension_result_944: Vec<bool> = Vec::new();
+            let __comprehension_source_943 = (&(city).residents);
+            for resident in __comprehension_source_943.iter() {
+                __comprehension_result_944.push(
                     (({
                         let __source = &(rules).citizens;
                         let __key = (resident).citizen_type;
@@ -949,7 +948,7 @@ pub(crate) fn score_building(
                         > 0i64),
                 );
             }
-            __comprehension_result_930
+            __comprehension_result_944
         })
         .into_iter()
         .map(|value| value as i64)
@@ -975,20 +974,20 @@ pub(crate) fn score_building(
             return Err("City is outside the map".to_string().into());
         }
         let mut owners: indexmap::IndexMap<i64, i64> = {
-            let mut __comprehension_result_932: indexmap::IndexMap<i64, i64> =
+            let mut __comprehension_result_946: indexmap::IndexMap<i64, i64> =
                 indexmap::IndexMap::new();
-            let __comprehension_source_931 = ((game).cities.clone());
-            for other in __comprehension_source_931.iter().cloned() {
+            let __comprehension_source_945 = (&(game).cities);
+            for other in __comprehension_source_945.iter() {
                 {
                     let (__key, __value) = ((other).id, (other).owner);
-                    __comprehension_result_932.insert(__key, __value);
+                    __comprehension_result_946.insert(__key, __value);
                 }
             }
-            __comprehension_result_932
+            __comprehension_result_946
         };
-        let mut chained_locals_216_8: i64 = 0i64;
-        let mut unclaimed: i64 = chained_locals_216_8;
-        let mut foreign: i64 = chained_locals_216_8;
+        let mut chained_locals_218_8: i64 = 0i64;
+        let mut unclaimed: i64 = chained_locals_218_8;
+        let mut foreign: i64 = chained_locals_218_8;
         for mut tile in crate::strategy::grid::within_rank(
             &((game).world.clone()),
             &((*(center).as_ref().ok_or("expected a value")?).clone()),
@@ -1077,26 +1076,26 @@ pub(crate) fn score_building(
     Ok(score)
 }
 
-// Python: civ3_ai/production_ai.py:239
+// Python: civ3_ai/production_ai.py:241
 pub(crate) fn worker_production_types(
     game: &crate::openciv3::game_state::GameState,
 ) -> rt::Result<std::collections::BTreeSet<i64>> {
     Ok({
         let mut __result: std::collections::BTreeSet<i64> = std::collections::BTreeSet::new();
         for __item in ({
-            let mut __comprehension_result_934: std::collections::BTreeSet<i64> =
+            let mut __comprehension_result_948: std::collections::BTreeSet<i64> =
                 std::collections::BTreeSet::new();
-            let __comprehension_source_933 = (((&(&(game).scenario).rules).units.clone())
+            let __comprehension_source_947 = (((&(&(game).scenario).rules).units.clone())
                 .into_iter()
                 .enumerate()
                 .map(|(__index, __value)| (__index as i64 + 0i64, __value))
                 .collect::<Vec<_>>());
-            for (index, kind) in __comprehension_source_933.iter().cloned() {
+            for (index, kind) in __comprehension_source_947.into_iter() {
                 if crate::openciv3::worker_rules::is_worker_prototype(&kind)? {
-                    __comprehension_result_934.insert(index);
+                    __comprehension_result_948.insert(index);
                 }
             }
-            __comprehension_result_934
+            __comprehension_result_948
         })
         .into_iter()
         {

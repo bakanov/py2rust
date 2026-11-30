@@ -7,12 +7,12 @@ pub(crate) fn can_found_city(
 ) -> rt::Result<bool> {
     if ((&(settler).transported_by).is_some()
         || (!(({
-            let mut __comprehension_result_867: Vec<bool> = Vec::new();
-            let __comprehension_source_866 = ((game).units.clone());
-            for unit in __comprehension_source_866.iter().cloned() {
-                __comprehension_result_867.push(((unit).id == (settler).id));
+            let mut __comprehension_result_879: Vec<bool> = Vec::new();
+            let __comprehension_source_878 = (&(game).units);
+            for unit in __comprehension_source_878.iter() {
+                __comprehension_result_879.push(((unit).id == (settler).id));
             }
-            __comprehension_result_867
+            __comprehension_result_879
         })
         .into_iter()
         .any(|__value| __value))
@@ -52,13 +52,13 @@ pub(crate) fn can_found_city(
         return Ok(false);
     }
     let mut centers: std::collections::BTreeSet<(i64, i64)> = {
-        let mut __comprehension_result_869: std::collections::BTreeSet<(i64, i64)> =
+        let mut __comprehension_result_881: std::collections::BTreeSet<(i64, i64)> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_868 = ((game).cities.clone());
-        for city in __comprehension_source_868.iter().cloned() {
-            __comprehension_result_869.insert(((city).x, (city).y));
+        let __comprehension_source_880 = (&(game).cities);
+        for city in __comprehension_source_880.iter() {
+            __comprehension_result_881.insert(((city).x, (city).y));
         }
-        __comprehension_result_869
+        __comprehension_result_881
     };
     Ok(({
         let __needle = (
@@ -68,19 +68,19 @@ pub(crate) fn can_found_city(
         let __container = &centers;
         !__container.contains(&__needle)
     } && !(({
-        let mut __comprehension_result_871: Vec<bool> = Vec::new();
-        let __comprehension_source_870 = (crate::openciv3::world::WorldMap__neighbors(
+        let mut __comprehension_result_883: Vec<bool> = Vec::new();
+        let __comprehension_source_882 = (crate::openciv3::world::WorldMap__neighbors(
             &(game).world,
-            &((*(tile.clone()).as_ref().ok_or("expected a value")?).clone()),
+            (&tile).as_ref().ok_or("expected a value")?,
         )?);
-        for neighbor in __comprehension_source_870.iter().cloned() {
-            __comprehension_result_871.push({
+        for neighbor in __comprehension_source_882.into_iter() {
+            __comprehension_result_883.push({
                 let __needle = ((neighbor).x, (neighbor).y);
                 let __container = &centers;
                 __container.contains(&__needle)
             });
         }
-        __comprehension_result_871
+        __comprehension_result_883
     })
     .into_iter()
     .any(|__value| __value))))
@@ -97,11 +97,11 @@ pub(crate) fn found_city(
         crate::openciv3::game_state::GameState,
         crate::openciv3::cities::City,
     ) = {
-        let __call_872_0 = game;
-        let __call_872_1 = settler;
-        let __call_872_2 = name;
-        let __call_872_3 = rng.clone();
-        found_city_state(__call_872_0, __call_872_1, __call_872_2, __call_872_3)
+        let __call_884_0 = game;
+        let __call_884_1 = settler;
+        let __call_884_2 = name;
+        let __call_884_3 = rng.clone();
+        found_city_state(__call_884_0, __call_884_1, __call_884_2, __call_884_3)
     }?;
     Ok(city)
 }
@@ -124,19 +124,19 @@ pub(crate) fn found_city_state(
     }
     let mut rules: crate::openciv3::rules::RuleCatalog = (&(game).scenario).rules.clone();
     let mut citizen: Option<i64> = {
-        let __find_source_873 = ((rules).citizens.clone())
+        let __find_source_885 = ((rules).citizens.clone())
             .into_iter()
             .enumerate()
             .map(|(__index, __value)| (__index as i64 + 0i64, __value))
             .collect::<Vec<_>>();
-        let mut __find_result_873: Option<i64> = None;
-        for (index, kind) in __find_source_873.iter().cloned() {
+        let mut __find_result_885: Option<i64> = None;
+        for (index, kind) in __find_source_885.into_iter() {
             if (kind).default_citizen {
-                __find_result_873 = Some(index);
+                __find_result_885 = Some(index);
                 break;
             }
         }
-        __find_result_873
+        __find_result_885
     };
     if (citizen).is_none() {
         return Err("City founding needs a default citizen type"
@@ -149,12 +149,12 @@ pub(crate) fn found_city_state(
         rt::assertion(false, &("".to_string()))?;
     }
     let mut first: bool = !(({
-        let mut __comprehension_result_875: Vec<bool> = Vec::new();
-        let __comprehension_source_874 = ((game).cities.clone());
-        for city in __comprehension_source_874.iter().cloned() {
-            __comprehension_result_875.push(((city).owner == (settler).owner));
+        let mut __comprehension_result_887: Vec<bool> = Vec::new();
+        let __comprehension_source_886 = (&(game).cities);
+        for city in __comprehension_source_886.iter() {
+            __comprehension_result_887.push(((city).owner == (settler).owner));
         }
-        __comprehension_result_875
+        __comprehension_result_887
     })
     .into_iter()
     .any(|__value| __value));
@@ -191,19 +191,19 @@ pub(crate) fn found_city_state(
     });
     if first {
         let mut palace: Option<i64> = {
-            let __find_source_876 = ((rules).buildings.clone())
+            let __find_source_888 = ((rules).buildings.clone())
                 .into_iter()
                 .enumerate()
                 .map(|(__index, __value)| (__index as i64 + 0i64, __value))
                 .collect::<Vec<_>>();
-            let mut __find_result_876: Option<i64> = None;
-            for (index, building) in __find_source_876.iter().cloned() {
+            let mut __find_result_888: Option<i64> = None;
+            for (index, building) in __find_source_888.into_iter() {
                 if (((building).effects & 1i64) != 0i64) {
-                    __find_result_876 = Some(index);
+                    __find_result_888 = Some(index);
                     break;
                 }
             }
-            __find_result_876
+            __find_result_888
         };
         if (palace).is_some() {
             ((city).buildings).push(crate::openciv3::cities::CityBuilding {
@@ -251,18 +251,18 @@ pub(crate) fn found_city_state(
     game.world = {
         let mut __replacement = ((game).world.clone()).clone();
         __replacement.tiles = ({
-            let mut __comprehension_result_878: Vec<crate::openciv3::world::Tile> = Vec::new();
-            let __comprehension_source_877 = ((&(game).world).tiles.clone());
-            for other in __comprehension_source_877.iter().cloned() {
-                __comprehension_result_878.push(
-                    (if (Some(other.clone()) == tile.clone()) {
+            let mut __comprehension_result_890: Vec<crate::openciv3::world::Tile> = Vec::new();
+            let __comprehension_source_889 = (&(&(game).world).tiles);
+            for other in __comprehension_source_889.iter() {
+                __comprehension_result_890.push(
+                    (if (Some((*other).clone()) == tile.clone()) {
                         cleared.clone()
                     } else {
-                        other.clone()
+                        (*other).clone()
                     }),
                 );
             }
-            __comprehension_result_878
+            __comprehension_result_890
         })
         .iter()
         .cloned()
@@ -292,14 +292,14 @@ pub(crate) fn found_city_state(
         None,
     )?;
     city = (&({
-        let mut __comprehension_result_880: Vec<crate::openciv3::cities::City> = Vec::new();
-        let __comprehension_source_879 = ((game).cities.clone());
-        for candidate in __comprehension_source_879.iter().cloned() {
+        let mut __comprehension_result_892: Vec<crate::openciv3::cities::City> = Vec::new();
+        let __comprehension_source_891 = (&(game).cities);
+        for candidate in __comprehension_source_891.iter() {
             if ((candidate).id == (city).id) {
-                __comprehension_result_880.push(candidate.clone());
+                __comprehension_result_892.push((*candidate).clone());
             }
         }
-        __comprehension_result_880
+        __comprehension_result_892
     }))
         .iter()
         .next()
@@ -312,42 +312,64 @@ pub(crate) fn found_city_state(
         .ok_or("missing dict key")?
         .clone();
     {
-        let __call_881_0 = &game;
-        let __call_881_1 = city.clone();
-        let __call_881_2 = corruption;
-        let __call_881_3 = &None;
-        let __call_881_default_3 = None;
-        let __call_881_default_4 = &None;
+        let __call_893_0 = &game;
+        let __call_893_1 = city.clone();
+        let __call_893_2 = corruption;
+        let __call_893_3 = &None;
+        let __call_893_default_3 = None;
+        let __call_893_default_4 = &None;
         crate::openciv3::citizen_moods::recalculate_moods(
-            __call_881_0,
-            __call_881_1,
-            __call_881_2,
-            __call_881_default_3,
-            __call_881_default_4,
-            __call_881_3,
+            __call_893_0,
+            __call_893_1,
+            __call_893_2,
+            __call_893_default_3,
+            __call_893_default_4,
+            __call_893_3,
         )
     }?;
-    crate::civ3_ai::production_ai::ProductionChoice__apply(
+    city = crate::civ3_ai::production_ai::ProductionChoice__apply(
         &({
-            let __call_882_0 = &game;
-            let __call_882_1 = &city;
-            let __call_882_2 = corruption;
-            let __call_882_3 = rng.clone();
-            let __call_882_4 = &workers;
-            let __call_882_default_5 = None;
-            let __call_882_default_6 = None;
+            let __call_894_0 = &game;
+            let __call_894_1 = &city;
+            let __call_894_2 = corruption;
+            let __call_894_3 = rng.clone();
+            let __call_894_4 = &workers;
+            let __call_894_default_5 = None;
+            let __call_894_default_6 = false;
             crate::civ3_ai::production_ai::choose_production(
-                __call_882_0,
-                __call_882_1,
-                __call_882_2,
-                __call_882_3,
-                __call_882_4,
-                __call_882_default_5,
-                __call_882_default_6,
+                __call_894_0,
+                __call_894_1,
+                __call_894_2,
+                __call_894_3,
+                __call_894_4,
+                __call_894_default_5,
+                __call_894_default_6,
             )
         }?),
-        &city,
+        city.clone(),
     )?;
+    let mut city_index: i64 = (&({
+        let mut __comprehension_result_896: Vec<i64> = Vec::new();
+        let __comprehension_source_895 = (((game).cities.clone())
+            .into_iter()
+            .enumerate()
+            .map(|(__index, __value)| (__index as i64 + 0i64, __value))
+            .collect::<Vec<_>>());
+        for (index, candidate) in __comprehension_source_895.into_iter() {
+            if ((candidate).id == (city).id) {
+                __comprehension_result_896.push(index);
+            }
+        }
+        __comprehension_result_896
+    }))
+        .iter()
+        .next()
+        .cloned()
+        .ok_or("StopIteration")?;
+    {
+        let __index = rt::index(game.cities.len(), city_index)?;
+        game.cities[__index] = city.clone();
+    }
     let (mut game, mut removal): (
         crate::openciv3::game_state::GameState,
         crate::openciv3::unit_lifecycle::RemovalResult,

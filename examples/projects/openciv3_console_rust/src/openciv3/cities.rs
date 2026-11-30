@@ -1,74 +1,74 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct Resident {
-    pub(crate) citizen_type: i64,
-    pub(crate) nationality: i64,
-    pub(crate) city: i64,
-    pub(crate) tile_worked: Option<(i64, i64)>,
-    pub(crate) mood: i64,
+pub struct Resident {
+    pub citizen_type: i64,
+    pub nationality: i64,
+    pub city: i64,
+    pub tile_worked: Option<(i64, i64)>,
+    pub mood: i64,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct CityBuilding {
-    pub(crate) building: i64,
-    pub(crate) built_by: i64,
-    pub(crate) year: i64,
-    pub(crate) total_culture: i64,
+pub struct CityBuilding {
+    pub building: i64,
+    pub built_by: i64,
+    pub year: i64,
+    pub total_culture: i64,
 }
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct City {
-    pub(crate) id: i64,
-    pub(crate) owner: i64,
-    pub(crate) name: String,
-    pub(crate) x: i64,
-    pub(crate) y: i64,
-    pub(crate) capital: bool,
-    pub(crate) walls: bool,
-    pub(crate) level: i64,
-    pub(crate) border_level: i64,
-    pub(crate) auto_name: bool,
-    pub(crate) producing_unit: Option<i64>,
-    pub(crate) residents: Vec<Resident>,
-    pub(crate) buildings: Vec<CityBuilding>,
-    pub(crate) culture: indexmap::IndexMap<i64, i64>,
-    pub(crate) food_stored: i64,
-    pub(crate) shields_stored: i64,
-    pub(crate) pop_rush_unhappiness_turns: i64,
-    pub(crate) disorder: bool,
-    pub(crate) producing_inflow: Option<crate::openciv3::inflows::Inflow>,
-    pub(crate) producing_building: Option<i64>,
+pub struct City {
+    pub id: i64,
+    pub owner: i64,
+    pub name: String,
+    pub x: i64,
+    pub y: i64,
+    pub capital: bool,
+    pub walls: bool,
+    pub level: i64,
+    pub border_level: i64,
+    pub auto_name: bool,
+    pub producing_unit: Option<i64>,
+    pub residents: Vec<Resident>,
+    pub buildings: Vec<CityBuilding>,
+    pub culture: indexmap::IndexMap<i64, i64>,
+    pub food_stored: i64,
+    pub shields_stored: i64,
+    pub pop_rush_unhappiness_turns: i64,
+    pub disorder: bool,
+    pub producing_inflow: Option<crate::openciv3::inflows::Inflow>,
+    pub producing_building: Option<i64>,
 }
 
 // Python: openciv3/cities.py:57
-pub(crate) fn City__select_unit(mut self_: City, mut unit: i64) -> rt::Result<()> {
+pub(crate) fn City__select_unit(mut self_: City, mut unit: i64) -> rt::Result<City> {
     self_.producing_unit = Some(unit);
     self_.producing_building = None;
     self_.producing_inflow = None;
-    Ok(())
+    Ok(self_)
 }
 
-// Python: openciv3/cities.py:62
-pub(crate) fn City__select_building(mut self_: City, mut building: i64) -> rt::Result<()> {
+// Python: openciv3/cities.py:63
+pub(crate) fn City__select_building(mut self_: City, mut building: i64) -> rt::Result<City> {
     self_.producing_unit = None;
     self_.producing_building = Some(building);
     self_.producing_inflow = None;
-    Ok(())
+    Ok(self_)
 }
 
-// Python: openciv3/cities.py:67
+// Python: openciv3/cities.py:69
 pub(crate) fn City__select_inflow(
     mut self_: City,
     inflow: &Option<crate::openciv3::inflows::Inflow>,
-) -> rt::Result<()> {
+) -> rt::Result<City> {
     self_.producing_unit = None;
     self_.producing_building = None;
     self_.producing_inflow = (*inflow).clone();
-    Ok(())
+    Ok(self_)
 }
 
-// Python: openciv3/cities.py:72
+// Python: openciv3/cities.py:75
 pub(crate) fn City__validate_production(
     self_: &City,
     mut unit_count: i64,
@@ -113,12 +113,12 @@ pub(crate) fn City__validate_production(
     Ok(())
 }
 
-// Python: openciv3/cities.py:83
+// Python: openciv3/cities.py:86
 pub(crate) fn City__size(self_: &City) -> rt::Result<i64> {
     Ok(((&(self_).residents).len() as i64))
 }
 
-// Python: openciv3/cities.py:87
+// Python: openciv3/cities.py:90
 pub(crate) fn initialize_cities(
     definition: &crate::openciv3::scenario_model::ScenarioDefinition,
 ) -> rt::Result<Vec<City>> {
@@ -143,19 +143,19 @@ pub(crate) fn initialize_cities(
             .into());
     }
     let mut default_citizen: Option<i64> = {
-        let __find_source_110 = ((rules).citizens.clone())
+        let __find_source_115 = ((rules).citizens.clone())
             .into_iter()
             .enumerate()
             .map(|(__index, __value)| (__index as i64 + 0i64, __value))
             .collect::<Vec<_>>();
-        let mut __find_result_110: Option<i64> = None;
-        for (i, citizen) in __find_source_110.iter().cloned() {
+        let mut __find_result_115: Option<i64> = None;
+        for (i, citizen) in __find_source_115.into_iter() {
             if (citizen).default_citizen {
-                __find_result_110 = Some(i);
+                __find_result_115 = Some(i);
                 break;
             }
         }
-        __find_result_110
+        __find_result_115
     };
     if (default_citizen).is_none() {
         return Err("City initialization needs a default citizen type"
@@ -181,7 +181,7 @@ pub(crate) fn initialize_cities(
     }
     let mut cities: Vec<City> = vec![];
     let mut occupied: std::collections::BTreeSet<(i64, i64)> = std::collections::BTreeSet::new();
-    for mut for_target_104_4 in (((*(world.clone()).as_ref().ok_or("expected a value")?).clone())
+    for mut for_target_107_4 in (((*(world.clone()).as_ref().ok_or("expected a value")?).clone())
         .cities
         .clone())
     .into_iter()
@@ -189,11 +189,11 @@ pub(crate) fn initialize_cities(
     .map(|(__index, __value)| (__index as i64 + 0i64, __value))
     .collect::<Vec<_>>()
     {
-        let (mut index, mut placed): (i64, crate::openciv3::world::PlacedCity) = for_target_104_4;
+        let (mut index, mut placed): (i64, crate::openciv3::world::PlacedCity) = for_target_107_4;
         let mut owner: Option<i64> = crate::openciv3::world::resolve_owner(
             (placed).owner_kind,
             (placed).owner,
-            &((definition).assigned_civilizations.clone()),
+            &(definition).assigned_civilizations,
             ((&(definition).civilizations).len() as i64),
         )?;
         if (owner).is_none() {
@@ -210,7 +210,7 @@ pub(crate) fn initialize_cities(
         }
         let mut tile: Option<crate::openciv3::world::Tile> =
             crate::openciv3::world::WorldMap__tile_at(
-                &((*(world.clone()).as_ref().ok_or("expected a value")?).clone()),
+                (&world).as_ref().ok_or("expected a value")?,
                 (placed).x,
                 (placed).y,
             )?;
@@ -264,10 +264,10 @@ pub(crate) fn initialize_cities(
             .into());
         }
         if ({
-            let mut __comprehension_result_112: Vec<bool> = Vec::new();
-            let __comprehension_source_111 = ((placed).buildings.clone());
-            for building in __comprehension_source_111.iter().cloned() {
-                __comprehension_result_112.push(
+            let mut __comprehension_result_117: Vec<bool> = Vec::new();
+            let __comprehension_source_116 = (&(placed).buildings);
+            for building in __comprehension_source_116.iter().copied() {
+                __comprehension_result_117.push(
                     !({
                         let __compare_0 = 0i64;
                         let __compare_1 = building;
@@ -280,7 +280,7 @@ pub(crate) fn initialize_cities(
                     }),
                 );
             }
-            __comprehension_result_112
+            __comprehension_result_117
         })
         .into_iter()
         .any(|__value| __value)
@@ -313,10 +313,10 @@ pub(crate) fn initialize_cities(
                 None
             }),
             residents: {
-                let mut __comprehension_result_114: Vec<Resident> = Vec::new();
-                let __comprehension_source_113 = ((0i64..(placed).size).collect::<Vec<i64>>());
-                for _ in __comprehension_source_113.iter().cloned() {
-                    __comprehension_result_114.push(Resident {
+                let mut __comprehension_result_119: Vec<Resident> = Vec::new();
+                let __comprehension_source_118 = ((0i64..(placed).size).collect::<Vec<i64>>());
+                for _ in __comprehension_source_118.into_iter() {
+                    __comprehension_result_119.push(Resident {
                         citizen_type: (*(default_citizen.clone())
                             .as_ref()
                             .ok_or("expected a value")?)
@@ -327,20 +327,20 @@ pub(crate) fn initialize_cities(
                         mood: 0i64,
                     });
                 }
-                __comprehension_result_114
+                __comprehension_result_119
             },
             buildings: {
-                let mut __comprehension_result_116: Vec<CityBuilding> = Vec::new();
-                let __comprehension_source_115 = ((placed).buildings.clone());
-                for building in __comprehension_source_115.iter().cloned() {
-                    __comprehension_result_116.push(CityBuilding {
+                let mut __comprehension_result_121: Vec<CityBuilding> = Vec::new();
+                let __comprehension_source_120 = (&(placed).buildings);
+                for building in __comprehension_source_120.iter().copied() {
+                    __comprehension_result_121.push(CityBuilding {
                         building: building,
                         built_by: (*(owner.clone()).as_ref().ok_or("expected a value")?).clone(),
                         year: 0i64,
                         total_culture: 0i64,
                     });
                 }
-                __comprehension_result_116
+                __comprehension_result_121
             },
             culture: [(
                 (*(owner.clone()).as_ref().ok_or("expected a value")?).clone(),
@@ -362,18 +362,18 @@ pub(crate) fn initialize_cities(
     Ok(cities)
 }
 
-// Python: openciv3/cities.py:131
+// Python: openciv3/cities.py:134
 pub(crate) fn built_great_wonders(
     cities: &[City],
     definition: &crate::openciv3::scenario_model::ScenarioDefinition,
 ) -> rt::Result<std::collections::BTreeSet<i64>> {
     Ok({
-        let mut __comprehension_result_119: std::collections::BTreeSet<i64> =
+        let mut __comprehension_result_124: std::collections::BTreeSet<i64> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_117 = (cities.to_vec());
-        for city in __comprehension_source_117.iter().cloned() {
-            let __comprehension_source_118 = ((city).buildings.clone());
-            for constructed in __comprehension_source_118.iter().cloned() {
+        let __comprehension_source_122 = (cities);
+        for city in __comprehension_source_122.iter() {
+            let __comprehension_source_123 = (&(city).buildings);
+            for constructed in __comprehension_source_123.iter() {
                 if ((({
                     let __source = &(&(definition).rules).buildings;
                     let __key = (constructed).building;
@@ -383,10 +383,10 @@ pub(crate) fn built_great_wonders(
                     & 268435456i64)
                     != 0i64)
                 {
-                    __comprehension_result_119.insert((constructed).building);
+                    __comprehension_result_124.insert((constructed).building);
                 }
             }
         }
-        __comprehension_result_119
+        __comprehension_result_124
     })
 }

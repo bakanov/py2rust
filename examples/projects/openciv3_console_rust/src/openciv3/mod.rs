@@ -139,92 +139,92 @@ pub(crate) mod yields;
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
-pub(crate) enum world_biomes__Temperature {
+pub enum world_biomes__Temperature {
     COOL,
     TEMPERATE,
     WARM,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
-pub(crate) enum world_shape__Landform {
+pub enum world_shape__Landform {
     ARCHIPELAGO,
     CONTINENTS,
     PANGAEA,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct new_game__PlayerSelection {
-    pub(crate) civilization: String,
-    pub(crate) difficulty: String,
-    pub(crate) opponents: Vec<String>,
-    pub(crate) victory_flags: Option<i64>,
+pub struct new_game__PlayerSelection {
+    pub civilization: String,
+    pub difficulty: String,
+    pub opponents: Vec<String>,
+    pub victory_flags: Option<i64>,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct world_resources__ResourceTerrain {
-    pub(crate) possible_resources: Vec<i64>,
+pub struct world_resources__ResourceTerrain {
+    pub possible_resources: Vec<i64>,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct world_starts__StartTerrain {
-    pub(crate) allow_cities: bool,
+pub struct world_starts__StartTerrain {
+    pub allow_cities: bool,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct world_starts__StartLocations {
-    pub(crate) points: Vec<(i64, i64)>,
-    pub(crate) requested: i64,
+pub struct world_starts__StartLocations {
+    pub points: Vec<(i64, i64)>,
+    pub requested: i64,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct world_generation__WorldSettings {
-    pub(crate) size: crate::openciv3::world_size::WorldSize,
-    pub(crate) seed: i64,
-    pub(crate) landform: world_shape__Landform,
-    pub(crate) ocean_percent: i64,
-    pub(crate) age: i64,
-    pub(crate) climate: crate::openciv3::world_vegetation::Climate,
-    pub(crate) temperature: world_biomes__Temperature,
-    pub(crate) barbarian_activity: i64,
-    pub(crate) workable_rank: Option<i64>,
-    pub(crate) camp_rank: Option<i64>,
-    pub(crate) max_shape_attempts: i64,
+pub struct world_generation__WorldSettings {
+    pub size: crate::openciv3::world_size::WorldSize,
+    pub seed: i64,
+    pub landform: world_shape__Landform,
+    pub ocean_percent: i64,
+    pub age: i64,
+    pub climate: crate::openciv3::world_vegetation::Climate,
+    pub temperature: world_biomes__Temperature,
+    pub barbarian_activity: i64,
+    pub workable_rank: Option<i64>,
+    pub camp_rank: Option<i64>,
+    pub max_shape_attempts: i64,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct world_generation__GeneratedWorld {
-    pub(crate) world: crate::openciv3::world::WorldMap,
-    pub(crate) shape_attempts: i64,
-    pub(crate) shape_accepted: bool,
-    pub(crate) requested_starts: i64,
+pub struct world_generation__GeneratedWorld {
+    pub world: crate::openciv3::world::WorldMap,
+    pub shape_attempts: i64,
+    pub shape_accepted: bool,
+    pub requested_starts: i64,
 }
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct world_rivers___RiverGrowth {
-    pub(crate) world: crate::openciv3::world::WorldMap,
-    pub(crate) random: crate::strategy::random::MapRandom,
-    pub(crate) heights: crate::strategy::height_map::HeightMap,
-    pub(crate) flags: Vec<i64>,
+pub struct world_rivers___RiverGrowth {
+    pub world: crate::openciv3::world::WorldMap,
+    pub random: crate::strategy::random::MapRandom,
+    pub heights: crate::strategy::height_map::HeightMap,
+    pub flags: Vec<i64>,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct world_shape__ShapeResult {
-    pub(crate) world: crate::openciv3::world::WorldMap,
-    pub(crate) attempts: i64,
-    pub(crate) accepted: bool,
+pub struct world_shape__ShapeResult {
+    pub world: crate::openciv3::world::WorldMap,
+    pub attempts: i64,
+    pub accepted: bool,
 }
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct world_resources___Placement {
-    pub(crate) world: crate::openciv3::world::WorldMap,
-    pub(crate) resources: Vec<crate::openciv3::rules::Resource>,
-    pub(crate) terrains: Vec<world_resources__ResourceTerrain>,
-    pub(crate) workable_rank: i64,
-    pub(crate) allowed: Vec<std::collections::BTreeSet<i64>>,
-    pub(crate) random: crate::strategy::random::MapRandom,
-    pub(crate) placed: Vec<i64>,
-    pub(crate) continent_sizes: indexmap::IndexMap<i64, i64>,
-    pub(crate) order: Vec<i64>,
+pub struct world_resources___Placement {
+    pub world: crate::openciv3::world::WorldMap,
+    pub resources: Vec<crate::openciv3::rules::Resource>,
+    pub terrains: Vec<world_resources__ResourceTerrain>,
+    pub workable_rank: i64,
+    pub allowed: Vec<std::collections::BTreeSet<i64>>,
+    pub random: crate::strategy::random::MapRandom,
+    pub placed: Vec<i64>,
+    pub continent_sizes: indexmap::IndexMap<i64, i64>,
+    pub order: Vec<i64>,
 }
 
 // Python: openciv3/new_game.py:21
@@ -234,33 +234,33 @@ pub(crate) fn new_game__select_civilizations(
     mut seed: i64,
 ) -> rt::Result<Vec<i64>> {
     let mut by_name: indexmap::IndexMap<String, i64> = {
-        let mut __comprehension_result_1299: indexmap::IndexMap<String, i64> =
+        let mut __comprehension_result_1337: indexmap::IndexMap<String, i64> =
             indexmap::IndexMap::new();
-        let __comprehension_source_1298 = ((definition).civilizations.clone());
-        for c in __comprehension_source_1298.iter().cloned() {
-            if (!(crate::openciv3::scenario_model::Civilization__is_barbarian(&c)?) && {
+        let __comprehension_source_1336 = (&(definition).civilizations);
+        for c in __comprehension_source_1336.iter() {
+            if (!(crate::openciv3::scenario_model::Civilization__is_barbarian(c)?) && {
                 let __needle = (c).index;
                 let __container = &(&(definition).options).allowed_civilizations;
                 __container.contains(&__needle)
             }) {
                 {
                     let (__key, __value) = ((c).name.clone(), (c).index);
-                    __comprehension_result_1299.insert(__key, __value);
+                    __comprehension_result_1337.insert(__key, __value);
                 }
             }
         }
-        __comprehension_result_1299
+        __comprehension_result_1337
     };
     if ({
         let __needle = (selection).civilization.clone();
         let __container = &({
-            let mut __comprehension_result_1301: std::collections::BTreeSet<String> =
+            let mut __comprehension_result_1339: std::collections::BTreeSet<String> =
                 std::collections::BTreeSet::new();
-            let __comprehension_source_1300 = ((definition).playable.clone());
-            for c in __comprehension_source_1300.iter().cloned() {
-                __comprehension_result_1301.insert((c).name.clone());
+            let __comprehension_source_1338 = (&(definition).playable);
+            for c in __comprehension_source_1338.iter() {
+                __comprehension_result_1339.insert((c).name.clone());
             }
-            __comprehension_result_1301
+            __comprehension_result_1339
         });
         !__container.contains(&__needle)
     } || {
@@ -273,27 +273,27 @@ pub(crate) fn new_game__select_civilizations(
     if {
         let __needle = (selection).difficulty.clone();
         let __container = &({
-            let mut __comprehension_result_1303: std::collections::BTreeSet<String> =
+            let mut __comprehension_result_1341: std::collections::BTreeSet<String> =
                 std::collections::BTreeSet::new();
-            let __comprehension_source_1302 = ((definition).difficulties.clone());
-            for d in __comprehension_source_1302.iter().cloned() {
-                __comprehension_result_1303.insert((d).name.clone());
+            let __comprehension_source_1340 = (&(definition).difficulties);
+            for d in __comprehension_source_1340.iter() {
+                __comprehension_result_1341.insert((d).name.clone());
             }
-            __comprehension_result_1303
+            __comprehension_result_1341
         });
         !__container.contains(&__needle)
     } {
         return Err("Unknown difficulty".to_string().into());
     }
     let mut active: Vec<String> = {
-        let mut __comprehension_result_1305: Vec<String> = Vec::new();
-        let __comprehension_source_1304 = ((selection).opponents.clone());
-        for name in __comprehension_source_1304.iter().cloned() {
-            if (name.as_str() != "NONE") {
-                __comprehension_result_1305.push(name.clone());
+        let mut __comprehension_result_1343: Vec<String> = Vec::new();
+        let __comprehension_source_1342 = (&(selection).opponents);
+        for name in __comprehension_source_1342.iter() {
+            if (name != "NONE") {
+                __comprehension_result_1343.push(name.to_owned());
             }
         }
-        __comprehension_result_1305
+        __comprehension_result_1343
     };
     if (((active).len() as i64)
         .checked_add(1i64)
@@ -501,33 +501,33 @@ pub(crate) fn new_game__initialize_generated_game(
         );
     }
     let mut government: i64 = {
-        let __find_source_1306 = ((rules).governments.clone())
+        let __find_source_1344 = ((rules).governments.clone())
             .into_iter()
             .enumerate()
             .map(|(__index, __value)| (__index as i64 + 0i64, __value))
             .collect::<Vec<_>>();
-        let mut __find_result_1306: i64 = 0i64;
-        for (i, g) in __find_source_1306.iter().cloned() {
+        let mut __find_result_1344: i64 = 0i64;
+        for (i, g) in __find_source_1344.into_iter() {
             if (g).default_type {
-                __find_result_1306 = i;
+                __find_result_1344 = i;
                 break;
             }
         }
-        __find_result_1306
+        __find_result_1344
     };
     let mut difficulty: i64 = (&({
-        let mut __comprehension_result_1308: Vec<i64> = Vec::new();
-        let __comprehension_source_1307 = (((definition).difficulties.clone())
+        let mut __comprehension_result_1346: Vec<i64> = Vec::new();
+        let __comprehension_source_1345 = (((definition).difficulties.clone())
             .into_iter()
             .enumerate()
             .map(|(__index, __value)| (__index as i64 + 0i64, __value))
             .collect::<Vec<_>>());
-        for (i, d) in __comprehension_source_1307.iter().cloned() {
+        for (i, d) in __comprehension_source_1345.into_iter() {
             if (AsRef::<str>::as_ref(&(d).name) == AsRef::<str>::as_ref(&(selection).difficulty)) {
-                __comprehension_result_1308.push(i);
+                __comprehension_result_1346.push(i);
             }
         }
-        __comprehension_result_1308
+        __comprehension_result_1346
     }))
         .iter()
         .next()
@@ -571,23 +571,23 @@ pub(crate) fn new_game__initialize_generated_game(
             };
         }
         prototypes = {
-            let mut __comprehension_result_1310: Vec<i64> = Vec::new();
-            let __comprehension_source_1309 = (prototypes.clone());
-            for p in __comprehension_source_1309.iter().cloned() {
+            let mut __comprehension_result_1348: Vec<i64> = Vec::new();
+            let __comprehension_source_1347 = (&prototypes);
+            for p in __comprehension_source_1347.iter().copied() {
                 if (p >= 0i64) {
-                    __comprehension_result_1310.push(p);
+                    __comprehension_result_1348.push(p);
                 }
             }
-            __comprehension_result_1310
+            __comprehension_result_1348
         };
         if (!(((prototypes).len() as i64) != 0i64)
             || ({
-                let mut __comprehension_result_1312: Vec<bool> = Vec::new();
-                let __comprehension_source_1311 = (prototypes.clone());
-                for p in __comprehension_source_1311.iter().cloned() {
-                    __comprehension_result_1312.push((p >= ((&(rules).units).len() as i64)));
+                let mut __comprehension_result_1350: Vec<bool> = Vec::new();
+                let __comprehension_source_1349 = (&prototypes);
+                for p in __comprehension_source_1349.iter().copied() {
+                    __comprehension_result_1350.push((p >= ((&(rules).units).len() as i64)));
                 }
-                __comprehension_result_1312
+                __comprehension_result_1350
             })
             .into_iter()
             .any(|__value| __value))
@@ -602,12 +602,12 @@ pub(crate) fn new_game__initialize_generated_game(
                 human_allowed: true,
                 name: String::new(),
                 starting_units: ({
-                    let mut __comprehension_result_1314: Vec<(i64, i64)> = Vec::new();
-                    let __comprehension_source_1313 = (prototypes.clone());
-                    for p in __comprehension_source_1313.iter().cloned() {
-                        __comprehension_result_1314.push((1i64, p));
+                    let mut __comprehension_result_1352: Vec<(i64, i64)> = Vec::new();
+                    let __comprehension_source_1351 = (&prototypes);
+                    for p in __comprehension_source_1351.iter().copied() {
+                        __comprehension_result_1352.push((1i64, p));
                     }
-                    __comprehension_result_1314
+                    __comprehension_result_1352
                 })
                 .iter()
                 .cloned()
@@ -626,9 +626,9 @@ pub(crate) fn new_game__initialize_generated_game(
         };
     }
     let mut starts: Vec<crate::openciv3::world::StartingLocation> = ({
-        let mut __comprehension_result_1316: Vec<crate::openciv3::world::StartingLocation> =
+        let mut __comprehension_result_1354: Vec<crate::openciv3::world::StartingLocation> =
             Vec::new();
-        let __comprehension_source_1315 = ({
+        let __comprehension_source_1353 = ({
             let __left = selected.clone();
             let __right = (world).starts.clone();
             if false && __left.len() != __right.len() {
@@ -643,15 +643,15 @@ pub(crate) fn new_game__initialize_generated_game(
             }
             __result
         });
-        for (civilization, start) in __comprehension_source_1315.iter().cloned() {
-            __comprehension_result_1316.push(crate::openciv3::world::StartingLocation {
+        for (civilization, start) in __comprehension_source_1353.into_iter() {
+            __comprehension_result_1354.push(crate::openciv3::world::StartingLocation {
                 owner_kind: 2i64,
                 owner: civilization,
                 x: (start).x,
                 y: (start).y,
             });
         }
-        __comprehension_result_1316
+        __comprehension_result_1354
     })
     .iter()
     .cloned()
@@ -733,21 +733,21 @@ pub(crate) fn new_game__mark_victory_starts(
         return Ok((*world).clone());
     }
     let mut starts: std::collections::BTreeSet<(i64, i64)> = {
-        let mut __comprehension_result_1318: std::collections::BTreeSet<(i64, i64)> =
+        let mut __comprehension_result_1356: std::collections::BTreeSet<(i64, i64)> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_1317 = ((world).starts.clone());
-        for start in __comprehension_source_1317.iter().cloned() {
-            __comprehension_result_1318.insert(((start).x, (start).y));
+        let __comprehension_source_1355 = (&(world).starts);
+        for start in __comprehension_source_1355.iter() {
+            __comprehension_result_1356.insert(((start).x, (start).y));
         }
-        __comprehension_result_1318
+        __comprehension_result_1356
     };
     Ok({
         let mut __replacement = ((*world).clone()).clone();
         __replacement.tiles = ({
-            let mut __comprehension_result_1320: Vec<crate::openciv3::world::Tile> = Vec::new();
-            let __comprehension_source_1319 = ((world).tiles.clone());
-            for tile in __comprehension_source_1319.iter().cloned() {
-                __comprehension_result_1320.push(
+            let mut __comprehension_result_1358: Vec<crate::openciv3::world::Tile> = Vec::new();
+            let __comprehension_source_1357 = ((world).tiles.clone());
+            for tile in __comprehension_source_1357.into_iter() {
+                __comprehension_result_1358.push(
                     (if {
                         let __needle = ((tile).x, (tile).y);
                         let __container = &starts;
@@ -763,7 +763,7 @@ pub(crate) fn new_game__mark_victory_starts(
                     }),
                 );
             }
-            __comprehension_result_1320
+            __comprehension_result_1358
         })
         .iter()
         .cloned()
@@ -836,19 +836,19 @@ pub(crate) fn new_game__generate_scenario_map(
             let mut __seen = std::collections::BTreeSet::new();
             let mut __result: Vec<i64> = Vec::new();
             for __item in ({
-                let mut __comprehension_result_1322: Vec<i64> = Vec::new();
-                let __comprehension_source_1321 = ((definition).assigned_civilizations.clone());
-                for civ in __comprehension_source_1321.iter().cloned() {
+                let mut __comprehension_result_1360: Vec<i64> = Vec::new();
+                let __comprehension_source_1359 = (&(definition).assigned_civilizations);
+                for civ in __comprehension_source_1359.iter().copied() {
                     if ({
                         let __needle = civ;
                         let __container = &allowed;
                         __container.contains(&__needle)
                     } && (civ > 0i64))
                     {
-                        __comprehension_result_1322.push(civ);
+                        __comprehension_result_1360.push(civ);
                     }
                 }
-                __comprehension_result_1322
+                __comprehension_result_1360
             })
             .into_iter()
             {
@@ -863,18 +863,18 @@ pub(crate) fn new_game__generate_scenario_map(
         .collect::<Vec<_>>();
     } else {
         let mut opponents: Vec<String> = ({
-            let mut __comprehension_result_1326: Vec<String> = Vec::new();
-            let __comprehension_source_1325 = ((0i64..(0i64).max(
+            let mut __comprehension_result_1364: Vec<String> = Vec::new();
+            let __comprehension_source_1363 = ((0i64..(0i64).max(
                 ((((*(size.clone()).as_ref().ok_or("expected a value")?).clone())
                     .civilization_count)
                     .min(
                         ({
-                            let mut __comprehension_result_1324: Vec<bool> = Vec::new();
-                            let __comprehension_source_1323 = (allowed.clone());
-                            for civ in __comprehension_source_1323.iter().cloned() {
-                                __comprehension_result_1324.push((civ > 0i64));
+                            let mut __comprehension_result_1362: Vec<bool> = Vec::new();
+                            let __comprehension_source_1361 = (&allowed);
+                            for civ in __comprehension_source_1361.iter().copied() {
+                                __comprehension_result_1362.push((civ > 0i64));
                             }
-                            __comprehension_result_1324
+                            __comprehension_result_1362
                         })
                         .into_iter()
                         .map(|value| value as i64)
@@ -884,10 +884,10 @@ pub(crate) fn new_game__generate_scenario_map(
                 .ok_or("integer overflow")?,
             ))
                 .collect::<Vec<i64>>());
-            for _ in __comprehension_source_1325.iter().cloned() {
-                __comprehension_result_1326.push("Random".to_string());
+            for _ in __comprehension_source_1363.into_iter() {
+                __comprehension_result_1364.push("Random".to_string());
             }
-            __comprehension_result_1326
+            __comprehension_result_1364
         })
         .iter()
         .cloned()
@@ -914,7 +914,7 @@ pub(crate) fn new_game__generate_scenario_map(
     let mut settings: world_generation__WorldSettings =
         (if (((characteristics).len() as i64) > 0i64) {
             world_generation__WorldSettings__from_biq(
-                &((*(size.clone()).as_ref().ok_or("expected a value")?).clone()),
+                (&size).as_ref().ok_or("expected a value")?,
                 (definition).seed,
                 &(crate::openciv3::binary::Record {
                     data: rt::at(&characteristics, 0i64)?,
@@ -947,9 +947,9 @@ pub(crate) fn new_game__generate_scenario_map(
         );
     }
     let mut starts: Vec<crate::openciv3::world::StartingLocation> = ({
-        let mut __comprehension_result_1328: Vec<crate::openciv3::world::StartingLocation> =
+        let mut __comprehension_result_1366: Vec<crate::openciv3::world::StartingLocation> =
             Vec::new();
-        let __comprehension_source_1327 = ({
+        let __comprehension_source_1365 = ({
             let __left = participants.clone();
             let __right = (&(generated).world).starts.clone();
             if false && __left.len() != __right.len() {
@@ -964,15 +964,15 @@ pub(crate) fn new_game__generate_scenario_map(
             }
             __result
         });
-        for (civ, start) in __comprehension_source_1327.iter().cloned() {
-            __comprehension_result_1328.push(crate::openciv3::world::StartingLocation {
+        for (civ, start) in __comprehension_source_1365.into_iter() {
+            __comprehension_result_1366.push(crate::openciv3::world::StartingLocation {
                 owner_kind: 2i64,
                 owner: civ,
                 x: (start).x,
                 y: (start).y,
             });
         }
-        __comprehension_result_1328
+        __comprehension_result_1366
     })
     .iter()
     .cloned()
@@ -983,18 +983,18 @@ pub(crate) fn new_game__generate_scenario_map(
         __replacement
     };
     let mut selected: Vec<i64> = ({
-        let mut __comprehension_result_1330: Vec<i64> = Vec::new();
-        let __comprehension_source_1329 = (allowed.clone());
-        for civ in __comprehension_source_1329.iter().cloned() {
+        let mut __comprehension_result_1368: Vec<i64> = Vec::new();
+        let __comprehension_source_1367 = (&allowed);
+        for civ in __comprehension_source_1367.iter().copied() {
             if {
                 let __needle = civ;
                 let __container = &participants;
                 __container.contains(&__needle)
             } {
-                __comprehension_result_1330.push(civ);
+                __comprehension_result_1368.push(civ);
             }
         }
-        __comprehension_result_1330
+        __comprehension_result_1368
     })
     .iter()
     .cloned()
@@ -1022,13 +1022,13 @@ pub(crate) fn new_game__generate_scenario_map(
         __replacement.allowed_civilizations = selected.clone();
         __replacement.alliance_ids = (if (((alliances).len() as i64) != 0i64) {
             ({
-                let mut __comprehension_result_1332: Vec<i64> = Vec::new();
-                let __comprehension_source_1331 = (selected.clone());
-                for civ in __comprehension_source_1331.iter().cloned() {
-                    __comprehension_result_1332
+                let mut __comprehension_result_1370: Vec<i64> = Vec::new();
+                let __comprehension_source_1369 = (&selected);
+                for civ in __comprehension_source_1369.iter().copied() {
+                    __comprehension_result_1370
                         .push((alliances).get(&(civ)).ok_or("missing dict key")?.clone());
                 }
-                __comprehension_result_1332
+                __comprehension_result_1370
             })
             .iter()
             .cloned()
@@ -1084,8 +1084,8 @@ pub(crate) fn world_generation__WorldSettings__from_biq(
         i64,
     ) = {
         let __tuple_values = {
-            let mut __comprehension_result_1334: Vec<i64> = Vec::new();
-            let __comprehension_source_1333 = ({
+            let mut __comprehension_result_1372: Vec<i64> = Vec::new();
+            let __comprehension_source_1371 = ({
                 let __tuple_value = &((8i64, 24i64, 32i64, 40i64, 48i64));
                 vec![
                     __tuple_value.0.clone(),
@@ -1095,11 +1095,11 @@ pub(crate) fn world_generation__WorldSettings__from_biq(
                     __tuple_value.4.clone(),
                 ]
             });
-            for offset in __comprehension_source_1333.iter().cloned() {
-                __comprehension_result_1334
+            for offset in __comprehension_source_1371.into_iter() {
+                __comprehension_result_1372
                     .push(crate::openciv3::binary::Record__integer(record, offset)?);
             }
-            __comprehension_result_1334
+            __comprehension_result_1372
         };
         if __tuple_values.len() != 5 {
             return Err("tuple length mismatch".into());
@@ -1350,17 +1350,17 @@ pub(crate) fn world_generation__generate_terrain(
     mut flood_plains: bool,
 ) -> rt::Result<world_shape__ShapeResult> {
     let mut shape: world_shape__ShapeResult = {
-        let __call_1335_0 = &(settings).size;
-        let __call_1335_1 = crate::strategy::random::seed32((settings).seed)?;
-        let __call_1335_2 = (settings).landform.clone();
-        let __call_1335_3 = (settings).ocean_percent;
-        let __call_1335_4 = (settings).max_shape_attempts;
+        let __call_1373_0 = &(settings).size;
+        let __call_1373_1 = crate::strategy::random::seed32((settings).seed)?;
+        let __call_1373_2 = (settings).landform.clone();
+        let __call_1373_3 = (settings).ocean_percent;
+        let __call_1373_4 = (settings).max_shape_attempts;
         world_shape__generate_shape(
-            __call_1335_0,
-            __call_1335_1,
-            __call_1335_2,
-            __call_1335_3,
-            __call_1335_4,
+            __call_1373_0,
+            __call_1373_1,
+            __call_1373_2,
+            __call_1373_3,
+            __call_1373_4,
         )
     }?;
     let mut world: crate::openciv3::world::WorldMap =
@@ -1430,19 +1430,19 @@ pub(crate) fn world_generation__generate_world(
         );
     }
     let mut government: i64 = {
-        let __find_source_1336 = ((rules).governments.clone())
+        let __find_source_1374 = ((rules).governments.clone())
             .into_iter()
             .enumerate()
             .map(|(__index, __value)| (__index as i64 + 0i64, __value))
             .collect::<Vec<_>>();
-        let mut __find_result_1336: i64 = 0i64;
-        for (i, g) in __find_source_1336.iter().cloned() {
+        let mut __find_result_1374: i64 = 0i64;
+        for (i, g) in __find_source_1374.into_iter() {
             if (g).default_type {
-                __find_result_1336 = i;
+                __find_result_1374 = i;
                 break;
             }
         }
-        __find_result_1336
+        __find_result_1374
     };
     let mut neutral: crate::openciv3::players::Player = crate::openciv3::players::Player {
         civilization: 0i64,
@@ -1541,10 +1541,10 @@ pub(crate) fn world_generation__generate_world(
             std::collections::BTreeSet<i64>,
         ) = {
             let __tuple_values = {
-                let mut __comprehension_result_1338: Vec<std::collections::BTreeSet<i64>> =
+                let mut __comprehension_result_1376: Vec<std::collections::BTreeSet<i64>> =
                     Vec::new();
                 let mut allowed: Option<std::collections::BTreeSet<i64>>;
-                let __comprehension_source_1337 = ({
+                let __comprehension_source_1375 = ({
                     let __tuple_value = &((
                         (7i64, (defaults).forest.clone()),
                         (8i64, (defaults).jungle.clone()),
@@ -1556,8 +1556,8 @@ pub(crate) fn world_generation__generate_world(
                         __tuple_value.2.clone(),
                     ]
                 });
-                for (index, default) in __comprehension_source_1337.iter().cloned() {
-                    __comprehension_result_1338.push(
+                for (index, default) in __comprehension_source_1375.into_iter() {
+                    __comprehension_result_1376.push(
                         (if ({
                             allowed = ({
                                 let __source = &(rules).terrains;
@@ -1576,7 +1576,7 @@ pub(crate) fn world_generation__generate_world(
                         }),
                     );
                 }
-                __comprehension_result_1338
+                __comprehension_result_1376
             };
             if __tuple_values.len() != 3 {
                 return Err("tuple length mismatch".into());
@@ -1595,59 +1595,59 @@ pub(crate) fn world_generation__generate_world(
     }
     let mut shape: world_shape__ShapeResult = world_generation__generate_terrain(
         settings,
-        &((*(vegetation).as_ref().ok_or("expected a value")?).clone()),
+        (&vegetation).as_ref().ok_or("expected a value")?,
         true,
     )?;
     let mut world: crate::openciv3::world::WorldMap = {
-        let __call_1339_0 = &(shape).world;
-        let __call_1339_1 = &((rules).resources.clone());
-        let __call_1339_2 = &(((rules).terrains.clone())
-            .into_iter()
+        let __call_1377_0 = &(shape).world;
+        let __call_1377_1 = &((rules).resources.clone());
+        let __call_1377_2 = &((&(rules).terrains)
+            .iter()
             .map(|__item| world_resources__ResourceTerrain {
                 possible_resources: __item.possible_resources.clone(),
             })
             .collect::<Vec<_>>());
-        let __call_1339_3 = workable_rank;
-        world_resources__add_resources(__call_1339_0, __call_1339_1, __call_1339_2, __call_1339_3)
+        let __call_1377_3 = workable_rank;
+        world_resources__add_resources(__call_1377_0, __call_1377_1, __call_1377_2, __call_1377_3)
     }?;
     world = world_extras__add_bonus_grassland(&world)?;
 
     let mut starts: world_starts__StartLocations = {
-        let __call_1340_0 = &world;
-        let __call_1340_1 = &((rules).resources.clone());
-        let __call_1340_2 = &(((rules).terrains.clone())
-            .into_iter()
+        let __call_1378_0 = &world;
+        let __call_1378_1 = &((rules).resources.clone());
+        let __call_1378_2 = &((&(rules).terrains)
+            .iter()
             .map(|__item| world_starts__StartTerrain {
-                allow_cities: __item.allow_cities.clone(),
+                allow_cities: __item.allow_cities,
             })
             .collect::<Vec<_>>());
-        let __call_1340_3 = |__arg0| {
+        let __call_1378_3 = |__arg0| {
             world_generation__generate_world__neutral_yield(neutral.clone(), rules.clone(), __arg0)
         };
-        let __call_1340_4 = workable_rank;
+        let __call_1378_4 = workable_rank;
         world_starts__choose_starts(
-            __call_1340_0,
-            __call_1340_1,
-            __call_1340_2,
-            __call_1340_3,
-            __call_1340_4,
+            __call_1378_0,
+            __call_1378_1,
+            __call_1378_2,
+            __call_1378_3,
+            __call_1378_4,
         )
     }?;
     world = {
         let mut __replacement = (world).clone();
         __replacement.starts = ({
-            let mut __comprehension_result_1342: Vec<crate::openciv3::world::StartingLocation> =
+            let mut __comprehension_result_1380: Vec<crate::openciv3::world::StartingLocation> =
                 Vec::new();
-            let __comprehension_source_1341 = ((starts).points.clone());
-            for (x, y) in __comprehension_source_1341.iter().cloned() {
-                __comprehension_result_1342.push(crate::openciv3::world::StartingLocation {
+            let __comprehension_source_1379 = (&(starts).points);
+            for (x, y) in __comprehension_source_1379.iter() {
+                __comprehension_result_1380.push(crate::openciv3::world::StartingLocation {
                     owner_kind: 0i64,
                     owner: (1i64).checked_neg().ok_or("integer overflow")?,
-                    x: x,
-                    y: y,
+                    x: (*x).clone(),
+                    y: (*y).clone(),
                 });
             }
-            __comprehension_result_1342
+            __comprehension_result_1380
         })
         .iter()
         .cloned()
@@ -1655,17 +1655,17 @@ pub(crate) fn world_generation__generate_world(
         __replacement
     };
     world = {
-        let __call_1343_0 = &world;
-        let __call_1343_1 = &((rules).resources.clone());
-        let __call_1343_2 = (settings).barbarian_activity;
-        let __call_1343_3 = &((starts).points.clone());
-        let __call_1343_4 = (*(camp_rank).as_ref().ok_or("expected a value")?).clone();
+        let __call_1381_0 = &world;
+        let __call_1381_1 = &((rules).resources.clone());
+        let __call_1381_2 = (settings).barbarian_activity;
+        let __call_1381_3 = &((starts).points.clone());
+        let __call_1381_4 = (*(camp_rank).as_ref().ok_or("expected a value")?).clone();
         world_extras__add_barbarian_camps(
-            __call_1343_0,
-            __call_1343_1,
-            __call_1343_2,
-            __call_1343_3,
-            __call_1343_4,
+            __call_1381_0,
+            __call_1381_1,
+            __call_1381_2,
+            __call_1381_3,
+            __call_1381_4,
         )
     }?;
     world = world_textures__assign_textures(&world)?;
@@ -1716,47 +1716,15 @@ pub(crate) fn world_biomes__split_regions(
         .iter()
         .cloned()
         .collect::<Vec<_>>();
-    {
-        let mut __random = random.clone();
-        for __index in 0..order.len().saturating_sub(1) {
-            __random._index = if __random._index < 55 {
-                __random._index + 1
-            } else {
-                1
-            };
-            __random._other = if __random._other < 55 {
-                __random._other + 1
-            } else {
-                1
-            };
-            let __sample_index = __random._index as usize;
-            let mut __value = (__random._values[__sample_index]
-                - __random._values[__random._other as usize]
-                + 2147483648i64)
-                .rem_euclid(4294967296i64)
-                - 2147483648i64;
-            if __value == 2147483647i64 {
-                __value -= 1;
-            }
-            if __value < 0 {
-                __value += 2147483647i64;
-            }
-            __random._values[__sample_index] = __value;
-            let __other = __index
-                + ((__value as f64) * (1.0 / 2147483647.0) * ((order.len() - __index) as f64))
-                    as usize;
-            order.swap(__index, __other);
-        }
-        ()
-    };
+    order = crate::strategy::random::shuffled_indices(&mut random, order)?;
     let mut regions: Vec<i64> = (vec![(1i64).checked_neg().ok_or("integer overflow")?])
         .repeat(std::cmp::max(((&(world).tiles).len() as i64), 0) as usize);
     let mut eligible: Vec<bool> = {
-        let mut __comprehension_result_1345: Vec<bool> = Vec::new();
-        let __comprehension_source_1344 = ((world).tiles.clone());
-        for t in __comprehension_source_1344.iter().cloned() {
-            __comprehension_result_1345.push(
-                (!(crate::openciv3::hydrology::is_water(&t)?) && {
+        let mut __comprehension_result_1383: Vec<bool> = Vec::new();
+        let __comprehension_source_1382 = (&(world).tiles);
+        for t in __comprehension_source_1382.iter() {
+            __comprehension_result_1383.push(
+                (!(crate::openciv3::hydrology::is_water(t)?) && {
                     let __needle = (t).overlay_terrain;
                     let __container = &({
                         let __tuple_value = {
@@ -1784,7 +1752,7 @@ pub(crate) fn world_biomes__split_regions(
                 }),
             );
         }
-        __comprehension_result_1345
+        __comprehension_result_1383
     };
 
     let mut next_region: i64 = 0i64;
@@ -1812,41 +1780,7 @@ pub(crate) fn world_biomes__split_regions(
                 (2i64, 0i64),
                 ((2i64).checked_neg().ok_or("integer overflow")?, 0i64),
             ];
-            {
-                let mut __random = random.clone();
-                for __index in 0..directions.len().saturating_sub(1) {
-                    __random._index = if __random._index < 55 {
-                        __random._index + 1
-                    } else {
-                        1
-                    };
-                    __random._other = if __random._other < 55 {
-                        __random._other + 1
-                    } else {
-                        1
-                    };
-                    let __sample_index = __random._index as usize;
-                    let mut __value = (__random._values[__sample_index]
-                        - __random._values[__random._other as usize]
-                        + 2147483648i64)
-                        .rem_euclid(4294967296i64)
-                        - 2147483648i64;
-                    if __value == 2147483647i64 {
-                        __value -= 1;
-                    }
-                    if __value < 0 {
-                        __value += 2147483647i64;
-                    }
-                    __random._values[__sample_index] = __value;
-                    let __other = __index
-                        + ((__value as f64)
-                            * (1.0 / 2147483647.0)
-                            * ((directions.len() - __index) as f64))
-                            as usize;
-                    directions.swap(__index, __other);
-                }
-                ()
-            };
+            directions = crate::strategy::random::shuffled_points(&mut random, directions)?;
             let mut found: bool = false;
             for mut for_target_55_12 in directions {
                 let (mut dx, mut dy): (i64, i64) = for_target_55_12;
@@ -1932,9 +1866,9 @@ pub(crate) fn world_biomes__split_regions(
         }
         let mut tile: crate::openciv3::world::Tile = rt::at(&(world).tiles, target)?;
         let mut adjacent: Vec<i64> = {
-            let mut __comprehension_result_1347: Vec<i64> = Vec::new();
+            let mut __comprehension_result_1385: Vec<i64> = Vec::new();
             let mut neighbor: Option<crate::openciv3::world::Tile>;
-            let __comprehension_source_1346 = ({
+            let __comprehension_source_1384 = ({
                 let __tuple_value = &((
                     (
                         (1i64).checked_neg().ok_or("integer overflow")?,
@@ -1951,7 +1885,7 @@ pub(crate) fn world_biomes__split_regions(
                     __tuple_value.3.clone(),
                 ]
             });
-            for (dx, dy) in __comprehension_source_1346.iter().cloned() {
+            for (dx, dy) in __comprehension_source_1384.into_iter() {
                 if (({
                     neighbor = crate::openciv3::world::WorldMap__tile_at(
                         world,
@@ -1962,30 +1896,30 @@ pub(crate) fn world_biomes__split_regions(
                 })
                 .is_some()
                     && (rt::at(
-                        &(regions.clone()),
+                        &regions,
                         world_biomes__split_regions__index(
                             world,
-                            &((*(neighbor.clone()).as_ref().ok_or("expected a value")?).clone()),
+                            (&neighbor).as_ref().ok_or("expected a value")?,
                         )?,
                     )? != (1i64).checked_neg().ok_or("integer overflow")?))
                 {
-                    __comprehension_result_1347.push(world_biomes__split_regions__index(
+                    __comprehension_result_1385.push(world_biomes__split_regions__index(
                         world,
-                        &((*(neighbor.clone()).as_ref().ok_or("expected a value")?).clone()),
+                        (&neighbor).as_ref().ok_or("expected a value")?,
                     )?);
                 }
             }
-            __comprehension_result_1347
+            __comprehension_result_1385
         };
         if (!(adjacent.clone()).is_empty()
             && !(({
-                let mut __comprehension_result_1349: Vec<bool> = Vec::new();
-                let __comprehension_source_1348 = (adjacent.clone());
-                for n in __comprehension_source_1348.iter().cloned() {
-                    __comprehension_result_1349
+                let mut __comprehension_result_1387: Vec<bool> = Vec::new();
+                let __comprehension_source_1386 = (&adjacent);
+                for n in __comprehension_source_1386.iter().copied() {
+                    __comprehension_result_1387
                         .push((rt::at(&regions, n)? == rt::at(&regions, target)?));
                 }
-                __comprehension_result_1349
+                __comprehension_result_1387
             })
             .into_iter()
             .any(|__value| __value)))
@@ -2092,7 +2026,7 @@ pub(crate) fn world_biomes__assign_biomes(
     }) {
         return Err("Unknown temperature or climate".to_string().into());
     }
-    if ((((regions).len() as i64) != ((&(world).tiles).len() as i64)) || ({ let mut __comprehension_result_1351: Vec<bool> = Vec::new();  let __comprehension_source_1350 = ({ let __left = (world).tiles.clone(); let __right = regions.to_vec(); if false && __left.len() != __right.len() { return Err("zip() argument lengths differ".into()); } let mut __result: Vec<(crate::openciv3::world::Tile, i64,)> = Vec::new(); let __length = __left.len().min(__right.len()); let mut __left_iter = __left.into_iter(); let mut __right_iter = __right.into_iter(); for __index in 0..__length { __result.push((__left_iter.next().unwrap(), __right_iter.next().unwrap())); } __result }); for (tile, region) in __comprehension_source_1350.iter().cloned() { __comprehension_result_1351.push(((region < 0i64) != (crate::openciv3::hydrology::is_water(&tile)? || { let __needle = (tile).overlay_terrain; let __container = &({ let __tuple_value = { static __CONSTANT_py__openciv3__world_biomes__escaped_5f48494c4c59: std::sync::OnceLock<(i64, i64, i64,)> = std::sync::OnceLock::new(); if __CONSTANT_py__openciv3__world_biomes__escaped_5f48494c4c59.get().is_none() { let __constant_value = (5i64, 6i64, 10i64,); let _ = __CONSTANT_py__openciv3__world_biomes__escaped_5f48494c4c59.set(__constant_value); } __CONSTANT_py__openciv3__world_biomes__escaped_5f48494c4c59.get().ok_or("missing module constant")? }; vec![__tuple_value.0.clone(), __tuple_value.1.clone(), __tuple_value.2.clone()] }); __container.contains(&__needle) }))); } __comprehension_result_1351 }).into_iter().any(|__value| __value)) {
+    if ((((regions).len() as i64) != ((&(world).tiles).len() as i64)) || ({ let mut __comprehension_result_1389: Vec<bool> = Vec::new();  let __comprehension_source_1388 = ({ let __left = (world).tiles.clone(); let __right = regions.to_vec(); if false && __left.len() != __right.len() { return Err("zip() argument lengths differ".into()); } let mut __result: Vec<(crate::openciv3::world::Tile, i64,)> = Vec::new(); let __length = __left.len().min(__right.len()); let mut __left_iter = __left.into_iter(); let mut __right_iter = __right.into_iter(); for __index in 0..__length { __result.push((__left_iter.next().unwrap(), __right_iter.next().unwrap())); } __result }); for (tile, region) in __comprehension_source_1388.into_iter() { __comprehension_result_1389.push(((region < 0i64) != (crate::openciv3::hydrology::is_water(&tile)? || { let __needle = (tile).overlay_terrain; let __container = &({ let __tuple_value = { static __CONSTANT_py__openciv3__world_biomes__escaped_5f48494c4c59: std::sync::OnceLock<(i64, i64, i64,)> = std::sync::OnceLock::new(); if __CONSTANT_py__openciv3__world_biomes__escaped_5f48494c4c59.get().is_none() { let __constant_value = (5i64, 6i64, 10i64,); let _ = __CONSTANT_py__openciv3__world_biomes__escaped_5f48494c4c59.set(__constant_value); } __CONSTANT_py__openciv3__world_biomes__escaped_5f48494c4c59.get().ok_or("missing module constant")? }; vec![__tuple_value.0.clone(), __tuple_value.1.clone(), __tuple_value.2.clone()] }); __container.contains(&__needle) }))); } __comprehension_result_1389 }).into_iter().any(|__value| __value)) {
 return Err("Biome regions must cover exactly the non-elevated land".to_string().into());
 }
     let (mut latitude_limit, mut tundra_low, mut plains_high, mut desert_high): (
@@ -2189,8 +2123,8 @@ return Err("Biome regions must cover exactly the non-elevated land".to_string().
         .iter()
         .cloned()
         .collect::<Vec<_>>();
-    {
-        let mut __random = crate::strategy::random::MapRandom____post_init__(
+    order = crate::strategy::random::shuffled_indices(
+        &mut crate::strategy::random::MapRandom____post_init__(
             crate::strategy::random::MapRandom {
                 seed: crate::strategy::random::seed32(
                     ((world).seed)
@@ -2201,38 +2135,9 @@ return Err("Biome regions must cover exactly the non-elevated land".to_string().
                 _index: 0i64,
                 _other: 21i64,
             },
-        )?;
-        for __index in 0..order.len().saturating_sub(1) {
-            __random._index = if __random._index < 55 {
-                __random._index + 1
-            } else {
-                1
-            };
-            __random._other = if __random._other < 55 {
-                __random._other + 1
-            } else {
-                1
-            };
-            let __sample_index = __random._index as usize;
-            let mut __value = (__random._values[__sample_index]
-                - __random._values[__random._other as usize]
-                + 2147483648i64)
-                .rem_euclid(4294967296i64)
-                - 2147483648i64;
-            if __value == 2147483647i64 {
-                __value -= 1;
-            }
-            if __value < 0 {
-                __value += 2147483647i64;
-            }
-            __random._values[__sample_index] = __value;
-            let __other = __index
-                + ((__value as f64) * (1.0 / 2147483647.0) * ((order.len() - __index) as f64))
-                    as usize;
-            order.swap(__index, __other);
-        }
-        ()
-    };
+        )?,
+        order,
+    )?;
     let mut assignments: indexmap::IndexMap<i64, i64> =
         [].into_iter().collect::<indexmap::IndexMap<_, _>>();
     for mut index in order {
@@ -2306,8 +2211,8 @@ return Err("Biome regions must cover exactly the non-elevated land".to_string().
         }
     }
     let mut tiles: Vec<crate::openciv3::world::Tile> = {
-        let mut __comprehension_result_1353: Vec<crate::openciv3::world::Tile> = Vec::new();
-        let __comprehension_source_1352 = ({
+        let mut __comprehension_result_1391: Vec<crate::openciv3::world::Tile> = Vec::new();
+        let __comprehension_source_1390 = ({
             let __left = (world).tiles.clone();
             let __right = regions.to_vec();
             if false && __left.len() != __right.len() {
@@ -2322,8 +2227,8 @@ return Err("Biome regions must cover exactly the non-elevated land".to_string().
             }
             __result
         });
-        for (tile, region) in __comprehension_source_1352.iter().cloned() {
-            __comprehension_result_1353.push(
+        for (tile, region) in __comprehension_source_1390.into_iter() {
+            __comprehension_result_1391.push(
                 (if (region >= 0i64) {
                     {
                         let mut __replacement = (tile.clone()).clone();
@@ -2342,7 +2247,7 @@ return Err("Biome regions must cover exactly the non-elevated land".to_string().
                 }),
             );
         }
-        __comprehension_result_1353
+        __comprehension_result_1391
     };
     for mut tile in tiles.clone() {
         if ((tile).base_terrain != 3i64) {
@@ -2439,17 +2344,11 @@ pub(crate) fn world_biomes__split_regions__available(
 ) -> rt::Result<bool> {
     Ok(((tile).is_some()
         && (rt::at(
-            &(eligible.to_vec()),
-            world_biomes__split_regions__index(
-                world,
-                &((*((*tile).clone()).as_ref().ok_or("expected a value")?).clone()),
-            )?,
+            eligible,
+            world_biomes__split_regions__index(world, (tile).as_ref().ok_or("expected a value")?)?,
         )? && (rt::at(
-            &(regions.to_vec()),
-            world_biomes__split_regions__index(
-                world,
-                &((*((*tile).clone()).as_ref().ok_or("expected a value")?).clone()),
-            )?,
+            regions,
+            world_biomes__split_regions__index(world, (tile).as_ref().ok_or("expected a value")?)?,
         )? == (1i64).checked_neg().ok_or("integer overflow")?))))
 }
 
@@ -2472,39 +2371,7 @@ pub(crate) fn world_extras__add_bonus_grassland(
         .iter()
         .cloned()
         .collect::<Vec<_>>();
-    {
-        let mut __random = random.clone();
-        for __index in 0..order.len().saturating_sub(1) {
-            __random._index = if __random._index < 55 {
-                __random._index + 1
-            } else {
-                1
-            };
-            __random._other = if __random._other < 55 {
-                __random._other + 1
-            } else {
-                1
-            };
-            let __sample_index = __random._index as usize;
-            let mut __value = (__random._values[__sample_index]
-                - __random._values[__random._other as usize]
-                + 2147483648i64)
-                .rem_euclid(4294967296i64)
-                - 2147483648i64;
-            if __value == 2147483647i64 {
-                __value -= 1;
-            }
-            if __value < 0 {
-                __value += 2147483647i64;
-            }
-            __random._values[__sample_index] = __value;
-            let __other = __index
-                + ((__value as f64) * (1.0 / 2147483647.0) * ((order.len() - __index) as f64))
-                    as usize;
-            order.swap(__index, __other);
-        }
-        ()
-    };
+    order = crate::strategy::random::shuffled_indices(&mut random, order)?;
     let mut tiles: Vec<crate::openciv3::world::Tile> =
         (&(world).tiles).iter().cloned().collect::<Vec<_>>();
     for mut index in order {
@@ -2605,12 +2472,12 @@ pub(crate) fn world_extras__add_barbarian_camps(
         !__container.contains(&__needle)
     } || ((camp_rank < 0i64)
         || ({
-            let mut __comprehension_result_1355: Vec<bool> = Vec::new();
-            let __comprehension_source_1354 = ((world).tiles.clone());
-            for t in __comprehension_source_1354.iter().cloned() {
-                __comprehension_result_1355.push(((t).continent < 0i64));
+            let mut __comprehension_result_1393: Vec<bool> = Vec::new();
+            let __comprehension_source_1392 = (&(world).tiles);
+            for t in __comprehension_source_1392.iter() {
+                __comprehension_result_1393.push(((t).continent < 0i64));
             }
-            __comprehension_result_1355
+            __comprehension_result_1393
         })
         .into_iter()
         .any(|__value| __value)))
@@ -2620,21 +2487,24 @@ pub(crate) fn world_extras__add_barbarian_camps(
             .into());
     }
     let mut start_tiles: Vec<Option<crate::openciv3::world::Tile>> = {
-        let mut __comprehension_result_1357: Vec<Option<crate::openciv3::world::Tile>> = Vec::new();
-        let __comprehension_source_1356 = (starts.to_vec());
-        for (x, y) in __comprehension_source_1356.iter().cloned() {
-            __comprehension_result_1357
-                .push(crate::openciv3::world::WorldMap__tile_at(world, x, y)?);
+        let mut __comprehension_result_1395: Vec<Option<crate::openciv3::world::Tile>> = Vec::new();
+        let __comprehension_source_1394 = (starts);
+        for (x, y) in __comprehension_source_1394.iter() {
+            __comprehension_result_1395.push(crate::openciv3::world::WorldMap__tile_at(
+                world,
+                (*x).clone(),
+                (*y).clone(),
+            )?);
         }
-        __comprehension_result_1357
+        __comprehension_result_1395
     };
     if ({
-        let mut __comprehension_result_1359: Vec<bool> = Vec::new();
-        let __comprehension_source_1358 = (start_tiles.clone());
-        for t in __comprehension_source_1358.iter().cloned() {
-            __comprehension_result_1359.push((t).is_none());
+        let mut __comprehension_result_1397: Vec<bool> = Vec::new();
+        let __comprehension_source_1396 = (&start_tiles);
+        for t in __comprehension_source_1396.iter() {
+            __comprehension_result_1397.push((t).is_none());
         }
-        __comprehension_result_1359
+        __comprehension_result_1397
     })
     .into_iter()
     .any(|__value| __value)
@@ -2643,12 +2513,12 @@ pub(crate) fn world_extras__add_barbarian_camps(
     }
     let mut baseline: i64 = rt::int_floor_div(
         ({
-            let mut __comprehension_result_1361: Vec<bool> = Vec::new();
-            let __comprehension_source_1360 = ((world).tiles.clone());
-            for t in __comprehension_source_1360.iter().cloned() {
-                __comprehension_result_1361.push(!(crate::openciv3::hydrology::is_water(&t)?));
+            let mut __comprehension_result_1399: Vec<bool> = Vec::new();
+            let __comprehension_source_1398 = (&(world).tiles);
+            for t in __comprehension_source_1398.iter() {
+                __comprehension_result_1399.push(!(crate::openciv3::hydrology::is_water(t)?));
             }
-            __comprehension_result_1361
+            __comprehension_result_1399
         })
         .into_iter()
         .map(|value| value as i64)
@@ -2686,48 +2556,16 @@ pub(crate) fn world_extras__add_barbarian_camps(
         .iter()
         .cloned()
         .collect::<Vec<_>>();
-    {
-        let mut __random = random;
-        for __index in 0..order.len().saturating_sub(1) {
-            __random._index = if __random._index < 55 {
-                __random._index + 1
-            } else {
-                1
-            };
-            __random._other = if __random._other < 55 {
-                __random._other + 1
-            } else {
-                1
-            };
-            let __sample_index = __random._index as usize;
-            let mut __value = (__random._values[__sample_index]
-                - __random._values[__random._other as usize]
-                + 2147483648i64)
-                .rem_euclid(4294967296i64)
-                - 2147483648i64;
-            if __value == 2147483647i64 {
-                __value -= 1;
-            }
-            if __value < 0 {
-                __value += 2147483647i64;
-            }
-            __random._values[__sample_index] = __value;
-            let __other = __index
-                + ((__value as f64) * (1.0 / 2147483647.0) * ((order.len() - __index) as f64))
-                    as usize;
-            order.swap(__index, __other);
-        }
-        ()
-    };
+    order = crate::strategy::random::shuffled_indices(&mut random, order)?;
     let mut sizes: indexmap::IndexMap<i64, i64> = {
         let mut __counts: indexmap::IndexMap<i64, i64> = indexmap::IndexMap::new();
         for __item in ({
-            let mut __comprehension_result_1363: Vec<i64> = Vec::new();
-            let __comprehension_source_1362 = ((world).tiles.clone());
-            for t in __comprehension_source_1362.iter().cloned() {
-                __comprehension_result_1363.push((t).continent);
+            let mut __comprehension_result_1401: Vec<i64> = Vec::new();
+            let __comprehension_source_1400 = (&(world).tiles);
+            for t in __comprehension_source_1400.iter() {
+                __comprehension_result_1401.push((t).continent);
             }
-            __comprehension_result_1363
+            __comprehension_result_1401
         })
         .into_iter()
         {
@@ -2736,15 +2574,15 @@ pub(crate) fn world_extras__add_barbarian_camps(
         __counts
     };
     let mut camps: std::collections::BTreeSet<(i64, i64)> = {
-        let mut __comprehension_result_1365: std::collections::BTreeSet<(i64, i64)> =
+        let mut __comprehension_result_1403: std::collections::BTreeSet<(i64, i64)> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_1364 = ((world).tiles.clone());
-        for t in __comprehension_source_1364.iter().cloned() {
+        let __comprehension_source_1402 = (&(world).tiles);
+        for t in __comprehension_source_1402.iter() {
             if (((t).overlays & 128i64) != 0i64) {
-                __comprehension_result_1365.insert(((t).x, (t).y));
+                __comprehension_result_1403.insert(((t).x, (t).y));
             }
         }
-        __comprehension_result_1365
+        __comprehension_result_1403
     };
     let mut added: std::collections::BTreeSet<(i64, i64)> = std::collections::BTreeSet::new();
     for mut index in order {
@@ -2784,17 +2622,17 @@ pub(crate) fn world_extras__add_barbarian_camps(
             continue;
         }
         if ({
-            let mut __comprehension_result_1367: Vec<bool> = Vec::new();
-            let __comprehension_source_1366 =
+            let mut __comprehension_result_1405: Vec<bool> = Vec::new();
+            let __comprehension_source_1404 =
                 (crate::strategy::grid::within_rank(world, &tile, camp_rank)?);
-            for n in __comprehension_source_1366.iter().cloned() {
-                __comprehension_result_1367.push({
+            for n in __comprehension_source_1404.into_iter() {
+                __comprehension_result_1405.push({
                     let __needle = ((n).x, (n).y);
                     let __container = &camps;
                     __container.contains(&__needle)
                 });
             }
-            __comprehension_result_1367
+            __comprehension_result_1405
         })
         .into_iter()
         .any(|__value| __value)
@@ -2802,40 +2640,44 @@ pub(crate) fn world_extras__add_barbarian_camps(
             continue;
         }
         if ({
-            let mut __comprehension_result_1369: Vec<bool> = Vec::new();
-            let __comprehension_source_1368 = (start_tiles.clone());
-            for start in __comprehension_source_1368.iter().cloned() {
-                __comprehension_result_1369.push(
+            let mut __comprehension_result_1407: Vec<bool> = Vec::new();
+            let __comprehension_source_1406 = (&start_tiles);
+            for start in __comprehension_source_1406.iter() {
+                __comprehension_result_1407.push(
                     ((start).is_some()
                         && (crate::strategy::grid::distance(
                             &({
-                                let __structural_value = (*world).clone();
+                                let __structural_value = world;
                                 crate::strategy::grid::DistanceMap {
-                                    width: (__structural_value).width.clone(),
-                                    height: (__structural_value).height.clone(),
-                                    wrap_x: (__structural_value).wrap_x.clone(),
-                                    wrap_y: (__structural_value).wrap_y.clone(),
+                                    width: (__structural_value).width,
+                                    height: (__structural_value).height,
+                                    wrap_x: (__structural_value).wrap_x,
+                                    wrap_y: (__structural_value).wrap_y,
                                 }
                             }),
                             &({
-                                let __structural_value = tile.clone();
+                                let __structural_value = &tile;
                                 crate::strategy::grid::GridPoint {
-                                    x: (__structural_value).x.clone(),
-                                    y: (__structural_value).y.clone(),
+                                    x: (__structural_value).x,
+                                    y: (__structural_value).y,
                                 }
                             }),
                             &({
-                                let __structural_value =
-                                    (*(start.clone()).as_ref().ok_or("expected a value")?).clone();
-                                crate::strategy::grid::GridPoint {
-                                    x: (__structural_value).x.clone(),
-                                    y: (__structural_value).y.clone(),
+                                let __structural_optional = start;
+                                {
+                                    let __structural_value = (__structural_optional)
+                                        .as_ref()
+                                        .ok_or("expected a value")?;
+                                    crate::strategy::grid::GridPoint {
+                                        x: (__structural_value).x,
+                                        y: (__structural_value).y,
+                                    }
                                 }
                             }),
                         )? < 6i64)),
                 );
             }
-            __comprehension_result_1369
+            __comprehension_result_1407
         })
         .into_iter()
         .any(|__value| __value)
@@ -2852,10 +2694,10 @@ pub(crate) fn world_extras__add_barbarian_camps(
     Ok({
         let mut __replacement = ((*world).clone()).clone();
         __replacement.tiles = ({
-            let mut __comprehension_result_1371: Vec<crate::openciv3::world::Tile> = Vec::new();
-            let __comprehension_source_1370 = ((world).tiles.clone());
-            for t in __comprehension_source_1370.iter().cloned() {
-                __comprehension_result_1371.push(
+            let mut __comprehension_result_1409: Vec<crate::openciv3::world::Tile> = Vec::new();
+            let __comprehension_source_1408 = ((world).tiles.clone());
+            for t in __comprehension_source_1408.into_iter() {
+                __comprehension_result_1409.push(
                     (if {
                         let __needle = ((t).x, (t).y);
                         let __container = &added;
@@ -2871,7 +2713,7 @@ pub(crate) fn world_extras__add_barbarian_camps(
                     }),
                 );
             }
-            __comprehension_result_1371
+            __comprehension_result_1409
         })
         .iter()
         .cloned()
@@ -2897,10 +2739,10 @@ pub(crate) fn world_resources___Placement____post_init__(
     mut self_: world_resources___Placement,
 ) -> rt::Result<world_resources___Placement> {
     self_.allowed = {
-        let mut __comprehension_result_1373: Vec<std::collections::BTreeSet<i64>> = Vec::new();
-        let __comprehension_source_1372 = ((self_).terrains.clone());
-        for terrain in __comprehension_source_1372.iter().cloned() {
-            __comprehension_result_1373.push({
+        let mut __comprehension_result_1411: Vec<std::collections::BTreeSet<i64>> = Vec::new();
+        let __comprehension_source_1410 = ((self_).terrains.clone());
+        for terrain in __comprehension_source_1410.into_iter() {
+            __comprehension_result_1411.push({
                 let mut __result: std::collections::BTreeSet<i64> =
                     std::collections::BTreeSet::new();
                 for __item in ((terrain).possible_resources.clone()).into_iter() {
@@ -2909,7 +2751,7 @@ pub(crate) fn world_resources___Placement____post_init__(
                 __result
             });
         }
-        __comprehension_result_1373
+        __comprehension_result_1411
     };
     self_.random =
         crate::strategy::random::MapRandom____post_init__(crate::strategy::random::MapRandom {
@@ -2923,22 +2765,22 @@ pub(crate) fn world_resources___Placement____post_init__(
             _other: 21i64,
         })?;
     self_.placed = {
-        let mut __comprehension_result_1375: Vec<i64> = Vec::new();
-        let __comprehension_source_1374 = ((&(self_).world).tiles.clone());
-        for tile in __comprehension_source_1374.iter().cloned() {
-            __comprehension_result_1375.push((tile).resource);
+        let mut __comprehension_result_1413: Vec<i64> = Vec::new();
+        let __comprehension_source_1412 = (&(&(self_).world).tiles);
+        for tile in __comprehension_source_1412.iter() {
+            __comprehension_result_1413.push((tile).resource);
         }
-        __comprehension_result_1375
+        __comprehension_result_1413
     };
     self_.continent_sizes = {
         let mut __counts: indexmap::IndexMap<i64, i64> = indexmap::IndexMap::new();
         for __item in ({
-            let mut __comprehension_result_1377: Vec<i64> = Vec::new();
-            let __comprehension_source_1376 = ((&(self_).world).tiles.clone());
-            for tile in __comprehension_source_1376.iter().cloned() {
-                __comprehension_result_1377.push((tile).continent);
+            let mut __comprehension_result_1415: Vec<i64> = Vec::new();
+            let __comprehension_source_1414 = (&(&(self_).world).tiles);
+            for tile in __comprehension_source_1414.iter() {
+                __comprehension_result_1415.push((tile).continent);
             }
-            __comprehension_result_1377
+            __comprehension_result_1415
         })
         .into_iter()
         {
@@ -2971,18 +2813,18 @@ pub(crate) fn world_resources___Placement__next_to_resource(
     tile: &crate::openciv3::world::Tile,
 ) -> rt::Result<bool> {
     Ok(({
-        let mut __comprehension_result_1379: Vec<bool> = Vec::new();
-        let __comprehension_source_1378 =
+        let mut __comprehension_result_1417: Vec<bool> = Vec::new();
+        let __comprehension_source_1416 =
             (crate::openciv3::world::WorldMap__neighbors(&(self_).world, tile)?);
-        for n in __comprehension_source_1378.iter().cloned() {
-            __comprehension_result_1379.push(
+        for n in __comprehension_source_1416.into_iter() {
+            __comprehension_result_1417.push(
                 (rt::at(
-                    &((self_).placed.clone()),
+                    &(self_).placed,
                     world_resources___Placement__index(self_, &n)?,
                 )? >= 0i64),
             );
         }
-        __comprehension_result_1379
+        __comprehension_result_1417
     })
     .into_iter()
     .any(|__value| __value))
@@ -2995,13 +2837,13 @@ pub(crate) fn world_resources___Placement__coastal_enough(
 ) -> rt::Result<bool> {
     Ok((!(crate::openciv3::hydrology::is_water(tile)?)
         || ({
-            let mut __comprehension_result_1381: Vec<bool> = Vec::new();
-            let __comprehension_source_1380 =
+            let mut __comprehension_result_1419: Vec<bool> = Vec::new();
+            let __comprehension_source_1418 =
                 (crate::strategy::grid::within_rank(&(self_).world, tile, (self_).workable_rank)?);
-            for n in __comprehension_source_1380.iter().cloned() {
-                __comprehension_result_1381.push(!(crate::openciv3::hydrology::is_water(&n)?));
+            for n in __comprehension_source_1418.into_iter() {
+                __comprehension_result_1419.push(!(crate::openciv3::hydrology::is_water(&n)?));
             }
-            __comprehension_result_1381
+            __comprehension_result_1419
         })
         .into_iter()
         .any(|__value| __value)))
@@ -3023,10 +2865,10 @@ pub(crate) fn world_resources___Placement__appearance(
         ratio = (50i64)
             .checked_add(
                 ({
-                    let mut __comprehension_result_1383: Vec<i64> = Vec::new();
-                    let __comprehension_source_1382 = ((0i64..5i64).collect::<Vec<i64>>());
-                    for _ in __comprehension_source_1382.iter().cloned() {
-                        __comprehension_result_1383.push({
+                    let mut __comprehension_result_1421: Vec<i64> = Vec::new();
+                    let __comprehension_source_1420 = ((0i64..5i64).collect::<Vec<i64>>());
+                    for _ in __comprehension_source_1420.into_iter() {
+                        __comprehension_result_1421.push({
                             if !(0..=2147483647i64).contains(&(11i64)) {
                                 return Err("Random upper bound must be a nonnegative Int32".into());
                             }
@@ -3058,7 +2900,7 @@ pub(crate) fn world_resources___Placement__appearance(
                             ((__value as f64) * (1.0 / 2147483647.0) * ((11i64) as f64)) as i64
                         });
                     }
-                    __comprehension_result_1383
+                    __comprehension_result_1421
                 })
                 .into_iter()
                 .sum::<i64>(),
@@ -3078,7 +2920,7 @@ pub(crate) fn world_resources___Placement__place_rare(
     mut self_: world_resources___Placement,
     mut resource: i64,
     mut luxury: bool,
-) -> rt::Result<()> {
+) -> rt::Result<world_resources___Placement> {
     let mut target: i64 = world_resources___Placement__appearance(
         &mut self_,
         resource,
@@ -3128,7 +2970,7 @@ pub(crate) fn world_resources___Placement__place_rare(
         let mut blocked: bool = false;
         for mut other in crate::strategy::grid::within_rank(&(self_).world, &tile, spacing)? {
             let mut existing: i64 = rt::at(
-                &((self_).placed.clone()),
+                &(self_).placed,
                 world_resources___Placement__index(&self_, &other)?,
             )?;
             if ((existing >= 0i64)
@@ -3196,10 +3038,10 @@ pub(crate) fn world_resources___Placement__place_rare(
                 break;
             }
             let mut candidates: Vec<crate::openciv3::world::Tile> = {
-                let mut __comprehension_result_1385: Vec<crate::openciv3::world::Tile> = Vec::new();
-                let __comprehension_source_1384 =
+                let mut __comprehension_result_1423: Vec<crate::openciv3::world::Tile> = Vec::new();
+                let __comprehension_source_1422 =
                     (crate::openciv3::world::WorldMap__neighbors(&(self_).world, &tile)?);
-                for n in __comprehension_source_1384.iter().cloned() {
+                for n in __comprehension_source_1422.into_iter() {
                     if ({
                         let __needle = resource;
                         let __container = {
@@ -3210,10 +3052,10 @@ pub(crate) fn world_resources___Placement__place_rare(
                         __container.contains(&__needle)
                     } && ((n).continent == (tile).continent))
                     {
-                        __comprehension_result_1385.push(n.clone());
+                        __comprehension_result_1423.push(n.clone());
                     }
                 }
-                __comprehension_result_1385
+                __comprehension_result_1423
             };
             if !(((candidates).len() as i64) != 0i64) {
                 break;
@@ -3302,14 +3144,14 @@ pub(crate) fn world_resources___Placement__place_rare(
             count = (count).checked_add(1i64).ok_or("integer overflow")?;
         }
     }
-    Ok(())
+    Ok(self_)
 }
 
-// Python: openciv3/world_resources.py:98
+// Python: openciv3/world_resources.py:99
 pub(crate) fn world_resources___Placement__place_bonus(
     mut self_: world_resources___Placement,
     mut resource: i64,
-) -> rt::Result<bool> {
+) -> rt::Result<(world_resources___Placement, bool)> {
     for mut index in (self_).order.clone() {
         let mut tile: crate::openciv3::world::Tile = rt::at(&(&(self_).world).tiles, index)?;
         if ({
@@ -3328,88 +3170,26 @@ pub(crate) fn world_resources___Placement__place_bonus(
                 let __index = rt::index(self_.placed.len(), index)?;
                 self_.placed[__index] = resource;
             }
-            return Ok(true);
+            return Ok((self_, true));
         }
     }
-    Ok(false)
+    Ok((self_, false))
 }
 
-// Python: openciv3/world_resources.py:107
+// Python: openciv3/world_resources.py:108
 pub(crate) fn world_resources___Placement__generate(
     mut self_: world_resources___Placement,
 ) -> rt::Result<crate::openciv3::world::WorldMap> {
+    let mut random: crate::strategy::random::MapRandom = (self_).random.clone();
     let mut resources: Vec<i64> = ((0i64..((&(self_).resources).len() as i64))
         .collect::<Vec<i64>>())
     .iter()
     .cloned()
     .collect::<Vec<_>>();
-    {
-        let mut __random = (self_).random.clone();
-        for __index in 0..resources.len().saturating_sub(1) {
-            __random._index = if __random._index < 55 {
-                __random._index + 1
-            } else {
-                1
-            };
-            __random._other = if __random._other < 55 {
-                __random._other + 1
-            } else {
-                1
-            };
-            let __sample_index = __random._index as usize;
-            let mut __value = (__random._values[__sample_index]
-                - __random._values[__random._other as usize]
-                + 2147483648i64)
-                .rem_euclid(4294967296i64)
-                - 2147483648i64;
-            if __value == 2147483647i64 {
-                __value -= 1;
-            }
-            if __value < 0 {
-                __value += 2147483647i64;
-            }
-            __random._values[__sample_index] = __value;
-            let __other = __index
-                + ((__value as f64) * (1.0 / 2147483647.0) * ((resources.len() - __index) as f64))
-                    as usize;
-            resources.swap(__index, __other);
-        }
-        ()
-    };
-    let mut order: Vec<i64> = self_.order;
-    {
-        let mut __random = (self_).random.clone();
-        for __index in 0..order.len().saturating_sub(1) {
-            __random._index = if __random._index < 55 {
-                __random._index + 1
-            } else {
-                1
-            };
-            __random._other = if __random._other < 55 {
-                __random._other + 1
-            } else {
-                1
-            };
-            let __sample_index = __random._index as usize;
-            let mut __value = (__random._values[__sample_index]
-                - __random._values[__random._other as usize]
-                + 2147483648i64)
-                .rem_euclid(4294967296i64)
-                - 2147483648i64;
-            if __value == 2147483647i64 {
-                __value -= 1;
-            }
-            if __value < 0 {
-                __value += 2147483647i64;
-            }
-            __random._values[__sample_index] = __value;
-            let __other = __index
-                + ((__value as f64) * (1.0 / 2147483647.0) * ((order.len() - __index) as f64))
-                    as usize;
-            order.swap(__index, __other);
-        }
-        ()
-    };
+    resources = crate::strategy::random::shuffled_indices(&mut random, resources)?;
+    let mut order: Vec<i64> =
+        crate::strategy::random::shuffled_indices(&mut random, (self_).order.clone())?;
+    self_.random = random;
     self_.order = order;
     for mut kind in {
         let __tuple_items = (1i64, 2i64);
@@ -3424,14 +3204,14 @@ pub(crate) fn world_resources___Placement__generate(
             .kind
                 == kind)
             {
-                world_resources___Placement__place_rare(self_.clone(), resource, (kind == 1i64))?;
+                self_ = world_resources___Placement__place_rare(self_, resource, (kind == 1i64))?;
             }
         }
     }
     let mut bonus: Vec<i64> = {
-        let mut __comprehension_result_1387: Vec<i64> = Vec::new();
-        let __comprehension_source_1386 = (resources.clone());
-        for r in __comprehension_source_1386.iter().cloned() {
+        let mut __comprehension_result_1425: Vec<i64> = Vec::new();
+        let __comprehension_source_1424 = (&resources);
+        for r in __comprehension_source_1424.iter().copied() {
             if (({
                 let __source = &(self_).resources;
                 let __key = r;
@@ -3440,33 +3220,33 @@ pub(crate) fn world_resources___Placement__generate(
             .kind
                 == 0i64)
             {
-                __comprehension_result_1387.push(r);
+                __comprehension_result_1425.push(r);
             }
         }
-        __comprehension_result_1387
+        __comprehension_result_1425
     };
     let mut scores: indexmap::IndexMap<i64, i64> = {
-        let mut __comprehension_result_1391: indexmap::IndexMap<i64, i64> =
+        let mut __comprehension_result_1429: indexmap::IndexMap<i64, i64> =
             indexmap::IndexMap::new();
-        let __comprehension_source_1388 = (bonus.clone());
-        for r in __comprehension_source_1388.iter().cloned() {
+        let __comprehension_source_1426 = (bonus.clone());
+        for r in __comprehension_source_1426.into_iter() {
             {
                 let (__key, __value) = (
                     r,
                     ({
-                        let mut __comprehension_result_1390: Vec<i64> = Vec::new();
-                        let __comprehension_source_1389 = (((self_).allowed.clone())
+                        let mut __comprehension_result_1428: Vec<i64> = Vec::new();
+                        let __comprehension_source_1427 = (((self_).allowed.clone())
                             .into_iter()
                             .enumerate()
                             .map(|(__index, __value)| (__index as i64 + 0i64, __value))
                             .collect::<Vec<_>>());
-                        for (t, allowed) in __comprehension_source_1389.iter().cloned() {
+                        for (t, allowed) in __comprehension_source_1427.into_iter() {
                             if {
                                 let __needle = r;
                                 let __container = &allowed;
                                 __container.contains(&__needle)
                             } {
-                                __comprehension_result_1390.push(
+                                __comprehension_result_1428.push(
                                     (if {
                                         let __needle = t;
                                         let __container = &({
@@ -3486,15 +3266,15 @@ pub(crate) fn world_resources___Placement__generate(
                                 );
                             }
                         }
-                        __comprehension_result_1390
+                        __comprehension_result_1428
                     })
                     .into_iter()
                     .sum::<i64>(),
                 );
-                __comprehension_result_1391.insert(__key, __value);
+                __comprehension_result_1429.insert(__key, __value);
             }
         }
-        __comprehension_result_1391
+        __comprehension_result_1429
     };
     let (mut placed, mut maximum): (i64, i64) = (
         0i64,
@@ -3504,39 +3284,9 @@ pub(crate) fn world_resources___Placement__generate(
         if (placed >= maximum) {
             break;
         }
-        {
-            let mut __random = (self_).random.clone();
-            for __index in 0..bonus.len().saturating_sub(1) {
-                __random._index = if __random._index < 55 {
-                    __random._index + 1
-                } else {
-                    1
-                };
-                __random._other = if __random._other < 55 {
-                    __random._other + 1
-                } else {
-                    1
-                };
-                let __sample_index = __random._index as usize;
-                let mut __value = (__random._values[__sample_index]
-                    - __random._values[__random._other as usize]
-                    + 2147483648i64)
-                    .rem_euclid(4294967296i64)
-                    - 2147483648i64;
-                if __value == 2147483647i64 {
-                    __value -= 1;
-                }
-                if __value < 0 {
-                    __value += 2147483647i64;
-                }
-                __random._values[__sample_index] = __value;
-                let __other = __index
-                    + ((__value as f64) * (1.0 / 2147483647.0) * ((bonus.len() - __index) as f64))
-                        as usize;
-                bonus.swap(__index, __other);
-            }
-            ()
-        };
+        random = (self_).random.clone();
+        bonus = crate::strategy::random::shuffled_indices(&mut random, bonus)?;
+        self_.random = random;
         for mut resource in (bonus).iter().copied() {
             let mut score: i64 = (scores).get(&(resource)).ok_or("missing dict key")?.clone();
             if (score == 0i64) {
@@ -3547,7 +3297,7 @@ pub(crate) fn world_resources___Placement__generate(
             } else {
                 (if (score > 3i64) { 50i64 } else { 25i64 })
             });
-            if (({
+            if ({
                 if !(0..=2147483647i64).contains(&(100i64)) {
                     return Err("Random upper bound must be a nonnegative Int32".into());
                 }
@@ -3578,17 +3328,21 @@ pub(crate) fn world_resources___Placement__generate(
                 self_.random = __map_random;
                 ((__value as f64) * (1.0 / 2147483647.0) * ((100i64) as f64)) as i64
             } < probability)
-                && world_resources___Placement__place_bonus(self_.clone(), resource)?)
             {
-                placed = (placed).checked_add(1i64).ok_or("integer overflow")?;
+                let mut bonus_result: (world_resources___Placement, bool) =
+                    world_resources___Placement__place_bonus(self_, resource)?;
+                self_ = (bonus_result).0.clone();
+                if (bonus_result).1.clone() {
+                    placed = (placed).checked_add(1i64).ok_or("integer overflow")?;
+                }
             }
         }
     }
     Ok({
         let mut __replacement = ((self_).world.clone()).clone();
         __replacement.tiles = ({
-            let mut __comprehension_result_1393: Vec<crate::openciv3::world::Tile> = Vec::new();
-            let __comprehension_source_1392 = ({
+            let mut __comprehension_result_1431: Vec<crate::openciv3::world::Tile> = Vec::new();
+            let __comprehension_source_1430 = ({
                 let __left = (&(self_).world).tiles.clone();
                 let __right = (self_).placed.clone();
                 if false && __left.len() != __right.len() {
@@ -3603,14 +3357,14 @@ pub(crate) fn world_resources___Placement__generate(
                 }
                 __result
             });
-            for (t, r) in __comprehension_source_1392.iter().cloned() {
-                __comprehension_result_1393.push({
+            for (t, r) in __comprehension_source_1430.into_iter() {
+                __comprehension_result_1431.push({
                     let mut __replacement = (t.clone()).clone();
                     __replacement.resource = r;
                     __replacement
                 });
             }
-            __comprehension_result_1393
+            __comprehension_result_1431
         })
         .iter()
         .cloned()
@@ -3619,7 +3373,7 @@ pub(crate) fn world_resources___Placement__generate(
     })
 }
 
-// Python: openciv3/world_resources.py:135
+// Python: openciv3/world_resources.py:142
 pub(crate) fn world_resources__add_resources(
     world: &crate::openciv3::world::WorldMap,
     resources: &[crate::openciv3::rules::Resource],
@@ -3630,10 +3384,10 @@ pub(crate) fn world_resources__add_resources(
         return Err("Invalid resource placement settings".to_string().into());
     }
     if ({
-        let mut __comprehension_result_1395: Vec<bool> = Vec::new();
-        let __comprehension_source_1394 = ((world).tiles.clone());
-        for t in __comprehension_source_1394.iter().cloned() {
-            __comprehension_result_1395.push(
+        let mut __comprehension_result_1433: Vec<bool> = Vec::new();
+        let __comprehension_source_1432 = (&(world).tiles);
+        for t in __comprehension_source_1432.iter() {
+            __comprehension_result_1433.push(
                 (((t).continent < 0i64)
                     || (!({
                         let __compare_0 = 0i64;
@@ -3656,7 +3410,7 @@ pub(crate) fn world_resources__add_resources(
                     }))),
             );
         }
-        __comprehension_result_1395
+        __comprehension_result_1433
     })
     .into_iter()
     .any(|__value| __value)
@@ -3668,12 +3422,12 @@ pub(crate) fn world_resources__add_resources(
         );
     }
     if ({
-        let mut __comprehension_result_1397: Vec<bool> = Vec::new();
-        let __comprehension_source_1396 = (resources.to_vec());
-        for r in __comprehension_source_1396.iter().cloned() {
-            __comprehension_result_1397.push(((r).appearance_ratio < 0i64));
+        let mut __comprehension_result_1435: Vec<bool> = Vec::new();
+        let __comprehension_source_1434 = (resources);
+        for r in __comprehension_source_1434.iter() {
+            __comprehension_result_1435.push(((r).appearance_ratio < 0i64));
         }
-        __comprehension_result_1397
+        __comprehension_result_1435
     })
     .into_iter()
     .any(|__value| __value)
@@ -3762,12 +3516,12 @@ pub(crate) fn world_rivers___RiverGrowth____post_init__(
         },
     )?;
     self_.flags = {
-        let mut __comprehension_result_1399: Vec<i64> = Vec::new();
-        let __comprehension_source_1398 = ((&(self_).world).tiles.clone());
-        for tile in __comprehension_source_1398.iter().cloned() {
-            __comprehension_result_1399.push((tile).river_connections);
+        let mut __comprehension_result_1437: Vec<i64> = Vec::new();
+        let __comprehension_source_1436 = (&(&(self_).world).tiles);
+        for tile in __comprehension_source_1436.iter() {
+            __comprehension_result_1437.push((tile).river_connections);
         }
-        __comprehension_result_1399
+        __comprehension_result_1437
     };
     Ok(self_.clone())
 }
@@ -3855,11 +3609,8 @@ pub(crate) fn world_rivers___RiverGrowth__borders(
 ) -> rt::Result<bool> {
     Ok(((tile).is_some()
         && (rt::at(
-            &((self_).flags.clone()),
-            world_rivers___RiverGrowth__index(
-                self_,
-                &((*((*tile).clone()).as_ref().ok_or("expected a value")?).clone()),
-            )?,
+            &(self_).flags,
+            world_rivers___RiverGrowth__index(self_, (tile).as_ref().ok_or("expected a value")?)?,
         )?) != 0))
 }
 
@@ -3868,14 +3619,14 @@ pub(crate) fn world_rivers___RiverGrowth__edge(
     mut self_: world_rivers___RiverGrowth,
     tile: &crate::openciv3::world::Tile,
     mut direction: i64,
-) -> rt::Result<()> {
+) -> rt::Result<Vec<i64>> {
     {
         let __index = rt::index(
             self_.flags.len(),
             world_rivers___RiverGrowth__index(&self_, tile)?,
         )?;
         self_.flags[__index] = (rt::at(
-            &((self_).flags.clone()),
+            &(self_).flags,
             world_rivers___RiverGrowth__index(&self_, tile)?,
         )? | rt::int_lshift(1i64, direction)?);
     }
@@ -3887,14 +3638,14 @@ pub(crate) fn world_rivers___RiverGrowth__edge(
                 self_.flags.len(),
                 world_rivers___RiverGrowth__index(
                     &self_,
-                    &((*(neighbor.clone()).as_ref().ok_or("expected a value")?).clone()),
+                    (&neighbor).as_ref().ok_or("expected a value")?,
                 )?,
             )?;
             self_.flags[__index] = (rt::at(
-                &((self_).flags.clone()),
+                &(self_).flags,
                 world_rivers___RiverGrowth__index(
                     &self_,
-                    &((*(neighbor.clone()).as_ref().ok_or("expected a value")?).clone()),
+                    (&neighbor).as_ref().ok_or("expected a value")?,
                 )?,
             )? | rt::int_lshift(
                 1i64,
@@ -3905,15 +3656,15 @@ pub(crate) fn world_rivers___RiverGrowth__edge(
             )?);
         }
     }
-    Ok(())
+    Ok((self_).flags.clone())
 }
 
-// Python: openciv3/world_rivers.py:50
+// Python: openciv3/world_rivers.py:51
 pub(crate) fn world_rivers___RiverGrowth__mark(
-    self_: &world_rivers___RiverGrowth,
+    mut self_: world_rivers___RiverGrowth,
     tile: &crate::openciv3::world::Tile,
     mut incoming: i64,
-) -> rt::Result<()> {
+) -> rt::Result<Vec<i64>> {
     if {
         let __needle = incoming;
         let __container = &({
@@ -3922,55 +3673,55 @@ pub(crate) fn world_rivers___RiverGrowth__mark(
         });
         __container.contains(&__needle)
     } {
-        world_rivers___RiverGrowth__edge((*self_).clone(), tile, 3i64)?;
+        self_.flags = world_rivers___RiverGrowth__edge(self_.clone(), tile, 3i64)?;
     } else {
-        world_rivers___RiverGrowth__edge((*self_).clone(), tile, 5i64)?;
+        self_.flags = world_rivers___RiverGrowth__edge(self_.clone(), tile, 5i64)?;
     }
     if (incoming == 7i64) {
         let mut neighbor: Option<crate::openciv3::world::Tile> =
-            world_rivers___RiverGrowth__neighbor(self_, tile, 3i64)?;
+            world_rivers___RiverGrowth__neighbor(&self_, tile, 3i64)?;
         if ((neighbor).is_some()
             && (rt::at(
-                &((self_).flags.clone()),
+                &(self_).flags,
                 world_rivers___RiverGrowth__index(
-                    self_,
-                    &((*(neighbor.clone()).as_ref().ok_or("expected a value")?).clone()),
+                    &self_,
+                    (&neighbor).as_ref().ok_or("expected a value")?,
                 )?,
             )? & rt::int_lshift(1i64, 3i64)?)
                 != 0)
         {
-            world_rivers___RiverGrowth__edge(
-                (*self_).clone(),
-                &((*(neighbor).as_ref().ok_or("expected a value")?).clone()),
+            self_.flags = world_rivers___RiverGrowth__edge(
+                self_.clone(),
+                (&neighbor).as_ref().ok_or("expected a value")?,
                 5i64,
             )?;
         }
     } else {
         if (incoming == 1i64) {
             let mut neighbor: Option<crate::openciv3::world::Tile> =
-                world_rivers___RiverGrowth__neighbor(self_, tile, 5i64)?;
+                world_rivers___RiverGrowth__neighbor(&self_, tile, 5i64)?;
             if ((neighbor).is_some()
                 && (rt::at(
-                    &((self_).flags.clone()),
+                    &(self_).flags,
                     world_rivers___RiverGrowth__index(
-                        self_,
-                        &((*(neighbor.clone()).as_ref().ok_or("expected a value")?).clone()),
+                        &self_,
+                        (&neighbor).as_ref().ok_or("expected a value")?,
                     )?,
                 )? & rt::int_lshift(1i64, 5i64)?)
                     != 0)
             {
-                world_rivers___RiverGrowth__edge(
-                    (*self_).clone(),
-                    &((*(neighbor).as_ref().ok_or("expected a value")?).clone()),
+                self_.flags = world_rivers___RiverGrowth__edge(
+                    self_.clone(),
+                    (&neighbor).as_ref().ok_or("expected a value")?,
                     3i64,
                 )?;
             }
         }
     }
-    Ok(())
+    Ok((self_).flags.clone())
 }
 
-// Python: openciv3/world_rivers.py:64
+// Python: openciv3/world_rivers.py:66
 pub(crate) fn world_rivers___RiverGrowth__score(
     self_: &world_rivers___RiverGrowth,
     tile: &crate::openciv3::world::Tile,
@@ -3982,8 +3733,8 @@ pub(crate) fn world_rivers___RiverGrowth__score(
         return Ok((2147483648i64).checked_neg().ok_or("integer overflow")?);
     }
     let mut onward: Vec<Option<crate::openciv3::world::Tile>> = {
-        let mut __comprehension_result_1401: Vec<Option<crate::openciv3::world::Tile>> = Vec::new();
-        let __comprehension_source_1400 = ({
+        let mut __comprehension_result_1439: Vec<Option<crate::openciv3::world::Tile>> = Vec::new();
+        let __comprehension_source_1438 = ({
             let __tuple_value = &((
                 rt::int_modulo(
                     (direction).checked_add(6i64).ok_or("integer overflow")?,
@@ -4001,45 +3752,43 @@ pub(crate) fn world_rivers___RiverGrowth__score(
                 __tuple_value.2.clone(),
             ]
         });
-        for d in __comprehension_source_1400.iter().cloned() {
-            __comprehension_result_1401.push(world_rivers___RiverGrowth__neighbor(
+        for d in __comprehension_source_1438.into_iter() {
+            __comprehension_result_1439.push(world_rivers___RiverGrowth__neighbor(
                 self_,
-                &((*(neighbor.clone()).as_ref().ok_or("expected a value")?).clone()),
+                (&neighbor).as_ref().ok_or("expected a value")?,
                 d,
             )?);
         }
-        __comprehension_result_1401
+        __comprehension_result_1439
     };
     if ({
-        let mut __comprehension_result_1403: Vec<bool> = Vec::new();
-        let __comprehension_source_1402 = (onward.clone());
-        for other in __comprehension_source_1402.iter().cloned() {
-            __comprehension_result_1403.push(world_rivers___RiverGrowth__borders(self_, &other)?);
+        let mut __comprehension_result_1441: Vec<bool> = Vec::new();
+        let __comprehension_source_1440 = (onward.clone());
+        for other in __comprehension_source_1440.into_iter() {
+            __comprehension_result_1441.push(world_rivers___RiverGrowth__borders(self_, &other)?);
         }
-        __comprehension_result_1403
+        __comprehension_result_1441
     })
     .into_iter()
     .any(|__value| __value)
     {
         return Ok((2147483648i64).checked_neg().ok_or("integer overflow")?);
     }
-    if crate::openciv3::hydrology::is_water(
-        &((*(neighbor.clone()).as_ref().ok_or("expected a value")?).clone()),
-    )? {
+    if crate::openciv3::hydrology::is_water((&neighbor).as_ref().ok_or("expected a value")?)? {
         return Ok(1000i64);
     }
     if ({
-        let mut __comprehension_result_1405: Vec<bool> = Vec::new();
-        let __comprehension_source_1404 = (onward.clone());
-        for other in __comprehension_source_1404.iter().cloned() {
-            __comprehension_result_1405.push(
+        let mut __comprehension_result_1443: Vec<bool> = Vec::new();
+        let __comprehension_source_1442 = (&onward);
+        for other in __comprehension_source_1442.iter() {
+            __comprehension_result_1443.push(
                 ((other).is_some()
                     && crate::openciv3::hydrology::is_water(
-                        &((*(other.clone()).as_ref().ok_or("expected a value")?).clone()),
+                        (other).as_ref().ok_or("expected a value")?,
                     )?),
             );
         }
-        __comprehension_result_1405
+        __comprehension_result_1443
     })
     .into_iter()
     .any(|__value| __value)
@@ -4059,24 +3808,22 @@ pub(crate) fn world_rivers___RiverGrowth__score(
     .ok_or("integer overflow")?)
 }
 
-// Python: openciv3/world_rivers.py:79
+// Python: openciv3/world_rivers.py:81
 pub(crate) fn world_rivers___RiverGrowth__flow(
-    mut self_: &mut world_rivers___RiverGrowth,
+    mut self_: world_rivers___RiverGrowth,
     tile: &Option<crate::openciv3::world::Tile>,
     mut incoming: i64,
     mut depth: i64,
-) -> rt::Result<()> {
+) -> rt::Result<world_rivers___RiverGrowth> {
     if ((depth > 16i64)
         || ((tile).is_none()
-            || crate::openciv3::hydrology::is_water(
-                &((*((*tile).clone()).as_ref().ok_or("expected a value")?).clone()),
-            )?))
+            || crate::openciv3::hydrology::is_water((tile).as_ref().ok_or("expected a value")?)?))
     {
-        return Ok(());
+        return Ok(self_);
     }
-    world_rivers___RiverGrowth__mark(
-        self_,
-        &((*((*tile).clone()).as_ref().ok_or("expected a value")?).clone()),
+    self_.flags = world_rivers___RiverGrowth__mark(
+        self_.clone(),
+        (tile).as_ref().ok_or("expected a value")?,
         incoming,
     )?;
     let mut directions: (i64, i64, i64) = (
@@ -4091,8 +3838,8 @@ pub(crate) fn world_rivers___RiverGrowth__flow(
         incoming,
     );
     let mut scores: Vec<i64> = {
-        let mut __comprehension_result_1407: Vec<i64> = Vec::new();
-        let __comprehension_source_1406 = ({
+        let mut __comprehension_result_1445: Vec<i64> = Vec::new();
+        let __comprehension_source_1444 = ({
             let __tuple_value = &(directions.clone());
             vec![
                 __tuple_value.0.clone(),
@@ -4100,14 +3847,14 @@ pub(crate) fn world_rivers___RiverGrowth__flow(
                 __tuple_value.2.clone(),
             ]
         });
-        for direction in __comprehension_source_1406.iter().cloned() {
-            __comprehension_result_1407.push(world_rivers___RiverGrowth__score(
-                self_,
-                &((*((*tile).clone()).as_ref().ok_or("expected a value")?).clone()),
+        for direction in __comprehension_source_1444.into_iter() {
+            __comprehension_result_1445.push(world_rivers___RiverGrowth__score(
+                &self_,
+                (tile).as_ref().ok_or("expected a value")?,
                 direction,
             )?);
         }
-        __comprehension_result_1407
+        __comprehension_result_1445
     };
     let mut best: i64 = {
         let __values = &((0i64..3i64).collect::<Vec<i64>>());
@@ -4130,13 +3877,13 @@ pub(crate) fn world_rivers___RiverGrowth__flow(
         (*__best).clone()
     };
     if (rt::at(&scores, best)? == (2147483648i64).checked_neg().ok_or("integer overflow")?) {
-        return Ok(());
+        return Ok(self_);
     }
-    world_rivers___RiverGrowth__flow(
-        &mut (*self_).clone(),
+    self_ = world_rivers___RiverGrowth__flow(
+        self_.clone(),
         &(world_rivers___RiverGrowth__neighbor(
-            self_,
-            &((*((*tile).clone()).as_ref().ok_or("expected a value")?).clone()),
+            &self_,
+            (tile).as_ref().ok_or("expected a value")?,
             rt::at(
                 &({
                     let __tuple_value = &directions;
@@ -4164,14 +3911,14 @@ pub(crate) fn world_rivers___RiverGrowth__flow(
     )?;
     let mut second: i64 = {
         let __values = &({
-            let mut __comprehension_result_1409: Vec<i64> = Vec::new();
-            let __comprehension_source_1408 = ((0i64..3i64).collect::<Vec<i64>>());
-            for index in __comprehension_source_1408.iter().cloned() {
+            let mut __comprehension_result_1447: Vec<i64> = Vec::new();
+            let __comprehension_source_1446 = ((0i64..3i64).collect::<Vec<i64>>());
+            for index in __comprehension_source_1446.into_iter() {
                 if (index != best) {
-                    __comprehension_result_1409.push(index);
+                    __comprehension_result_1447.push(index);
                 }
             }
-            __comprehension_result_1409
+            __comprehension_result_1447
         });
         let mut __items = __values.iter();
         let mut __best = __items.next().ok_or("max() arg is an empty sequence")?;
@@ -4228,11 +3975,11 @@ pub(crate) fn world_rivers___RiverGrowth__flow(
                 ((__value as f64) * (1.0 / 2147483647.0) * ((100i64) as f64)) as i64
             } < 33i64)))
     {
-        world_rivers___RiverGrowth__flow(
-            &mut (*self_).clone(),
+        self_ = world_rivers___RiverGrowth__flow(
+            self_.clone(),
             &(world_rivers___RiverGrowth__neighbor(
-                self_,
-                &((*((*tile).clone()).as_ref().ok_or("expected a value")?).clone()),
+                &self_,
+                (tile).as_ref().ok_or("expected a value")?,
                 rt::at(
                     &({
                         let __tuple_value = &directions;
@@ -4259,18 +4006,18 @@ pub(crate) fn world_rivers___RiverGrowth__flow(
             (depth).checked_add(1i64).ok_or("integer overflow")?,
         )?;
     }
-    Ok(())
+    Ok(self_)
 }
 
-// Python: openciv3/world_rivers.py:93
+// Python: openciv3/world_rivers.py:96
 pub(crate) fn world_rivers___RiverGrowth__generate(
-    mut self_: &mut world_rivers___RiverGrowth,
+    mut self_: world_rivers___RiverGrowth,
     mut ocean_percent: i64,
 ) -> rt::Result<crate::openciv3::world::WorldMap> {
     let mut sources: Vec<crate::openciv3::world::Tile> = {
-        let mut __comprehension_result_1413: Vec<crate::openciv3::world::Tile> = Vec::new();
-        let __comprehension_source_1410 = ((&(self_).world).tiles.clone());
-        for tile in __comprehension_source_1410.iter().cloned() {
+        let mut __comprehension_result_1451: Vec<crate::openciv3::world::Tile> = Vec::new();
+        let __comprehension_source_1448 = ((&(self_).world).tiles.clone());
+        for tile in __comprehension_source_1448.into_iter() {
             if ({
                 let __needle = (tile).overlay_terrain;
                 let __container = &({
@@ -4283,55 +4030,25 @@ pub(crate) fn world_rivers___RiverGrowth__generate(
                 });
                 __container.contains(&__needle)
             } && ({
-                let mut __comprehension_result_1412: Vec<bool> = Vec::new();
-                let __comprehension_source_1411 =
+                let mut __comprehension_result_1450: Vec<bool> = Vec::new();
+                let __comprehension_source_1449 =
                     (crate::openciv3::world::WorldMap__neighbors(&(self_).world, &tile)?);
-                for n in __comprehension_source_1411.iter().cloned() {
-                    __comprehension_result_1412.push(!(crate::openciv3::hydrology::is_water(&n)?));
+                for n in __comprehension_source_1449.into_iter() {
+                    __comprehension_result_1450.push(!(crate::openciv3::hydrology::is_water(&n)?));
                 }
-                __comprehension_result_1412
+                __comprehension_result_1450
             })
             .into_iter()
             .all(|__value| __value))
             {
-                __comprehension_result_1413.push(tile.clone());
+                __comprehension_result_1451.push(tile.clone());
             }
         }
-        __comprehension_result_1413
+        __comprehension_result_1451
     };
-    {
-        let mut __random = (self_).random.clone();
-        for __index in 0..sources.len().saturating_sub(1) {
-            __random._index = if __random._index < 55 {
-                __random._index + 1
-            } else {
-                1
-            };
-            __random._other = if __random._other < 55 {
-                __random._other + 1
-            } else {
-                1
-            };
-            let __sample_index = __random._index as usize;
-            let mut __value = (__random._values[__sample_index]
-                - __random._values[__random._other as usize]
-                + 2147483648i64)
-                .rem_euclid(4294967296i64)
-                - 2147483648i64;
-            if __value == 2147483647i64 {
-                __value -= 1;
-            }
-            if __value < 0 {
-                __value += 2147483647i64;
-            }
-            __random._values[__sample_index] = __value;
-            let __other = __index
-                + ((__value as f64) * (1.0 / 2147483647.0) * ((sources.len() - __index) as f64))
-                    as usize;
-            sources.swap(__index, __other);
-        }
-        ()
-    };
+    let mut random: crate::strategy::random::MapRandom = (self_).random.clone();
+    sources = crate::openciv3::world::shuffled_tiles(&mut random, sources)?;
+    self_.random = random;
     let mut expected_land: i64 = rt::int_float(rt::finite(
         (((&(&(self_).world).tiles).len() as i64) as f64)
             * rt::finite(
@@ -4344,13 +4061,13 @@ pub(crate) fn world_rivers___RiverGrowth__generate(
         if (started == maximum) {
             break;
         }
-        if world_rivers___RiverGrowth__borders(self_, &(Some(tile.clone())))? {
+        if world_rivers___RiverGrowth__borders(&self_, &(Some(tile.clone())))? {
             continue;
         }
         let mut directions: (i64, i64, i64, i64) = (1i64, 7i64, 5i64, 3i64);
         let mut scores: Vec<i64> = {
-            let mut __comprehension_result_1415: Vec<i64> = Vec::new();
-            let __comprehension_source_1414 = ({
+            let mut __comprehension_result_1453: Vec<i64> = Vec::new();
+            let __comprehension_source_1452 = ({
                 let __tuple_value = &(directions.clone());
                 vec![
                     __tuple_value.0.clone(),
@@ -4359,11 +4076,11 @@ pub(crate) fn world_rivers___RiverGrowth__generate(
                     __tuple_value.3.clone(),
                 ]
             });
-            for direction in __comprehension_source_1414.iter().cloned() {
-                __comprehension_result_1415
-                    .push(world_rivers___RiverGrowth__score(self_, &tile, direction)?);
+            for direction in __comprehension_source_1452.into_iter() {
+                __comprehension_result_1453
+                    .push(world_rivers___RiverGrowth__score(&self_, &tile, direction)?);
             }
-            __comprehension_result_1415
+            __comprehension_result_1453
         };
         let mut best: i64 = {
             let __values = &((0i64..4i64).collect::<Vec<i64>>());
@@ -4387,8 +4104,8 @@ pub(crate) fn world_rivers___RiverGrowth__generate(
         };
         if (rt::at(&scores, best)? != (2147483648i64).checked_neg().ok_or("integer overflow")?) {
             started = (started).checked_add(1i64).ok_or("integer overflow")?;
-            world_rivers___RiverGrowth__flow(
-                &mut self_,
+            self_ = world_rivers___RiverGrowth__flow(
+                self_,
                 &(Some(tile)),
                 rt::at(
                     &({
@@ -4409,8 +4126,8 @@ pub(crate) fn world_rivers___RiverGrowth__generate(
     let mut world: crate::openciv3::world::WorldMap = {
         let mut __replacement = ((self_).world.clone()).clone();
         __replacement.tiles = ({
-            let mut __comprehension_result_1417: Vec<crate::openciv3::world::Tile> = Vec::new();
-            let __comprehension_source_1416 = ({
+            let mut __comprehension_result_1455: Vec<crate::openciv3::world::Tile> = Vec::new();
+            let __comprehension_source_1454 = ({
                 let __left = (&(self_).world).tiles.clone();
                 let __right = (self_).flags.clone();
                 if false && __left.len() != __right.len() {
@@ -4425,14 +4142,14 @@ pub(crate) fn world_rivers___RiverGrowth__generate(
                 }
                 __result
             });
-            for (t, flags) in __comprehension_source_1416.iter().cloned() {
-                __comprehension_result_1417.push({
+            for (t, flags) in __comprehension_source_1454.into_iter() {
+                __comprehension_result_1455.push({
                     let mut __replacement = (t.clone()).clone();
                     __replacement.river_connections = flags;
                     __replacement
                 });
             }
-            __comprehension_result_1417
+            __comprehension_result_1455
         })
         .iter()
         .cloned()
@@ -4442,17 +4159,17 @@ pub(crate) fn world_rivers___RiverGrowth__generate(
     Ok({
         let mut __replacement = (world.clone()).clone();
         __replacement.tiles = ({
-            let mut __comprehension_result_1419: Vec<crate::openciv3::world::Tile> = Vec::new();
-            let __comprehension_source_1418 = ((world).tiles.clone());
-            for t in __comprehension_source_1418.iter().cloned() {
-                __comprehension_result_1419.push({
+            let mut __comprehension_result_1457: Vec<crate::openciv3::world::Tile> = Vec::new();
+            let __comprehension_source_1456 = ((world).tiles.clone());
+            for t in __comprehension_source_1456.into_iter() {
+                __comprehension_result_1457.push({
                     let mut __replacement = (t.clone()).clone();
                     __replacement.river_connections =
                         crate::openciv3::hydrology::river_edges(&world, &t)?;
                     __replacement
                 });
             }
-            __comprehension_result_1419
+            __comprehension_result_1457
         })
         .iter()
         .cloned()
@@ -4461,7 +4178,7 @@ pub(crate) fn world_rivers___RiverGrowth__generate(
     })
 }
 
-// Python: openciv3/world_rivers.py:116
+// Python: openciv3/world_rivers.py:121
 pub(crate) fn world_rivers__add_rivers(
     world: &crate::openciv3::world::WorldMap,
     mut ocean_percent: i64,
@@ -4483,7 +4200,7 @@ pub(crate) fn world_rivers__add_rivers(
             .into());
     }
     world_rivers___RiverGrowth__generate(
-        &mut world_rivers___RiverGrowth____post_init__(world_rivers___RiverGrowth {
+        world_rivers___RiverGrowth____post_init__(world_rivers___RiverGrowth {
             world: (*world).clone(),
             random: world_rivers___default_random()?,
             heights: world_rivers___default_heights()?,
@@ -4493,17 +4210,17 @@ pub(crate) fn world_rivers__add_rivers(
     )
 }
 
-// Python: openciv3/world_rivers.py:122
+// Python: openciv3/world_rivers.py:127
 pub(crate) fn world_rivers__add_flood_plains(
     world: &crate::openciv3::world::WorldMap,
 ) -> rt::Result<crate::openciv3::world::WorldMap> {
     Ok({
         let mut __replacement = ((*world).clone()).clone();
         __replacement.tiles = ({
-            let mut __comprehension_result_1421: Vec<crate::openciv3::world::Tile> = Vec::new();
-            let __comprehension_source_1420 = ((world).tiles.clone());
-            for tile in __comprehension_source_1420.iter().cloned() {
-                __comprehension_result_1421.push(
+            let mut __comprehension_result_1459: Vec<crate::openciv3::world::Tile> = Vec::new();
+            let __comprehension_source_1458 = ((world).tiles.clone());
+            for tile in __comprehension_source_1458.into_iter() {
+                __comprehension_result_1459.push(
                     (if (((tile).base_terrain == 0i64)
                         && (((tile).overlay_terrain == 0i64)
                             && (crate::openciv3::hydrology::river_edges(world, &tile)?) != 0))
@@ -4519,7 +4236,7 @@ pub(crate) fn world_rivers__add_flood_plains(
                     }),
                 );
             }
-            __comprehension_result_1421
+            __comprehension_result_1459
         })
         .iter()
         .cloned()
@@ -4580,10 +4297,10 @@ pub(crate) fn world_shape__label_continents(
     Ok({
         let mut __replacement = ((*world).clone()).clone();
         __replacement.tiles = ({
-            let mut __comprehension_result_1423: Vec<crate::openciv3::world::Tile> = Vec::new();
-            let __comprehension_source_1422 = ((world).tiles.clone());
-            for tile in __comprehension_source_1422.iter().cloned() {
-                __comprehension_result_1423.push({
+            let mut __comprehension_result_1461: Vec<crate::openciv3::world::Tile> = Vec::new();
+            let __comprehension_source_1460 = ((world).tiles.clone());
+            for tile in __comprehension_source_1460.into_iter() {
+                __comprehension_result_1461.push({
                     let mut __replacement = (tile.clone()).clone();
                     __replacement.continent = (labels)
                         .get(&(((tile).x, (tile).y)))
@@ -4592,7 +4309,7 @@ pub(crate) fn world_shape__label_continents(
                     __replacement
                 });
             }
-            __comprehension_result_1423
+            __comprehension_result_1461
         })
         .iter()
         .cloned()
@@ -4609,9 +4326,9 @@ pub(crate) fn world_shape__from_heights(
     mut ocean_coverage: i64,
 ) -> rt::Result<crate::openciv3::world::WorldMap> {
     if ({
-        let __boolean_123705958954000 = rt::int_modulo((height).width, 2i64)?;
-        if (__boolean_123705958954000) != 0 {
-            __boolean_123705958954000
+        let __boolean_1462 = rt::int_modulo((height).width, 2i64)?;
+        if (__boolean_1462) != 0 {
+            __boolean_1462
         } else {
             rt::int_modulo((height).height, 2i64)?
         }
@@ -4759,17 +4476,17 @@ pub(crate) fn world_shape__acceptable(
             )?,
     )?)?;
     let mut polar: i64 = ({
-        let mut __comprehension_result_1425: Vec<bool> = Vec::new();
-        let __comprehension_source_1424 = ((world).tiles.clone());
-        for tile in __comprehension_source_1424.iter().cloned() {
-            __comprehension_result_1425.push(
-                (!(crate::openciv3::hydrology::is_water(&tile)?)
+        let mut __comprehension_result_1464: Vec<bool> = Vec::new();
+        let __comprehension_source_1463 = (&(world).tiles);
+        for tile in __comprehension_source_1463.iter() {
+            __comprehension_result_1464.push(
+                (!(crate::openciv3::hydrology::is_water(tile)?)
                     && (((((tile).y) as f64) <= rt::finite(0.1f64 * (((world).height) as f64))?)
                         || ((((tile).y) as f64)
                             >= rt::finite(0.9f64 * (((world).height) as f64))?))),
             );
         }
-        __comprehension_result_1425
+        __comprehension_result_1464
     })
     .into_iter()
     .map(|value| value as i64)
@@ -4789,23 +4506,23 @@ pub(crate) fn world_shape__acceptable(
         >= rt::finite((((world).civilization_count) as f64) * 1.2f64)?)
         && ((rt::at(&sizes, 0i64)? <= (81i64).checked_mul(3i64).ok_or("integer overflow")?)
             && ((({
-                let mut __comprehension_result_1427: Vec<i64> = Vec::new();
-                let __comprehension_source_1426 = (sizes.clone());
-                for size in __comprehension_source_1426.iter().cloned() {
-                    __comprehension_result_1427.push(rt::int_floor_div(size, 81i64)?);
+                let mut __comprehension_result_1466: Vec<i64> = Vec::new();
+                let __comprehension_source_1465 = (&sizes);
+                for size in __comprehension_source_1465.iter().copied() {
+                    __comprehension_result_1466.push(rt::int_floor_div(size, 81i64)?);
                 }
-                __comprehension_result_1427
+                __comprehension_result_1466
             })
             .into_iter()
             .sum::<i64>()
                 >= (world).civilization_count)
                 && (((({
-                    let mut __comprehension_result_1429: Vec<bool> = Vec::new();
-                    let __comprehension_source_1428 = (sizes.clone());
-                    for size in __comprehension_source_1428.iter().cloned() {
-                        __comprehension_result_1429.push((rt::int_floor_div(size, 81i64)? > 1i64));
+                    let mut __comprehension_result_1468: Vec<bool> = Vec::new();
+                    let __comprehension_source_1467 = (&sizes);
+                    for size in __comprehension_source_1467.iter().copied() {
+                        __comprehension_result_1468.push((rt::int_floor_div(size, 81i64)? > 1i64));
                     }
-                    __comprehension_result_1429
+                    __comprehension_result_1468
                 })
                 .into_iter()
                 .map(|value| value as i64)
@@ -4820,10 +4537,10 @@ pub(crate) fn world_shape__continental_shelf(
     let mut coast: crate::openciv3::world::WorldMap = {
         let mut __replacement = ((*world).clone()).clone();
         __replacement.tiles = ({
-            let mut __comprehension_result_1433: Vec<crate::openciv3::world::Tile> = Vec::new();
-            let __comprehension_source_1430 = ((world).tiles.clone());
-            for tile in __comprehension_source_1430.iter().cloned() {
-                __comprehension_result_1433.push(
+            let mut __comprehension_result_1472: Vec<crate::openciv3::world::Tile> = Vec::new();
+            let __comprehension_source_1469 = ((world).tiles.clone());
+            for tile in __comprehension_source_1469.into_iter() {
+                __comprehension_result_1472.push(
                     (if ({
                         let __needle = (tile).base_terrain;
                         let __container = &({
@@ -4832,14 +4549,14 @@ pub(crate) fn world_shape__continental_shelf(
                         });
                         __container.contains(&__needle)
                     } && ({
-                        let mut __comprehension_result_1432: Vec<bool> = Vec::new();
-                        let __comprehension_source_1431 =
+                        let mut __comprehension_result_1471: Vec<bool> = Vec::new();
+                        let __comprehension_source_1470 =
                             (crate::openciv3::world::WorldMap__neighbors(world, &tile)?);
-                        for n in __comprehension_source_1431.iter().cloned() {
-                            __comprehension_result_1432
+                        for n in __comprehension_source_1470.into_iter() {
+                            __comprehension_result_1471
                                 .push(!(crate::openciv3::hydrology::is_water(&n)?));
                         }
-                        __comprehension_result_1432
+                        __comprehension_result_1471
                     })
                     .into_iter()
                     .any(|__value| __value))
@@ -4855,7 +4572,7 @@ pub(crate) fn world_shape__continental_shelf(
                     }),
                 );
             }
-            __comprehension_result_1433
+            __comprehension_result_1472
         })
         .iter()
         .cloned()
@@ -4865,19 +4582,19 @@ pub(crate) fn world_shape__continental_shelf(
     Ok({
         let mut __replacement = (coast.clone()).clone();
         __replacement.tiles = ({
-            let mut __comprehension_result_1437: Vec<crate::openciv3::world::Tile> = Vec::new();
-            let __comprehension_source_1434 = ((coast).tiles.clone());
-            for tile in __comprehension_source_1434.iter().cloned() {
-                __comprehension_result_1437.push(
+            let mut __comprehension_result_1476: Vec<crate::openciv3::world::Tile> = Vec::new();
+            let __comprehension_source_1473 = ((coast).tiles.clone());
+            for tile in __comprehension_source_1473.into_iter() {
+                __comprehension_result_1476.push(
                     (if (((tile).base_terrain == 13i64)
                         && ({
-                            let mut __comprehension_result_1436: Vec<bool> = Vec::new();
-                            let __comprehension_source_1435 =
+                            let mut __comprehension_result_1475: Vec<bool> = Vec::new();
+                            let __comprehension_source_1474 =
                                 (crate::openciv3::world::WorldMap__neighbors(&coast, &tile)?);
-                            for n in __comprehension_source_1435.iter().cloned() {
-                                __comprehension_result_1436.push(((n).base_terrain == 11i64));
+                            for n in __comprehension_source_1474.into_iter() {
+                                __comprehension_result_1475.push(((n).base_terrain == 11i64));
                             }
-                            __comprehension_result_1436
+                            __comprehension_result_1475
                         })
                         .into_iter()
                         .any(|__value| __value))
@@ -4893,7 +4610,7 @@ pub(crate) fn world_shape__continental_shelf(
                     }),
                 );
             }
-            __comprehension_result_1437
+            __comprehension_result_1476
         })
         .iter()
         .cloned()
@@ -5066,16 +4783,16 @@ pub(crate) fn world_starts__score_locations(
         let mut immediate: Vec<crate::openciv3::world::Tile> =
             crate::strategy::grid::within_rank(world, tile, 1i64)?;
         let mut score: i64 = ({
-            let mut __comprehension_result_1439: Vec<i64> = Vec::new();
-            let __comprehension_source_1438 = (immediate.clone());
-            for n in __comprehension_source_1438.iter().cloned() {
-                __comprehension_result_1439.push(
+            let mut __comprehension_result_1478: Vec<i64> = Vec::new();
+            let __comprehension_source_1477 = (&immediate);
+            for n in __comprehension_source_1477.iter() {
+                __comprehension_result_1478.push(
                     ((values)
                         .get(&(((n).x, (n).y)))
                         .ok_or("missing dict key")?
                         .clone())
                     .checked_add(
-                        (if crate::openciv3::hydrology::is_water(&n)? {
+                        (if crate::openciv3::hydrology::is_water(n)? {
                             30i64
                         } else {
                             0i64
@@ -5084,25 +4801,25 @@ pub(crate) fn world_starts__score_locations(
                     .ok_or("integer overflow")?,
                 );
             }
-            __comprehension_result_1439
+            __comprehension_result_1478
         })
         .into_iter()
         .sum::<i64>();
         score = (score)
             .checked_add(
                 ({
-                    let mut __comprehension_result_1441: Vec<i64> = Vec::new();
-                    let __comprehension_source_1440 =
+                    let mut __comprehension_result_1480: Vec<i64> = Vec::new();
+                    let __comprehension_source_1479 =
                         (crate::strategy::grid::within_rank(world, tile, workable_rank)?);
-                    for n in __comprehension_source_1440.iter().cloned() {
-                        __comprehension_result_1441.push(
+                    for n in __comprehension_source_1479.into_iter() {
+                        __comprehension_result_1480.push(
                             (values)
                                 .get(&(((n).x, (n).y)))
                                 .ok_or("missing dict key")?
                                 .clone(),
                         );
                     }
-                    __comprehension_result_1441
+                    __comprehension_result_1480
                 })
                 .into_iter()
                 .sum::<i64>(),
@@ -5114,13 +4831,13 @@ pub(crate) fn world_starts__score_locations(
         score = (score)
             .checked_add(
                 ({
-                    let mut __comprehension_result_1443: Vec<bool> = Vec::new();
-                    let __comprehension_source_1442 =
+                    let mut __comprehension_result_1482: Vec<bool> = Vec::new();
+                    let __comprehension_source_1481 =
                         (crate::strategy::grid::within_rank(world, tile, 4i64)?);
-                    for n in __comprehension_source_1442.iter().cloned() {
-                        __comprehension_result_1443.push(((n).continent == (tile).continent));
+                    for n in __comprehension_source_1481.into_iter() {
+                        __comprehension_result_1482.push(((n).continent == (tile).continent));
                     }
-                    __comprehension_result_1443
+                    __comprehension_result_1482
                 })
                 .into_iter()
                 .map(|value| value as i64)
@@ -5149,12 +4866,12 @@ pub(crate) fn world_starts__choose_starts(
     if (((world).civilization_count < 0i64)
         || (((world).civilization_distance < 0i64)
             || ({
-                let mut __comprehension_result_1445: Vec<bool> = Vec::new();
-                let __comprehension_source_1444 = ((world).tiles.clone());
-                for t in __comprehension_source_1444.iter().cloned() {
-                    __comprehension_result_1445.push(((t).continent < 0i64));
+                let mut __comprehension_result_1484: Vec<bool> = Vec::new();
+                let __comprehension_source_1483 = (&(world).tiles);
+                for t in __comprehension_source_1483.iter() {
+                    __comprehension_result_1484.push(((t).continent < 0i64));
                 }
-                __comprehension_result_1445
+                __comprehension_result_1484
             })
             .into_iter()
             .any(|__value| __value)))
@@ -5166,27 +4883,27 @@ pub(crate) fn world_starts__choose_starts(
         );
     }
     let mut scores: indexmap::IndexMap<(i64, i64), i64> = {
-        let __call_1446_0 = world;
-        let __call_1446_1 = terrains;
-        let __call_1446_2 = tile_yield;
-        let __call_1446_3 = workable_rank;
-        world_starts__score_locations(__call_1446_0, __call_1446_1, __call_1446_2, __call_1446_3)
+        let __call_1485_0 = world;
+        let __call_1485_1 = terrains;
+        let __call_1485_2 = tile_yield;
+        let __call_1485_3 = workable_rank;
+        world_starts__score_locations(__call_1485_0, __call_1485_1, __call_1485_2, __call_1485_3)
     }?;
     let mut candidates: Vec<crate::openciv3::world::Tile> = {
         let mut __decorated: Vec<(i64, crate::openciv3::world::Tile)> = Vec::new();
         for __item in ({
-            let mut __comprehension_result_1448: Vec<crate::openciv3::world::Tile> = Vec::new();
-            let __comprehension_source_1447 = ((world).tiles.clone());
-            for t in __comprehension_source_1447.iter().cloned() {
+            let mut __comprehension_result_1487: Vec<crate::openciv3::world::Tile> = Vec::new();
+            let __comprehension_source_1486 = (&(world).tiles);
+            for t in __comprehension_source_1486.iter() {
                 if {
                     let __needle = ((t).x, (t).y);
                     let __container = &scores;
                     __container.contains_key(&__needle)
                 } {
-                    __comprehension_result_1448.push(t.clone());
+                    __comprehension_result_1487.push((*t).clone());
                 }
             }
-            __comprehension_result_1448
+            __comprehension_result_1487
         })
         .into_iter()
         {
@@ -5217,12 +4934,12 @@ pub(crate) fn world_starts__choose_starts(
     let mut sizes: indexmap::IndexMap<i64, i64> = {
         let mut __counts: indexmap::IndexMap<i64, i64> = indexmap::IndexMap::new();
         for __item in ({
-            let mut __comprehension_result_1450: Vec<i64> = Vec::new();
-            let __comprehension_source_1449 = ((world).tiles.clone());
-            for t in __comprehension_source_1449.iter().cloned() {
-                __comprehension_result_1450.push((t).continent);
+            let mut __comprehension_result_1489: Vec<i64> = Vec::new();
+            let __comprehension_source_1488 = (&(world).tiles);
+            for t in __comprehension_source_1488.iter() {
+                __comprehension_result_1489.push((t).continent);
             }
-            __comprehension_result_1450
+            __comprehension_result_1489
         })
         .into_iter()
         {
@@ -5233,10 +4950,10 @@ pub(crate) fn world_starts__choose_starts(
     let mut luxuries: indexmap::IndexMap<i64, i64> = {
         let mut __counts: indexmap::IndexMap<i64, i64> = indexmap::IndexMap::new();
         for __item in ({
-            let mut __comprehension_result_1452: Vec<i64> = Vec::new();
-            let __comprehension_source_1451 = ((world).tiles.clone());
-            for t in __comprehension_source_1451.iter().cloned() {
-                if (!(crate::openciv3::hydrology::is_water(&t)?)
+            let mut __comprehension_result_1491: Vec<i64> = Vec::new();
+            let __comprehension_source_1490 = (&(world).tiles);
+            for t in __comprehension_source_1490.iter() {
+                if (!(crate::openciv3::hydrology::is_water(t)?)
                     && (((t).resource >= 0i64)
                         && (({
                             let __source = resources;
@@ -5246,10 +4963,10 @@ pub(crate) fn world_starts__choose_starts(
                         .kind
                             == 1i64)))
                 {
-                    __comprehension_result_1452.push((t).continent);
+                    __comprehension_result_1491.push((t).continent);
                 }
             }
-            __comprehension_result_1452
+            __comprehension_result_1491
         })
         .into_iter()
         {
@@ -5310,39 +5027,39 @@ pub(crate) fn world_starts__choose_starts(
                 continue;
             }
             if ({
-                let mut __comprehension_result_1454: Vec<bool> = Vec::new();
-                let __comprehension_source_1453 = (selected.clone());
-                for start in __comprehension_source_1453.iter().cloned() {
-                    __comprehension_result_1454.push(
+                let mut __comprehension_result_1493: Vec<bool> = Vec::new();
+                let __comprehension_source_1492 = (&selected);
+                for start in __comprehension_source_1492.iter() {
+                    __comprehension_result_1493.push(
                         (((start).continent == (tile).continent)
                             && (crate::strategy::grid::distance(
                                 &({
-                                    let __structural_value = (*world).clone();
+                                    let __structural_value = world;
                                     crate::strategy::grid::DistanceMap {
-                                        width: (__structural_value).width.clone(),
-                                        height: (__structural_value).height.clone(),
-                                        wrap_x: (__structural_value).wrap_x.clone(),
-                                        wrap_y: (__structural_value).wrap_y.clone(),
+                                        width: (__structural_value).width,
+                                        height: (__structural_value).height,
+                                        wrap_x: (__structural_value).wrap_x,
+                                        wrap_y: (__structural_value).wrap_y,
                                     }
                                 }),
                                 &({
-                                    let __structural_value = start.clone();
+                                    let __structural_value = start;
                                     crate::strategy::grid::GridPoint {
-                                        x: (__structural_value).x.clone(),
-                                        y: (__structural_value).y.clone(),
+                                        x: (__structural_value).x,
+                                        y: (__structural_value).y,
                                     }
                                 }),
                                 &({
-                                    let __structural_value = (*tile).clone();
+                                    let __structural_value = tile;
                                     crate::strategy::grid::GridPoint {
-                                        x: (__structural_value).x.clone(),
-                                        y: (__structural_value).y.clone(),
+                                        x: (__structural_value).x,
+                                        y: (__structural_value).y,
                                     }
                                 }),
                             )? < minimum_distance)),
                     );
                 }
-                __comprehension_result_1454
+                __comprehension_result_1493
             })
             .into_iter()
             .any(|__value| __value)
@@ -5370,8 +5087,8 @@ pub(crate) fn world_starts__choose_starts(
             break;
         }
     }
-    {
-        let mut __random = crate::strategy::random::MapRandom____post_init__(
+    selected = crate::openciv3::world::shuffled_tiles(
+        &mut crate::strategy::random::MapRandom____post_init__(
             crate::strategy::random::MapRandom {
                 seed: crate::strategy::random::seed32(
                     ((world).seed)
@@ -5382,46 +5099,17 @@ pub(crate) fn world_starts__choose_starts(
                 _index: 0i64,
                 _other: 21i64,
             },
-        )?;
-        for __index in 0..selected.len().saturating_sub(1) {
-            __random._index = if __random._index < 55 {
-                __random._index + 1
-            } else {
-                1
-            };
-            __random._other = if __random._other < 55 {
-                __random._other + 1
-            } else {
-                1
-            };
-            let __sample_index = __random._index as usize;
-            let mut __value = (__random._values[__sample_index]
-                - __random._values[__random._other as usize]
-                + 2147483648i64)
-                .rem_euclid(4294967296i64)
-                - 2147483648i64;
-            if __value == 2147483647i64 {
-                __value -= 1;
-            }
-            if __value < 0 {
-                __value += 2147483647i64;
-            }
-            __random._values[__sample_index] = __value;
-            let __other = __index
-                + ((__value as f64) * (1.0 / 2147483647.0) * ((selected.len() - __index) as f64))
-                    as usize;
-            selected.swap(__index, __other);
-        }
-        ()
-    };
+        )?,
+        selected,
+    )?;
     Ok(world_starts__StartLocations {
         points: ({
-            let mut __comprehension_result_1456: Vec<(i64, i64)> = Vec::new();
-            let __comprehension_source_1455 = (selected.clone());
-            for t in __comprehension_source_1455.iter().cloned() {
-                __comprehension_result_1456.push(((t).x, (t).y));
+            let mut __comprehension_result_1495: Vec<(i64, i64)> = Vec::new();
+            let __comprehension_source_1494 = (&selected);
+            for t in __comprehension_source_1494.iter() {
+                __comprehension_result_1495.push(((t).x, (t).y));
             }
-            __comprehension_result_1456
+            __comprehension_result_1495
         })
         .iter()
         .cloned()
@@ -5437,9 +5125,9 @@ pub(crate) fn world_textures__texture_for_junction(
     mut random: &mut crate::strategy::random::MapRandom,
 ) -> rt::Result<(i64, i64)> {
     if ({
-        let mut __comprehension_result_1458: Vec<bool> = Vec::new();
-        let __comprehension_source_1457 = ({
-            let __tuple_value = &((*terrains).clone());
+        let mut __comprehension_result_1497: Vec<bool> = Vec::new();
+        let __comprehension_source_1496 = ({
+            let __tuple_value = terrains;
             vec![
                 __tuple_value.0.clone(),
                 __tuple_value.1.clone(),
@@ -5447,8 +5135,8 @@ pub(crate) fn world_textures__texture_for_junction(
                 __tuple_value.3.clone(),
             ]
         });
-        for t in __comprehension_source_1457.iter().cloned() {
-            __comprehension_result_1458.push({
+        for t in __comprehension_source_1496.into_iter() {
+            __comprehension_result_1497.push({
                 let __needle = t;
                 let __container = &({
                     let __tuple_value = &((0i64, 1i64, 2i64, 3i64, 4i64, 11i64, 12i64, 13i64));
@@ -5466,7 +5154,7 @@ pub(crate) fn world_textures__texture_for_junction(
                 !__container.contains(&__needle)
             });
         }
-        __comprehension_result_1458
+        __comprehension_result_1497
     })
     .into_iter()
     .any(|__value| __value)
@@ -5476,9 +5164,9 @@ pub(crate) fn world_textures__texture_for_junction(
             .into());
     }
     let mut normalized: Vec<i64> = ({
-        let mut __comprehension_result_1460: Vec<i64> = Vec::new();
-        let __comprehension_source_1459 = ({
-            let __tuple_value = &((*terrains).clone());
+        let mut __comprehension_result_1499: Vec<i64> = Vec::new();
+        let __comprehension_source_1498 = ({
+            let __tuple_value = terrains;
             vec![
                 __tuple_value.0.clone(),
                 __tuple_value.1.clone(),
@@ -5486,10 +5174,10 @@ pub(crate) fn world_textures__texture_for_junction(
                 __tuple_value.3.clone(),
             ]
         });
-        for t in __comprehension_source_1459.iter().cloned() {
-            __comprehension_result_1460.push((if (t == 4i64) { 0i64 } else { t }));
+        for t in __comprehension_source_1498.into_iter() {
+            __comprehension_result_1499.push((if (t == 4i64) { 0i64 } else { t }));
         }
-        __comprehension_result_1460
+        __comprehension_result_1499
     })
     .iter()
     .cloned()
@@ -5740,8 +5428,8 @@ pub(crate) fn world_textures__texture_for_junction(
     .ok_or("missing dict key")?
     .clone();
     let mut index: i64 = ({
-        let mut __comprehension_result_1462: Vec<i64> = Vec::new();
-        let __comprehension_source_1461 = ({
+        let mut __comprehension_result_1501: Vec<i64> = Vec::new();
+        let __comprehension_source_1500 = ({
             let __left = normalized.clone();
             let __right = {
                 let __tuple_value = &((1i64, 3i64, 9i64, 27i64));
@@ -5764,8 +5452,8 @@ pub(crate) fn world_textures__texture_for_junction(
             }
             __result
         });
-        for (terrain, weight) in __comprehension_source_1461.iter().cloned() {
-            __comprehension_result_1462.push(
+        for (terrain, weight) in __comprehension_source_1500.into_iter() {
+            __comprehension_result_1501.push(
                 (if (terrain == first) {
                     0i64
                 } else {
@@ -5775,7 +5463,7 @@ pub(crate) fn world_textures__texture_for_junction(
                 .ok_or("integer overflow")?,
             );
         }
-        __comprehension_result_1462
+        __comprehension_result_1501
     })
     .into_iter()
     .sum::<i64>();

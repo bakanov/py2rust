@@ -197,13 +197,13 @@ pub(crate) fn standalone_ruleset(
         )?;
         if (!(rt::json_kind(&(upgrades.clone())) == "array")
             || ({
-                let mut __comprehension_result_1271: Vec<bool> = Vec::new();
-                let __comprehension_source_1270 = (rt::json_array(&(upgrades.clone()))?);
-                for target in __comprehension_source_1270.iter().cloned() {
-                    __comprehension_result_1271
+                let mut __comprehension_result_1308: Vec<bool> = Vec::new();
+                let __comprehension_source_1307 = (rt::json_array(&(upgrades.clone()))?);
+                for target in __comprehension_source_1307.into_iter() {
+                    __comprehension_result_1308
                         .push(!(rt::json_kind(&(target.clone())) == "string"));
                 }
-                __comprehension_result_1271
+                __comprehension_result_1308
             })
             .into_iter()
             .any(|__value| __value))
@@ -220,9 +220,9 @@ pub(crate) fn standalone_ruleset(
         }
         {
             let __value = rt::json_from_array({
-                let mut __comprehension_result_1273: Vec<rt::Json> = Vec::new();
-                let __comprehension_source_1272 = (rt::json_array(&(upgrades.clone()))?);
-                for target in __comprehension_source_1272.iter().cloned() {
+                let mut __comprehension_result_1310: Vec<rt::Json> = Vec::new();
+                let __comprehension_source_1309 = (rt::json_array(&(upgrades.clone()))?);
+                for target in __comprehension_source_1309.into_iter() {
                     if (rt::json_kind(&(target.clone())) == "string" && {
                         let __needle = rt::json_string(&(target.clone()))?;
                         let __container = {
@@ -243,10 +243,10 @@ pub(crate) fn standalone_ruleset(
                         };
                         __container.contains_key(&__needle)
                     }) {
-                        __comprehension_result_1273.push(target.clone());
+                        __comprehension_result_1310.push(target.clone());
                     }
                 }
-                __comprehension_result_1273
+                __comprehension_result_1310
             })?;
             let __key = "upgradesTo".to_string();
             prototype

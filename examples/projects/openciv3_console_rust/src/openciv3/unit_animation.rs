@@ -1,25 +1,25 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct Pose {
-    pub(crate) action: String,
-    pub(crate) started: f64,
-    pub(crate) loops: bool,
-    pub(crate) transition: bool,
+pub struct Pose {
+    pub action: String,
+    pub started: f64,
+    pub loops: bool,
+    pub transition: bool,
 }
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct UnitMotion {
-    pub(crate) started: f64,
-    pub(crate) dx: i64,
-    pub(crate) dy: i64,
+pub struct UnitMotion {
+    pub started: f64,
+    pub dx: i64,
+    pub dy: i64,
 }
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct UnitAnimation {
-    pub(crate) poses: indexmap::IndexMap<i64, Pose>,
-    pub(crate) positions: indexmap::IndexMap<i64, (i64, i64)>,
-    pub(crate) runs: indexmap::IndexMap<i64, UnitMotion>,
+pub struct UnitAnimation {
+    pub poses: indexmap::IndexMap<i64, Pose>,
+    pub positions: indexmap::IndexMap<i64, (i64, i64)>,
+    pub runs: indexmap::IndexMap<i64, UnitMotion>,
 }
 
 // Python: openciv3/unit_animation.py:16
@@ -165,9 +165,9 @@ pub(crate) fn UnitAnimation__pose(
     let mut action: String = String::new();
     if (&(unit).worker_job).is_some() {
         action = {
-            let __boolean_123705974183504 = job_animation.to_owned();
-            if !(__boolean_123705974183504).is_empty() {
-                __boolean_123705974183504
+            let __boolean_714 = job_animation.to_owned();
+            if !(__boolean_714).is_empty() {
+                __boolean_714
             } else {
                 {
                     let __mapping = {
@@ -324,10 +324,8 @@ pub(crate) fn UnitAnimation__motion(
     }
     let mut run: Option<UnitMotion> = ((self_).runs.clone()).get(&((unit).id)).cloned();
     if ((run).is_some()
-        && (UnitMotion__progress(
-            &((*(run.clone()).as_ref().ok_or("expected a value")?).clone()),
-            now,
-        )? >= ((1i64) as f64)))
+        && (UnitMotion__progress((&run).as_ref().ok_or("expected a value")?, now)?
+            >= ((1i64) as f64)))
     {
         ((self_).runs).remove(&((unit).id));
         return Ok(None);
@@ -341,13 +339,13 @@ pub(crate) fn UnitAnimation__prune_motion(
     visible: &std::collections::BTreeSet<i64>,
 ) -> rt::Result<()> {
     self_.positions = {
-        let mut __comprehension_result_700: indexmap::IndexMap<i64, (i64, i64)> =
+        let mut __comprehension_result_716: indexmap::IndexMap<i64, (i64, i64)> =
             indexmap::IndexMap::new();
-        let __comprehension_source_699 = (((self_).positions.clone())
+        let __comprehension_source_715 = (((self_).positions.clone())
             .iter()
             .map(|(__key, __value)| (__key.clone(), __value.clone()))
             .collect::<Vec<_>>());
-        for (key, point) in __comprehension_source_699.iter().cloned() {
+        for (key, point) in __comprehension_source_715.into_iter() {
             if {
                 let __needle = key;
                 let __container = visible;
@@ -355,20 +353,20 @@ pub(crate) fn UnitAnimation__prune_motion(
             } {
                 {
                     let (__key, __value) = (key, point.clone());
-                    __comprehension_result_700.insert(__key, __value);
+                    __comprehension_result_716.insert(__key, __value);
                 }
             }
         }
-        __comprehension_result_700
+        __comprehension_result_716
     };
     self_.runs = {
-        let mut __comprehension_result_702: indexmap::IndexMap<i64, UnitMotion> =
+        let mut __comprehension_result_718: indexmap::IndexMap<i64, UnitMotion> =
             indexmap::IndexMap::new();
-        let __comprehension_source_701 = (((self_).runs.clone())
+        let __comprehension_source_717 = (((self_).runs.clone())
             .iter()
             .map(|(__key, __value)| (__key.clone(), __value.clone()))
             .collect::<Vec<_>>());
-        for (key, run) in __comprehension_source_701.iter().cloned() {
+        for (key, run) in __comprehension_source_717.into_iter() {
             if {
                 let __needle = key;
                 let __container = visible;
@@ -376,11 +374,11 @@ pub(crate) fn UnitAnimation__prune_motion(
             } {
                 {
                     let (__key, __value) = (key, run.clone());
-                    __comprehension_result_702.insert(__key, __value);
+                    __comprehension_result_718.insert(__key, __value);
                 }
             }
         }
-        __comprehension_result_702
+        __comprehension_result_718
     };
     Ok(())
 }
@@ -391,13 +389,13 @@ pub(crate) fn UnitAnimation__prune(
     live: &std::collections::BTreeSet<i64>,
 ) -> rt::Result<()> {
     self_.poses = {
-        let mut __comprehension_result_704: indexmap::IndexMap<i64, Pose> =
+        let mut __comprehension_result_720: indexmap::IndexMap<i64, Pose> =
             indexmap::IndexMap::new();
-        let __comprehension_source_703 = (((self_).poses.clone())
+        let __comprehension_source_719 = (((self_).poses.clone())
             .iter()
             .map(|(__key, __value)| (__key.clone(), __value.clone()))
             .collect::<Vec<_>>());
-        for (key, pose) in __comprehension_source_703.iter().cloned() {
+        for (key, pose) in __comprehension_source_719.into_iter() {
             if {
                 let __needle = key;
                 let __container = live;
@@ -405,11 +403,11 @@ pub(crate) fn UnitAnimation__prune(
             } {
                 {
                     let (__key, __value) = (key, pose.clone());
-                    __comprehension_result_704.insert(__key, __value);
+                    __comprehension_result_720.insert(__key, __value);
                 }
             }
         }
-        __comprehension_result_704
+        __comprehension_result_720
     };
     Ok(())
 }

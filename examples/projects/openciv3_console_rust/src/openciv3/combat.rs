@@ -1,7 +1,7 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
-pub(crate) enum CombatOutcome {
+pub enum CombatOutcome {
     IMPOSSIBLE,
     ATTACKER_KILLED,
     DEFENDER_KILLED,
@@ -10,27 +10,29 @@ pub(crate) enum CombatOutcome {
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct Promotion {
-    pub(crate) unit_id: i64,
-    pub(crate) owner: i64,
-    pub(crate) unit_name: String,
-    pub(crate) rank: String,
+pub struct Promotion {
+    pub unit_id: i64,
+    pub owner: i64,
+    pub unit_name: String,
+    pub rank: String,
 }
 
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct CombatResult {
-    pub(crate) outcome: CombatOutcome,
-    pub(crate) rounds: i64,
-    pub(crate) bombarder: Option<i64>,
-    pub(crate) bombard_hit: bool,
-    pub(crate) promotion: Option<Promotion>,
-    pub(crate) removal: Option<crate::openciv3::unit_lifecycle::RemovalResult>,
-    pub(crate) protection_wars: Vec<crate::openciv3::diplomacy_actions::WarDeclaration>,
-    pub(crate) captured_unit: Option<i64>,
-    pub(crate) golden_age_started: Option<i64>,
+#[derive(Clone, PartialEq)]
+pub struct CombatResult {
+    pub outcome: CombatOutcome,
+    pub rounds: i64,
+    pub bombarder: Option<i64>,
+    pub bombard_hit: bool,
+    pub promotion: Option<Promotion>,
+    pub removal: Option<crate::openciv3::unit_lifecycle::RemovalResult>,
+    pub protection_wars: Vec<crate::openciv3::diplomacy_actions::WarDeclaration>,
+    pub captured_unit: Option<i64>,
+    pub golden_age_started: Option<i64>,
+    pub attacker_state: Option<crate::openciv3::units::Unit>,
+    pub defender_state: Option<crate::openciv3::units::Unit>,
 }
 
-// Python: openciv3/combat.py:45
+// Python: openciv3/combat.py:47
 pub(crate) fn CombatResult__promoted(self_: &CombatResult) -> rt::Result<Option<i64>> {
     Ok((if (&(self_).promotion).is_none() {
         None
@@ -45,7 +47,7 @@ pub(crate) fn CombatResult__promoted(self_: &CombatResult) -> rt::Result<Option<
     }))
 }
 
-// Python: openciv3/combat.py:49
+// Python: openciv3/combat.py:51
 pub(crate) fn retreat_chance(
     game: &crate::openciv3::game_state::GameState,
     unit: &crate::openciv3::units::Unit,
@@ -80,7 +82,7 @@ pub(crate) fn retreat_chance(
     )?)
 }
 
-// Python: openciv3/combat.py:56
+// Python: openciv3/combat.py:58
 pub(crate) fn promote(
     game: &crate::openciv3::game_state::GameState,
     mut unit: crate::openciv3::units::Unit,
@@ -101,7 +103,7 @@ pub(crate) fn promote(
     Ok(true)
 }
 
-// Python: openciv3/combat.py:64
+// Python: openciv3/combat.py:66
 pub(crate) fn roll_promotion(
     game: &crate::openciv3::game_state::GameState,
     unit: &crate::openciv3::units::Unit,
@@ -177,7 +179,7 @@ pub(crate) fn roll_promotion(
     }))
 }
 
-// Python: openciv3/combat.py:82
+// Python: openciv3/combat.py:84
 pub(crate) fn _capture_defeated_unit(
     mut game: crate::openciv3::game_state::GameState,
     victor: &crate::openciv3::units::Unit,
@@ -257,7 +259,7 @@ pub(crate) fn _capture_defeated_unit(
 ///
 /// A defending retreat counts only after the unit actually moves. This avoids
 /// the legacy success result when its movement was exhausted or blocked.
-// Python: openciv3/combat.py:96
+// Python: openciv3/combat.py:98
 pub(crate) fn fight(
     mut game: crate::openciv3::game_state::GameState,
     mut attacker: crate::openciv3::units::Unit,
@@ -274,24 +276,26 @@ pub(crate) fn fight(
         protection_wars: vec![],
         captured_unit: None,
         golden_age_started: None,
+        attacker_state: None,
+        defender_state: None,
     };
     if (!(({
-        let mut __comprehension_result_651: Vec<bool> = Vec::new();
-        let __comprehension_source_650 = ((game).units.clone());
-        for unit in __comprehension_source_650.iter().cloned() {
-            __comprehension_result_651.push(((unit).id == (attacker).id));
+        let mut __comprehension_result_665: Vec<bool> = Vec::new();
+        let __comprehension_source_664 = (&(game).units);
+        for unit in __comprehension_source_664.iter() {
+            __comprehension_result_665.push(((unit).id == (attacker).id));
         }
-        __comprehension_result_651
+        __comprehension_result_665
     })
     .into_iter()
     .any(|__value| __value))
         || !(({
-            let mut __comprehension_result_653: Vec<bool> = Vec::new();
-            let __comprehension_source_652 = ((game).units.clone());
-            for unit in __comprehension_source_652.iter().cloned() {
-                __comprehension_result_653.push(((unit).id == (defender).id));
+            let mut __comprehension_result_667: Vec<bool> = Vec::new();
+            let __comprehension_source_666 = (&(game).units);
+            for unit in __comprehension_source_666.iter() {
+                __comprehension_result_667.push(((unit).id == (defender).id));
             }
-            __comprehension_result_653
+            __comprehension_result_667
         })
         .into_iter()
         .any(|__value| __value)))
@@ -317,7 +321,7 @@ pub(crate) fn fight(
                     let __needle = __value;
                     let __container = &(crate::openciv3::world::WorldMap__neighbors(
                         &(game).world,
-                        &((*(origin.clone()).as_ref().ok_or("expected a value")?).clone()),
+                        (&origin).as_ref().ok_or("expected a value")?,
                     )?);
                     !__container.contains(&__needle)
                 }
@@ -343,37 +347,37 @@ pub(crate) fn fight(
         &None,
     )?;
     let mut defense: f64 = {
-        let __call_654_0 = &game;
-        let __call_654_1 = &defender;
-        let __call_654_2 = crate::openciv3::combat_strength::CombatRole::DEFENSE;
-        let __call_654_3 = &origin;
-        let __call_654_default_4 = &None;
+        let __call_668_0 = &game;
+        let __call_668_1 = &defender;
+        let __call_668_2 = crate::openciv3::combat_strength::CombatRole::DEFENSE;
+        let __call_668_3 = &origin;
+        let __call_668_default_4 = &None;
         crate::openciv3::combat_strength::combat_strength(
-            __call_654_0,
-            __call_654_1,
-            __call_654_2,
-            __call_654_3,
-            __call_654_default_4,
+            __call_668_0,
+            __call_668_1,
+            __call_668_2,
+            __call_668_3,
+            __call_668_default_4,
         )
     }?;
     if (rt::finite(attack + defense)? <= ((0i64) as f64)) {
         return Ok(impossible);
     }
     let mut wars: Vec<crate::openciv3::diplomacy_actions::WarDeclaration> = {
-        let __call_655_0 = &game;
-        let __call_655_1 = (attacker).owner;
-        let __call_655_2 = (defender).owner;
-        let __call_655_3 = &((
+        let __call_669_0 = &game;
+        let __call_669_1 = (attacker).owner;
+        let __call_669_2 = (defender).owner;
+        let __call_669_3 = &((
             ((*(target.clone()).as_ref().ok_or("expected a value")?).clone()).x,
             ((*(target.clone()).as_ref().ok_or("expected a value")?).clone()).y,
         ));
-        let __call_655_4 = rng.clone();
+        let __call_669_4 = rng.clone();
         crate::openciv3::diplomacy_actions::honor_mutual_protection(
-            __call_655_0,
-            __call_655_1,
-            __call_655_2,
-            __call_655_3,
-            __call_655_4,
+            __call_669_0,
+            __call_669_1,
+            __call_669_2,
+            __call_669_3,
+            __call_669_4,
         )
     }?;
     let mut odds: f64 = rt::float_true_div(attack, rt::finite(attack + defense)?)?;
@@ -410,18 +414,18 @@ pub(crate) fn fight(
     if ((bombarder).is_some() && ((attacker).hit_points > 1i64)) {
         fired = Some(((*(bombarder.clone()).as_ref().ok_or("expected a value")?).clone()).id);
         let mut resistance: f64 = {
-            let __call_656_0 = &game;
-            let __call_656_1 = &attacker;
-            let __call_656_2 =
+            let __call_670_0 = &game;
+            let __call_670_1 = &attacker;
+            let __call_670_2 =
                 crate::openciv3::combat_strength::CombatRole::DEFENSIVE_BOMBARD_DEFENSE;
-            let __call_656_3 = &target;
-            let __call_656_default_4 = &None;
+            let __call_670_3 = &target;
+            let __call_670_default_4 = &None;
             crate::openciv3::combat_strength::combat_strength(
-                __call_656_0,
-                __call_656_1,
-                __call_656_2,
-                __call_656_3,
-                __call_656_default_4,
+                __call_670_0,
+                __call_670_1,
+                __call_670_2,
+                __call_670_3,
+                __call_670_default_4,
             )
         }?;
         hit = (rt::random_random(&rng)
@@ -440,13 +444,13 @@ pub(crate) fn fight(
     }
     let mut retreat_eligible: bool = (((defender).hit_points > 1i64)
         && !(({
-            let mut __comprehension_result_658: Vec<bool> = Vec::new();
-            let __comprehension_source_657 = ((game).cities.clone());
-            for city in __comprehension_source_657.iter().cloned() {
-                __comprehension_result_658
+            let mut __comprehension_result_672: Vec<bool> = Vec::new();
+            let __comprehension_source_671 = (&(game).cities);
+            for city in __comprehension_source_671.iter() {
+                __comprehension_result_672
                     .push((((city).x, (city).y) == ((defender).x, (defender).y)));
             }
-            __comprehension_result_658
+            __comprehension_result_672
         })
         .into_iter()
         .any(|__value| __value)));
@@ -507,6 +511,8 @@ pub(crate) fn fight(
                         bombarder: fired,
                         bombard_hit: hit,
                         protection_wars: wars,
+                        attacker_state: Some(attacker),
+                        defender_state: Some(defender),
                         promotion: None,
                         removal: None,
                         captured_unit: None,
@@ -519,7 +525,7 @@ pub(crate) fn fight(
                 .ok_or("integer overflow")?;
             if ((defender).hit_points <= 0i64) {
                 outcome = CombatOutcome::DEFENDER_KILLED;
-                (dead, survivor) = (defender, attacker);
+                (dead, survivor) = (defender.clone(), attacker.clone());
                 break;
             }
         } else {
@@ -532,6 +538,8 @@ pub(crate) fn fight(
                     bombarder: fired,
                     bombard_hit: hit,
                     protection_wars: wars,
+                    attacker_state: Some(attacker),
+                    defender_state: Some(defender),
                     promotion: None,
                     removal: None,
                     captured_unit: None,
@@ -543,7 +551,7 @@ pub(crate) fn fight(
                 .ok_or("integer overflow")?;
             if ((attacker).hit_points <= 0i64) {
                 outcome = CombatOutcome::ATTACKER_KILLED;
-                (dead, survivor) = (attacker, defender);
+                (dead, survivor) = (attacker.clone(), defender.clone());
                 break;
             }
         }
@@ -632,5 +640,7 @@ pub(crate) fn fight(
         protection_wars: wars,
         captured_unit: captured,
         golden_age_started: age_started,
+        attacker_state: Some(attacker),
+        defender_state: Some(defender),
     })
 }

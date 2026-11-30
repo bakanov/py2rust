@@ -1,7 +1,7 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
-pub(crate) enum VictoryKind {
+pub enum VictoryKind {
     DOMINATION,
     CONQUEST,
     SPACE_RACE,
@@ -14,25 +14,25 @@ pub(crate) enum VictoryKind {
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct VictoryResult {
-    pub(crate) owner: i64,
-    pub(crate) kind: Option<VictoryKind>,
-    pub(crate) turn: Option<i64>,
+pub struct VictoryResult {
+    pub owner: i64,
+    pub kind: Option<VictoryKind>,
+    pub turn: Option<i64>,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct VictoryStatus {
-    pub(crate) owner: i64,
-    pub(crate) rivals_alive: i64,
-    pub(crate) area_percent: Option<i64>,
-    pub(crate) population_percent: Option<i64>,
-    pub(crate) score: i64,
-    pub(crate) current_turn_score: i64,
-    pub(crate) turn: i64,
-    pub(crate) culture: i64,
-    pub(crate) largest_city_culture: i64,
-    pub(crate) members: Vec<i64>,
-    pub(crate) victory_points: i64,
+pub struct VictoryStatus {
+    pub owner: i64,
+    pub rivals_alive: i64,
+    pub area_percent: Option<i64>,
+    pub population_percent: Option<i64>,
+    pub score: i64,
+    pub current_turn_score: i64,
+    pub turn: i64,
+    pub culture: i64,
+    pub largest_city_culture: i64,
+    pub members: Vec<i64>,
+    pub victory_points: i64,
 }
 
 // Python: openciv3/victory.py:53
@@ -112,9 +112,9 @@ pub(crate) fn victory_statuses(
         }
     }
     let mut eligible_tiles: Vec<crate::openciv3::world::Tile> = {
-        let mut __comprehension_result_374: Vec<crate::openciv3::world::Tile> = Vec::new();
-        let __comprehension_source_373 = ((&(game).world).tiles.clone());
-        for tile in __comprehension_source_373.iter().cloned() {
+        let mut __comprehension_result_385: Vec<crate::openciv3::world::Tile> = Vec::new();
+        let __comprehension_source_384 = (&(&(game).world).tiles);
+        for tile in __comprehension_source_384.iter() {
             if {
                 let __needle = (tile).base_terrain;
                 let __container = &({
@@ -123,18 +123,18 @@ pub(crate) fn victory_statuses(
                 });
                 !__container.contains(&__needle)
             } {
-                __comprehension_result_374.push(tile.clone());
+                __comprehension_result_385.push((*tile).clone());
             }
         }
-        __comprehension_result_374
+        __comprehension_result_385
     };
     let mut total_population: i64 = ({
-        let mut __comprehension_result_376: Vec<i64> = Vec::new();
-        let __comprehension_source_375 = ((game).cities.clone());
-        for city in __comprehension_source_375.iter().cloned() {
-            __comprehension_result_376.push(crate::openciv3::cities::City__size(&city)?);
+        let mut __comprehension_result_387: Vec<i64> = Vec::new();
+        let __comprehension_source_386 = ((game).cities.clone());
+        for city in __comprehension_source_386.into_iter() {
+            __comprehension_result_387.push(crate::openciv3::cities::City__size(&city)?);
         }
-        __comprehension_result_376
+        __comprehension_result_387
     })
     .into_iter()
     .sum::<i64>();
@@ -142,27 +142,27 @@ pub(crate) fn victory_statuses(
     for mut members in (groups.clone()).values().cloned().collect::<Vec<_>>() {
         let mut owner: i64 = rt::at(&members, 0i64)?;
         let mut cities: Vec<crate::openciv3::cities::City> = {
-            let mut __comprehension_result_378: Vec<crate::openciv3::cities::City> = Vec::new();
-            let __comprehension_source_377 = ((game).cities.clone());
-            for city in __comprehension_source_377.iter().cloned() {
+            let mut __comprehension_result_389: Vec<crate::openciv3::cities::City> = Vec::new();
+            let __comprehension_source_388 = (&(game).cities);
+            for city in __comprehension_source_388.iter() {
                 if {
                     let __needle = (city).owner;
                     let __container = &members;
                     __container.contains(&__needle)
                 } {
-                    __comprehension_result_378.push(city.clone());
+                    __comprehension_result_389.push((*city).clone());
                 }
             }
-            __comprehension_result_378
+            __comprehension_result_389
         };
         let mut ids: std::collections::BTreeSet<i64> = {
-            let mut __comprehension_result_380: std::collections::BTreeSet<i64> =
+            let mut __comprehension_result_391: std::collections::BTreeSet<i64> =
                 std::collections::BTreeSet::new();
-            let __comprehension_source_379 = (cities.clone());
-            for city in __comprehension_source_379.iter().cloned() {
-                __comprehension_result_380.insert((city).id);
+            let __comprehension_source_390 = (&cities);
+            for city in __comprehension_source_390.iter() {
+                __comprehension_result_391.insert((city).id);
             }
-            __comprehension_result_380
+            __comprehension_result_391
         };
         let mut known: std::collections::BTreeSet<(i64, i64)> = std::collections::BTreeSet::new();
         for mut member in (members).iter().copied() {
@@ -175,10 +175,10 @@ pub(crate) fn victory_statuses(
             );
         }
         let mut area: i64 = ({
-            let mut __comprehension_result_382: Vec<bool> = Vec::new();
-            let __comprehension_source_381 = (eligible_tiles.clone());
-            for tile in __comprehension_source_381.iter().cloned() {
-                __comprehension_result_382.push(
+            let mut __comprehension_result_393: Vec<bool> = Vec::new();
+            let __comprehension_source_392 = (eligible_tiles.clone());
+            for tile in __comprehension_source_392.into_iter() {
+                __comprehension_result_393.push(
                     ({
                         let __needle = ((tile).x, (tile).y);
                         let __container = &known;
@@ -196,37 +196,37 @@ pub(crate) fn victory_statuses(
                     }),
                 );
             }
-            __comprehension_result_382
+            __comprehension_result_393
         })
         .into_iter()
         .map(|value| value as i64)
         .sum::<i64>();
         let mut history: Vec<Vec<crate::openciv3::history::HistoryRecord>> = {
-            let mut __comprehension_result_384: Vec<Vec<crate::openciv3::history::HistoryRecord>> =
+            let mut __comprehension_result_395: Vec<Vec<crate::openciv3::history::HistoryRecord>> =
                 Vec::new();
-            let __comprehension_source_383 = (members.clone());
-            for member in __comprehension_source_383.iter().cloned() {
-                __comprehension_result_384.push({
+            let __comprehension_source_394 = (members.clone());
+            for member in __comprehension_source_394.into_iter() {
+                __comprehension_result_395.push({
                     let __mapping = &(game).history;
                     let __key = member;
                     let __default = vec![];
                     __mapping.get(&__key).cloned().unwrap_or(__default)
                 });
             }
-            __comprehension_result_384
+            __comprehension_result_395
         };
         let mut culture: Vec<i64> = {
-            let mut __comprehension_result_386: Vec<i64> = Vec::new();
-            let __comprehension_source_385 = (cities.clone());
-            for city in __comprehension_source_385.iter().cloned() {
-                __comprehension_result_386.push({
+            let mut __comprehension_result_397: Vec<i64> = Vec::new();
+            let __comprehension_source_396 = (cities.clone());
+            for city in __comprehension_source_396.into_iter() {
+                __comprehension_result_397.push({
                     let __mapping = &(city).culture;
                     let __key = (city).owner;
                     let __default = 0i64;
                     __mapping.get(&__key).cloned().unwrap_or(__default)
                 });
             }
-            __comprehension_result_386
+            __comprehension_result_397
         };
         {
             result.push(VictoryStatus {
@@ -245,13 +245,13 @@ pub(crate) fn victory_statuses(
                 population_percent: (if (total_population != 0i64) {
                     Some(rt::int_floor_div(
                         (({
-                            let mut __comprehension_result_388: Vec<i64> = Vec::new();
-                            let __comprehension_source_387 = (cities.clone());
-                            for city in __comprehension_source_387.iter().cloned() {
-                                __comprehension_result_388
+                            let mut __comprehension_result_399: Vec<i64> = Vec::new();
+                            let __comprehension_source_398 = (cities.clone());
+                            for city in __comprehension_source_398.into_iter() {
+                                __comprehension_result_399
                                     .push(crate::openciv3::cities::City__size(&city)?);
                             }
-                            __comprehension_result_388
+                            __comprehension_result_399
                         })
                         .into_iter()
                         .sum::<i64>())
@@ -263,13 +263,13 @@ pub(crate) fn victory_statuses(
                     None
                 }),
                 score: ({
-                    let mut __comprehension_result_390: Vec<i64> = Vec::new();
-                    let __comprehension_source_389 = (history.clone());
-                    for records in __comprehension_source_389.iter().cloned() {
+                    let mut __comprehension_result_401: Vec<i64> = Vec::new();
+                    let __comprehension_source_400 = (&history);
+                    for records in __comprehension_source_400.iter() {
                         if (((records).len() as i64) != 0i64) {
-                            __comprehension_result_390.push(
+                            __comprehension_result_401.push(
                                 ({
-                                    let __source = &records;
+                                    let __source = records;
                                     let __key = (1i64).checked_neg().ok_or("integer overflow")?;
                                     &__source[rt::index(__source.len(), __key)?]
                                 })
@@ -277,18 +277,18 @@ pub(crate) fn victory_statuses(
                             );
                         }
                     }
-                    __comprehension_result_390
+                    __comprehension_result_401
                 })
                 .into_iter()
                 .sum::<i64>(),
                 current_turn_score: ({
-                    let mut __comprehension_result_392: Vec<i64> = Vec::new();
-                    let __comprehension_source_391 = (members.clone());
-                    for member in __comprehension_source_391.iter().cloned() {
-                        __comprehension_result_392
+                    let mut __comprehension_result_403: Vec<i64> = Vec::new();
+                    let __comprehension_source_402 = (members.clone());
+                    for member in __comprehension_source_402.into_iter() {
+                        __comprehension_result_403
                             .push(crate::openciv3::history::turn_score(game, member)?);
                     }
-                    __comprehension_result_392
+                    __comprehension_result_403
                 })
                 .into_iter()
                 .sum::<i64>(),
@@ -318,10 +318,10 @@ pub(crate) fn victory_statuses(
                 },
                 members: (members).iter().cloned().collect::<Vec<_>>(),
                 victory_points: ({
-                    let mut __comprehension_result_394: Vec<i64> = Vec::new();
-                    let __comprehension_source_393 = (members.clone());
-                    for member in __comprehension_source_393.iter().cloned() {
-                        __comprehension_result_394.push(
+                    let mut __comprehension_result_405: Vec<i64> = Vec::new();
+                    let __comprehension_source_404 = (&members);
+                    for member in __comprehension_source_404.iter().copied() {
+                        __comprehension_result_405.push(
                             ({
                                 let __source = &(game).players;
                                 let __key = member;
@@ -330,7 +330,7 @@ pub(crate) fn victory_statuses(
                             .victory_points,
                         );
                     }
-                    __comprehension_result_394
+                    __comprehension_result_405
                 })
                 .into_iter()
                 .sum::<i64>(),
@@ -373,16 +373,16 @@ pub(crate) fn held_victory_locations(
         }
     }
     let mut city_owners: indexmap::IndexMap<i64, i64> = {
-        let mut __comprehension_result_396: indexmap::IndexMap<i64, i64> =
+        let mut __comprehension_result_407: indexmap::IndexMap<i64, i64> =
             indexmap::IndexMap::new();
-        let __comprehension_source_395 = ((game).cities.clone());
-        for city in __comprehension_source_395.iter().cloned() {
+        let __comprehension_source_406 = (&(game).cities);
+        for city in __comprehension_source_406.iter() {
             {
                 let (__key, __value) = ((city).id, (city).owner);
-                __comprehension_result_396.insert(__key, __value);
+                __comprehension_result_407.insert(__key, __value);
             }
         }
-        __comprehension_result_396
+        __comprehension_result_407
     };
     let mut held: indexmap::IndexMap<(i64, i64), i64> =
         [].into_iter().collect::<indexmap::IndexMap<_, _>>();
@@ -505,39 +505,39 @@ pub(crate) fn can_launch_spaceship(
     let mut required: indexmap::IndexMap<i64, i64> =
         crate::openciv3::building_effects::spaceship_requirements(&rules)?;
     let mut cities: Vec<crate::openciv3::cities::City> = {
-        let mut __comprehension_result_398: Vec<crate::openciv3::cities::City> = Vec::new();
-        let __comprehension_source_397 = ((game).cities.clone());
-        for city in __comprehension_source_397.iter().cloned() {
+        let mut __comprehension_result_409: Vec<crate::openciv3::cities::City> = Vec::new();
+        let __comprehension_source_408 = (&(game).cities);
+        for city in __comprehension_source_408.iter() {
             if ((city).owner == owner) {
-                __comprehension_result_398.push(city.clone());
+                __comprehension_result_409.push((*city).clone());
             }
         }
-        __comprehension_result_398
+        __comprehension_result_409
     };
     let mut built: indexmap::IndexMap<i64, i64> =
         crate::openciv3::building_effects::spaceship_parts_built(&rules, &cities)?;
     Ok((!(required.clone()).is_empty()
         && (({
-            let mut __comprehension_result_400: Vec<bool> = Vec::new();
-            let __comprehension_source_399 = (cities.clone());
-            for city in __comprehension_source_399.iter().cloned() {
-                __comprehension_result_400.push((city).capital);
+            let mut __comprehension_result_411: Vec<bool> = Vec::new();
+            let __comprehension_source_410 = (&cities);
+            for city in __comprehension_source_410.iter() {
+                __comprehension_result_411.push((city).capital);
             }
-            __comprehension_result_400
+            __comprehension_result_411
         })
         .into_iter()
         .any(|__value| __value)
             && ({
-                let mut __comprehension_result_402: Vec<bool> = Vec::new();
-                let __comprehension_source_401 = ((required.clone())
+                let mut __comprehension_result_413: Vec<bool> = Vec::new();
+                let __comprehension_source_412 = ((required.clone())
                     .iter()
                     .map(|(__key, __value)| (__key.clone(), __value.clone()))
                     .collect::<Vec<_>>());
-                for (index, count) in __comprehension_source_401.iter().cloned() {
-                    __comprehension_result_402
+                for (index, count) in __comprehension_source_412.into_iter() {
+                    __comprehension_result_413
                         .push(((built).get(&(index)).ok_or("missing dict key")?.clone() >= count));
                 }
-                __comprehension_result_402
+                __comprehension_result_413
             })
             .into_iter()
             .all(|__value| __value))))
@@ -622,19 +622,19 @@ pub(crate) fn check_victory(
             (*__best).clone()
         };
         let mut wonders: std::collections::BTreeSet<i64> = {
-            let mut __comprehension_result_404: std::collections::BTreeSet<i64> =
+            let mut __comprehension_result_415: std::collections::BTreeSet<i64> =
                 std::collections::BTreeSet::new();
-            let __comprehension_source_403 = (((&(&(game).scenario).rules).buildings.clone())
+            let __comprehension_source_414 = (((&(&(game).scenario).rules).buildings.clone())
                 .into_iter()
                 .enumerate()
                 .map(|(__index, __value)| (__index as i64 + 0i64, __value))
                 .collect::<Vec<_>>());
-            for (index, building) in __comprehension_source_403.iter().cloned() {
+            for (index, building) in __comprehension_source_414.into_iter() {
                 if (((building).effects & 268435456i64) != 0i64) {
-                    __comprehension_result_404.insert(index);
+                    __comprehension_result_415.insert(index);
                 }
             }
-            __comprehension_result_404
+            __comprehension_result_415
         };
         if ((flags & rt::int_lshift(1i64, 16i64)?) != 0
             && (!(wonders.clone()).is_empty() && {
@@ -708,11 +708,11 @@ pub(crate) fn check_victory(
                             && (((status).largest_city_culture >= city_limit)
                                 || (((status).culture >= empire_limit)
                                     && ({
-                                        let mut __comprehension_result_406: Vec<bool> = Vec::new();
-                                        let __comprehension_source_405 = (statuses.clone());
-                                        for rival in __comprehension_source_405.iter().cloned() {
+                                        let mut __comprehension_result_417: Vec<bool> = Vec::new();
+                                        let __comprehension_source_416 = (&statuses);
+                                        for rival in __comprehension_source_416.iter() {
                                             if ((rival).owner != (status).owner) {
-                                                __comprehension_result_406.push(
+                                                __comprehension_result_417.push(
                                                     ((status).culture
                                                         >= (2i64)
                                                             .checked_mul((rival).culture)
@@ -720,7 +720,7 @@ pub(crate) fn check_victory(
                                                 );
                                             }
                                         }
-                                        __comprehension_result_406
+                                        __comprehension_result_417
                                     })
                                     .into_iter()
                                     .all(|__value| __value))))

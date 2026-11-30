@@ -1,32 +1,32 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct Unit {
-    pub(crate) id: i64,
-    pub(crate) prototype: i64,
-    pub(crate) owner: i64,
-    pub(crate) nationality: i64,
-    pub(crate) name: String,
-    pub(crate) x: i64,
-    pub(crate) y: i64,
-    pub(crate) previous_x: i64,
-    pub(crate) previous_y: i64,
-    pub(crate) experience: i64,
-    pub(crate) hit_points: i64,
-    pub(crate) movement_remaining: f64,
-    pub(crate) ai_strategy: i64,
-    pub(crate) action: String,
-    pub(crate) transported_by: Option<i64>,
-    pub(crate) settler_mission: Option<crate::openciv3::unit_missions::SettlerMission>,
-    pub(crate) escorting: Option<i64>,
-    pub(crate) worker_job: Option<i64>,
-    pub(crate) worker_progress: f64,
-    pub(crate) fortified: bool,
-    pub(crate) skipped_with_full_movement: bool,
-    pub(crate) defensive_bombards_remaining: i64,
-    pub(crate) defender_destination: Option<(i64, i64)>,
-    pub(crate) goto_destination: Option<(i64, i64)>,
-    pub(crate) facing_override: Option<String>,
+pub struct Unit {
+    pub id: i64,
+    pub prototype: i64,
+    pub owner: i64,
+    pub nationality: i64,
+    pub name: String,
+    pub x: i64,
+    pub y: i64,
+    pub previous_x: i64,
+    pub previous_y: i64,
+    pub experience: i64,
+    pub hit_points: i64,
+    pub movement_remaining: f64,
+    pub ai_strategy: i64,
+    pub action: String,
+    pub transported_by: Option<i64>,
+    pub settler_mission: Option<crate::openciv3::unit_missions::SettlerMission>,
+    pub escorting: Option<i64>,
+    pub worker_job: Option<i64>,
+    pub worker_progress: f64,
+    pub fortified: bool,
+    pub skipped_with_full_movement: bool,
+    pub defensive_bombards_remaining: i64,
+    pub defender_destination: Option<(i64, i64)>,
+    pub goto_destination: Option<(i64, i64)>,
+    pub facing_override: Option<String>,
 }
 
 // Python: openciv3/units.py:44
@@ -101,15 +101,15 @@ pub(crate) fn initialize_units(
             .clone()
     } else {
         ({
-            let mut __comprehension_result_330: Vec<crate::openciv3::world::StartingLocation> =
+            let mut __comprehension_result_340: Vec<crate::openciv3::world::StartingLocation> =
                 Vec::new();
-            let __comprehension_source_329 =
+            let __comprehension_source_339 =
                 (((*(world.clone()).as_ref().ok_or("expected a value")?).clone())
                     .tiles
                     .clone());
-            for tile in __comprehension_source_329.iter().cloned() {
+            for tile in __comprehension_source_339.into_iter() {
                 if crate::openciv3::world::Tile__player_start(&tile)? {
-                    __comprehension_result_330.push(crate::openciv3::world::StartingLocation {
+                    __comprehension_result_340.push(crate::openciv3::world::StartingLocation {
                         owner_kind: 0i64,
                         owner: (1i64).checked_neg().ok_or("integer overflow")?,
                         x: (tile).x,
@@ -117,17 +117,17 @@ pub(crate) fn initialize_units(
                     });
                 }
             }
-            __comprehension_result_330
+            __comprehension_result_340
         })
         .iter()
         .cloned()
         .collect::<Vec<_>>()
     });
     let mut assigned_starts: std::collections::BTreeSet<Option<i64>> = {
-        let mut __comprehension_result_332: std::collections::BTreeSet<Option<i64>> =
+        let mut __comprehension_result_342: std::collections::BTreeSet<Option<i64>> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_331 = (starts.clone());
-        for start in __comprehension_source_331.iter().cloned() {
+        let __comprehension_source_341 = (starts.clone());
+        for start in __comprehension_source_341.into_iter() {
             if {
                 let __needle = (start).owner_kind;
                 let __container = &({
@@ -136,31 +136,31 @@ pub(crate) fn initialize_units(
                 });
                 __container.contains(&__needle)
             } {
-                __comprehension_result_332.insert(initialize_units__owner(
+                __comprehension_result_342.insert(initialize_units__owner(
                     definition,
                     (start).owner_kind,
                     (start).owner,
                 )?);
             }
         }
-        __comprehension_result_332
+        __comprehension_result_342
     };
     let mut available: Vec<i64> = {
         let mut __seen = std::collections::BTreeSet::new();
         let mut __result: Vec<i64> = Vec::new();
         for __item in ({
-            let mut __comprehension_result_334: Vec<i64> = Vec::new();
-            let __comprehension_source_333 = ((definition).assigned_civilizations.clone());
-            for civ in __comprehension_source_333.iter().cloned() {
+            let mut __comprehension_result_344: Vec<i64> = Vec::new();
+            let __comprehension_source_343 = (&(definition).assigned_civilizations);
+            for civ in __comprehension_source_343.iter().copied() {
                 if ((civ > 0i64) && {
                     let __needle = Some(civ);
                     let __container = &assigned_starts;
                     !__container.contains(&__needle)
                 }) {
-                    __comprehension_result_334.push(civ);
+                    __comprehension_result_344.push(civ);
                 }
             }
-            __comprehension_result_334
+            __comprehension_result_344
         })
         .into_iter()
         {
@@ -197,19 +197,19 @@ pub(crate) fn initialize_units(
             .or_insert(((start).x, (start).y))
             .clone();
         let mut slot_index: i64 = {
-            let __find_source_335 = ((definition).assigned_civilizations.clone())
+            let __find_source_345 = ((definition).assigned_civilizations.clone())
                 .into_iter()
                 .enumerate()
                 .map(|(__index, __value)| (__index as i64 + 0i64, __value))
                 .collect::<Vec<_>>();
-            let mut __find_result_335: i64 = (1i64).checked_neg().ok_or("integer overflow")?;
-            for (i, value) in __find_source_335.iter().cloned() {
+            let mut __find_result_345: i64 = (1i64).checked_neg().ok_or("integer overflow")?;
+            for (i, value) in __find_source_345.into_iter() {
                 if (Some(value) == civilization.clone()) {
-                    __find_result_335 = i;
+                    __find_result_345 = i;
                     break;
                 }
             }
-            __find_result_335
+            __find_result_345
         };
         let mut starting_units: Vec<(i64, i64)> = (if {
             let __compare_0 = 0i64;
@@ -297,10 +297,10 @@ pub(crate) fn initialize_units(
         } {
             if ((civilization <= 0i64)
                 || ({
-                    let mut __comprehension_result_337: Vec<bool> = Vec::new();
-                    let __comprehension_source_336 = (units.clone());
-                    for unit in __comprehension_source_336.iter().cloned() {
-                        __comprehension_result_337.push(
+                    let mut __comprehension_result_347: Vec<bool> = Vec::new();
+                    let __comprehension_source_346 = (&units);
+                    for unit in __comprehension_source_346.iter() {
+                        __comprehension_result_347.push(
                             (((unit).owner == civilization)
                                 && (({
                                     let __source = &(rules).units;
@@ -312,7 +312,7 @@ pub(crate) fn initialize_units(
                                     != 0),
                         );
                     }
-                    __comprehension_result_337
+                    __comprehension_result_347
                 })
                 .into_iter()
                 .any(|__value| __value))
@@ -323,33 +323,33 @@ pub(crate) fn initialize_units(
                 (resolved_starts.clone()).get(&(civilization)).cloned();
             if (point).is_none() {
                 point = {
-                    let __find_source_338 = units.clone();
-                    let mut __find_result_338: Option<(i64, i64)> = None;
-                    for unit in __find_source_338.iter().cloned() {
+                    let __find_source_348 = &units;
+                    let mut __find_result_348: Option<(i64, i64)> = None;
+                    for unit in __find_source_348.iter() {
                         if ((unit).owner == civilization) {
-                            __find_result_338 = Some(((unit).x, (unit).y));
+                            __find_result_348 = Some(((unit).x, (unit).y));
                             break;
                         }
                     }
-                    __find_result_338
+                    __find_result_348
                 };
             }
             if (point).is_none() {
                 point = {
-                    let __find_source_339 =
+                    let __find_source_349 =
                         ((*(world.clone()).as_ref().ok_or("expected a value")?).clone())
                             .cities
                             .clone();
-                    let mut __find_result_339: Option<(i64, i64)> = None;
-                    for city in __find_source_339.iter().cloned() {
+                    let mut __find_result_349: Option<(i64, i64)> = None;
+                    for city in __find_source_349.into_iter() {
                         if (initialize_units__owner(definition, (city).owner_kind, (city).owner)?
                             == Some(civilization))
                         {
-                            __find_result_339 = Some(((city).x, (city).y));
+                            __find_result_349 = Some(((city).x, (city).y));
                             break;
                         }
                     }
-                    __find_result_339
+                    __find_result_349
                 };
             }
             if (point).is_none() {
@@ -427,7 +427,7 @@ pub(crate) fn initialize_units__owner(
     crate::openciv3::world::resolve_owner(
         kind,
         value,
-        &((definition).assigned_civilizations.clone()),
+        &(definition).assigned_civilizations,
         ((&(definition).civilizations).len() as i64),
     )
 }
@@ -486,7 +486,7 @@ pub(crate) fn initialize_units__create(
         .into());
     }
     let mut tile: Option<crate::openciv3::world::Tile> = crate::openciv3::world::WorldMap__tile_at(
-        &((*((*world).clone()).as_ref().ok_or("expected a value")?).clone()),
+        (world).as_ref().ok_or("expected a value")?,
         x,
         y,
     )?;
@@ -520,9 +520,9 @@ pub(crate) fn initialize_units__create(
         owner: civilization,
         nationality: civilization,
         name: {
-            let __boolean_123706001560784 = name.to_owned();
-            if !(__boolean_123706001560784).is_empty() {
-                __boolean_123706001560784
+            let __boolean_350 = name.to_owned();
+            if !(__boolean_350).is_empty() {
+                __boolean_350
             } else {
                 (unit_type).name.clone()
             }

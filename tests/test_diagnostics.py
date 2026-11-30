@@ -53,6 +53,25 @@ def test_snapshot_gate_checks_reachable_functions() -> None:
     return
 
 
+def test_structural_and_optional_copy_gates() -> None:
+    functions = ast.parse("def convert(value):\n    return value").body
+    decisions = [
+        LoweringDecision("convert", 4, 2, "structural_conversion", "copy", "structural_source_place_unavailable"),
+        LoweringDecision("convert", 7, 3, "optional_projection", "materialize", "owned_result_required"),
+    ]
+    result = select_and_check(
+        build_report(functions, {}, decisions),
+        {},
+        ["convert"],
+        ["structural-source-copy", "optional-unwrap-copy"],
+    )
+    assert {item["check"] for item in result["violations"]} == {"structural-source-copy", "optional-unwrap-copy"}
+    assert {item["reason"] for item in result["violations"]} == {
+        "structural_source_place_unavailable",
+        "owned_result_required",
+    }
+
+
 def test_project_explanation_and_cli_gates(tmp_path) -> None:
     import json
     import subprocess

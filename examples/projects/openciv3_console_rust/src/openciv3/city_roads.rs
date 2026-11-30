@@ -13,15 +13,15 @@ pub(crate) fn connect_city_roads(
     rules: &crate::openciv3::rules::RuleCatalog,
 ) -> rt::Result<crate::openciv3::world::WorldMap> {
     let mut jobs: Vec<(i64, i64)> = ({
-        let mut __comprehension_result_316: Vec<(i64, i64)> = Vec::new();
-        let __comprehension_source_315 = ((rules).worker_jobs.clone());
-        for job in __comprehension_source_315.iter().cloned() {
-            __comprehension_result_316.push((
+        let mut __comprehension_result_326: Vec<(i64, i64)> = Vec::new();
+        let __comprehension_source_325 = ((rules).worker_jobs.clone());
+        for job in __comprehension_source_325.into_iter() {
+            __comprehension_result_326.push((
                 crate::openciv3::worker_rules::improvement_for(&job)?,
                 (job).prerequisite,
             ));
         }
-        __comprehension_result_316
+        __comprehension_result_326
     })
     .iter()
     .cloned()
@@ -55,13 +55,13 @@ pub(crate) fn connect_city_roads(
         .ok_or("integer overflow")?;
         center = Some(rt::at(&tiles, index)?);
         let mut neighbors: Vec<crate::openciv3::world::Tile> = {
-            let mut __comprehension_result_318: Vec<crate::openciv3::world::Tile> = Vec::new();
-            let __comprehension_source_317 = (crate::openciv3::world::WorldMap__neighbors(
+            let mut __comprehension_result_328: Vec<crate::openciv3::world::Tile> = Vec::new();
+            let __comprehension_source_327 = (crate::openciv3::world::WorldMap__neighbors(
                 world,
-                &((*(center.clone()).as_ref().ok_or("expected a value")?).clone()),
+                (&center).as_ref().ok_or("expected a value")?,
             )?);
-            for t in __comprehension_source_317.iter().cloned() {
-                __comprehension_result_318.push(rt::at(
+            for t in __comprehension_source_327.into_iter() {
+                __comprehension_result_328.push(rt::at(
                     &tiles,
                     (((t).y)
                         .checked_mul(rt::int_floor_div((world).width, 2i64)?)
@@ -70,7 +70,7 @@ pub(crate) fn connect_city_roads(
                     .ok_or("integer overflow")?,
                 )?);
             }
-            __comprehension_result_318
+            __comprehension_result_328
         };
         let mut overlays: i64 =
             ((*(center.clone()).as_ref().ok_or("expected a value")?).clone()).overlays;
@@ -82,31 +82,31 @@ pub(crate) fn connect_city_roads(
         .known_technologies
         .clone();
         let mut available: std::collections::BTreeSet<i64> = {
-            let mut __comprehension_result_320: std::collections::BTreeSet<i64> =
+            let mut __comprehension_result_330: std::collections::BTreeSet<i64> =
                 std::collections::BTreeSet::new();
-            let __comprehension_source_319 = (jobs.clone());
-            for (improvement, tech) in __comprehension_source_319.iter().cloned() {
-                if ((tech < 0i64) || {
-                    let __needle = tech;
+            let __comprehension_source_329 = (&jobs);
+            for (improvement, tech) in __comprehension_source_329.iter() {
+                if (((*tech).clone() < 0i64) || {
+                    let __needle = (*tech).clone();
                     let __container = &known;
                     __container.contains(&__needle)
                 }) {
-                    __comprehension_result_320.insert(improvement);
+                    __comprehension_result_330.insert((*improvement).clone());
                 }
             }
-            __comprehension_result_320
+            __comprehension_result_330
         };
         if ({
             let __needle = 2i64;
             let __container = &available;
             __container.contains(&__needle)
         } && ({
-            let mut __comprehension_result_322: Vec<i64> = Vec::new();
-            let __comprehension_source_321 = (neighbors.clone());
-            for t in __comprehension_source_321.iter().cloned() {
-                __comprehension_result_322.push(((t).overlays & 2i64));
+            let mut __comprehension_result_332: Vec<i64> = Vec::new();
+            let __comprehension_source_331 = (&neighbors);
+            for t in __comprehension_source_331.iter() {
+                __comprehension_result_332.push(((t).overlays & 2i64));
             }
-            __comprehension_result_322
+            __comprehension_result_332
         })
         .into_iter()
         .any(|__value| __value != 0))
@@ -119,12 +119,12 @@ pub(crate) fn connect_city_roads(
                 __container.contains(&__needle)
             } && (!((overlays & (1i64 | 2i64)) != 0i64)
                 && ({
-                    let mut __comprehension_result_324: Vec<i64> = Vec::new();
-                    let __comprehension_source_323 = (neighbors.clone());
-                    for t in __comprehension_source_323.iter().cloned() {
-                        __comprehension_result_324.push(((t).overlays & (1i64 | 2i64)));
+                    let mut __comprehension_result_334: Vec<i64> = Vec::new();
+                    let __comprehension_source_333 = (&neighbors);
+                    for t in __comprehension_source_333.iter() {
+                        __comprehension_result_334.push(((t).overlays & (1i64 | 2i64)));
                     }
-                    __comprehension_result_324
+                    __comprehension_result_334
                 })
                 .into_iter()
                 .any(|__value| __value != 0)))

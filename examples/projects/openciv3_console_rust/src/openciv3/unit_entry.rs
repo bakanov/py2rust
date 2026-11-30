@@ -1,7 +1,7 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
-pub(crate) enum EntryIntent {
+pub enum EntryIntent {
     DISABLED,
     MOVE_FREELY,
     FIGHT,
@@ -68,15 +68,15 @@ pub(crate) fn free_capacity(
     .capacity)
         .checked_sub(
             ({
-                let mut __comprehension_result_428: Vec<bool> = Vec::new();
-                let __comprehension_source_427 = ((game).units.clone());
-                for other in __comprehension_source_427.iter().cloned() {
-                    __comprehension_result_428.push(
+                let mut __comprehension_result_439: Vec<bool> = Vec::new();
+                let __comprehension_source_438 = (&(game).units);
+                for other in __comprehension_source_438.iter() {
+                    __comprehension_result_439.push(
                         (((other).transported_by.clone() == Some((transport).id))
                             && (((other).x, (other).y) == ((transport).x, (transport).y))),
                     );
                 }
-                __comprehension_result_428
+                __comprehension_result_439
             })
             .into_iter()
             .map(|value| value as i64)
@@ -183,13 +183,13 @@ pub(crate) fn transports_to_board(
         || (((kind).domain != 0i64)
             || (!(((kind).orders & 128i64) != 0i64)
                 || ({
-                    let mut __comprehension_result_430: Vec<bool> = Vec::new();
-                    let __comprehension_source_429 = ((game).units.clone());
-                    for other in __comprehension_source_429.iter().cloned() {
-                        __comprehension_result_430
+                    let mut __comprehension_result_441: Vec<bool> = Vec::new();
+                    let __comprehension_source_440 = (&(game).units);
+                    for other in __comprehension_source_440.iter() {
+                        __comprehension_result_441
                             .push(((other).transported_by.clone() == Some((unit).id)));
                     }
-                    __comprehension_result_430
+                    __comprehension_result_441
                 })
                 .into_iter()
                 .any(|__value| __value))))
@@ -197,9 +197,9 @@ pub(crate) fn transports_to_board(
         return Ok(vec![]);
     }
     let mut candidates: Vec<crate::openciv3::units::Unit> = {
-        let mut __comprehension_result_432: Vec<crate::openciv3::units::Unit> = Vec::new();
-        let __comprehension_source_431 = ((game).units.clone());
-        for other in __comprehension_source_431.iter().cloned() {
+        let mut __comprehension_result_443: Vec<crate::openciv3::units::Unit> = Vec::new();
+        let __comprehension_source_442 = ((game).units.clone());
+        for other in __comprehension_source_442.into_iter() {
             if (((other).id != (unit).id)
                 && (((other).owner == (unit).owner)
                     && (((other).hit_points > 0i64)
@@ -229,10 +229,10 @@ pub(crate) fn transports_to_board(
                                             &kind,
                                         )? && (free_capacity(game, &other)? > 0i64)))))))))
             {
-                __comprehension_result_432.push(other.clone());
+                __comprehension_result_443.push(other.clone());
             }
         }
-        __comprehension_result_432
+        __comprehension_result_443
     };
     Ok({
         let mut __decorated: Vec<((bool, i64, i64), crate::openciv3::units::Unit)> = Vec::new();
@@ -357,18 +357,18 @@ pub(crate) fn resolve_entry(
             && (((kind).abilities & 1i64) != 0 && !((overlays & (1i64 | 2i64)) != 0)));
     } else {
         blocked_for_unit = {
-            let __find_source_433 = (*((terrain).impassable_to.clone())
+            let __find_source_444 = (*((terrain).impassable_to.clone())
                 .as_ref()
                 .ok_or("expected a value")?)
             .clone();
-            let mut __find_result_433: bool = false;
-            for (ability, allows) in __find_source_433.iter().cloned() {
+            let mut __find_result_444: bool = false;
+            for (ability, allows) in __find_source_444.into_iter() {
                 if (((kind).abilities & ability) != 0i64) {
-                    __find_result_433 = !((overlays & allows) != 0);
+                    __find_result_444 = !((overlays & allows) != 0);
                     break;
                 }
             }
-            __find_result_433
+            __find_result_444
         };
     }
     let mut impassable: bool = ((terrain).impassable || blocked_for_unit);
@@ -376,15 +376,15 @@ pub(crate) fn resolve_entry(
         return Ok(EntryIntent::DISABLED);
     }
     let mut city: Option<crate::openciv3::cities::City> = {
-        let __find_source_434 = (game).cities.clone();
-        let mut __find_result_434: Option<crate::openciv3::cities::City> = None;
-        for city in __find_source_434.iter().cloned() {
+        let __find_source_445 = &(game).cities;
+        let mut __find_result_445: Option<crate::openciv3::cities::City> = None;
+        for city in __find_source_445.iter() {
             if (((city).x, (city).y) == point.clone()) {
-                __find_result_434 = Some(city.clone());
+                __find_result_445 = Some((*city).clone());
                 break;
             }
         }
-        __find_result_434
+        __find_result_445
     };
     let mut land: bool = {
         let __needle =
@@ -415,7 +415,7 @@ pub(crate) fn resolve_entry(
                 && !(transports_to_board(
                     game,
                     unit,
-                    &((*((*tile).clone()).as_ref().ok_or("expected a value")?).clone()),
+                    (tile).as_ref().ok_or("expected a value")?,
                 )?)
                 .is_empty())))
     {
@@ -444,24 +444,24 @@ pub(crate) fn resolve_entry(
         }));
     }
     let mut occupants: Vec<crate::openciv3::units::Unit> = {
-        let mut __comprehension_result_436: Vec<crate::openciv3::units::Unit> = Vec::new();
-        let __comprehension_source_435 = ((game).units.clone());
-        for other in __comprehension_source_435.iter().cloned() {
+        let mut __comprehension_result_447: Vec<crate::openciv3::units::Unit> = Vec::new();
+        let __comprehension_source_446 = (&(game).units);
+        for other in __comprehension_source_446.iter() {
             if (((other).x, (other).y) == point.clone()) {
-                __comprehension_result_436.push(other.clone());
+                __comprehension_result_447.push((*other).clone());
             }
         }
-        __comprehension_result_436
+        __comprehension_result_447
     };
     let mut foreigners: Vec<crate::openciv3::units::Unit> = {
-        let mut __comprehension_result_438: Vec<crate::openciv3::units::Unit> = Vec::new();
-        let __comprehension_source_437 = (occupants.clone());
-        for other in __comprehension_source_437.iter().cloned() {
+        let mut __comprehension_result_449: Vec<crate::openciv3::units::Unit> = Vec::new();
+        let __comprehension_source_448 = (&occupants);
+        for other in __comprehension_source_448.iter() {
             if ((other).owner != (unit).owner) {
-                __comprehension_result_438.push(other.clone());
+                __comprehension_result_449.push((*other).clone());
             }
         }
-        __comprehension_result_438
+        __comprehension_result_449
     };
     let mut origin: Option<crate::openciv3::world::Tile> =
         crate::openciv3::world::WorldMap__tile_at(&(game).world, (unit).x, (unit).y)?;
@@ -470,28 +470,34 @@ pub(crate) fn resolve_entry(
     }
     let mut adjacent: bool = (crate::strategy::grid::distance(
         &({
-            let __structural_value = (game).world.clone();
+            let __structural_value = &(game).world;
             crate::strategy::grid::DistanceMap {
-                width: (__structural_value).width.clone(),
-                height: (__structural_value).height.clone(),
-                wrap_x: (__structural_value).wrap_x.clone(),
-                wrap_y: (__structural_value).wrap_y.clone(),
+                width: (__structural_value).width,
+                height: (__structural_value).height,
+                wrap_x: (__structural_value).wrap_x,
+                wrap_y: (__structural_value).wrap_y,
             }
         }),
         &({
-            let __structural_value =
-                (*(origin.clone()).as_ref().ok_or("expected a value")?).clone();
-            crate::strategy::grid::GridPoint {
-                x: (__structural_value).x.clone(),
-                y: (__structural_value).y.clone(),
+            let __structural_optional = &origin;
+            {
+                let __structural_value =
+                    (__structural_optional).as_ref().ok_or("expected a value")?;
+                crate::strategy::grid::GridPoint {
+                    x: (__structural_value).x,
+                    y: (__structural_value).y,
+                }
             }
         }),
         &({
-            let __structural_value =
-                (*((*tile).clone()).as_ref().ok_or("expected a value")?).clone();
-            crate::strategy::grid::GridPoint {
-                x: (__structural_value).x.clone(),
-                y: (__structural_value).y.clone(),
+            let __structural_optional = tile;
+            {
+                let __structural_value =
+                    (__structural_optional).as_ref().ok_or("expected a value")?;
+                crate::strategy::grid::GridPoint {
+                    x: (__structural_value).x,
+                    y: (__structural_value).y,
+                }
             }
         }),
     )? == 1i64);
@@ -499,28 +505,33 @@ pub(crate) fn resolve_entry(
         && ((foreign_city || !(foreigners.clone()).is_empty())
             && (crate::strategy::grid::distance(
                 &({
-                    let __structural_value = (game).world.clone();
+                    let __structural_value = &(game).world;
                     crate::strategy::grid::DistanceMap {
-                        width: (__structural_value).width.clone(),
-                        height: (__structural_value).height.clone(),
-                        wrap_x: (__structural_value).wrap_x.clone(),
-                        wrap_y: (__structural_value).wrap_y.clone(),
+                        width: (__structural_value).width,
+                        height: (__structural_value).height,
+                        wrap_x: (__structural_value).wrap_x,
+                        wrap_y: (__structural_value).wrap_y,
                     }
                 }),
                 &({
-                    let __structural_value =
-                        (*(origin).as_ref().ok_or("expected a value")?).clone();
-                    crate::strategy::grid::GridPoint {
-                        x: (__structural_value).x.clone(),
-                        y: (__structural_value).y.clone(),
+                    let __structural_optional = origin;
+                    {
+                        let __structural_value = __structural_optional.ok_or("expected a value")?;
+                        crate::strategy::grid::GridPoint {
+                            x: (__structural_value).x,
+                            y: (__structural_value).y,
+                        }
                     }
                 }),
                 &({
-                    let __structural_value =
-                        (*((*tile).clone()).as_ref().ok_or("expected a value")?).clone();
-                    crate::strategy::grid::GridPoint {
-                        x: (__structural_value).x.clone(),
-                        y: (__structural_value).y.clone(),
+                    let __structural_optional = tile;
+                    {
+                        let __structural_value =
+                            (__structural_optional).as_ref().ok_or("expected a value")?;
+                        crate::strategy::grid::GridPoint {
+                            x: (__structural_value).x,
+                            y: (__structural_value).y,
+                        }
                     }
                 }),
             )? > 1i64)))
@@ -537,16 +548,16 @@ pub(crate) fn resolve_entry(
         }
     } else {
         if (({
-            let mut __comprehension_result_440: Vec<bool> = Vec::new();
-            let __comprehension_source_439 = (foreigners.clone());
-            for other in __comprehension_source_439.iter().cloned() {
-                __comprehension_result_440.push(crate::openciv3::diplomacy::Diplomacy__at_war(
+            let mut __comprehension_result_451: Vec<bool> = Vec::new();
+            let __comprehension_source_450 = (foreigners.clone());
+            for other in __comprehension_source_450.into_iter() {
+                __comprehension_result_451.push(crate::openciv3::diplomacy::Diplomacy__at_war(
                     &(game).diplomacy,
                     (unit).owner,
                     (other).owner,
                 )?);
             }
-            __comprehension_result_440
+            __comprehension_result_451
         })
         .into_iter()
         .any(|__value| __value)
@@ -594,15 +605,11 @@ pub(crate) fn resolve_entry(
     if (land
         && ((city).is_none()
             && !({
-                let __boolean_123705999055504 = occupants;
-                if !(__boolean_123705999055504).is_empty() {
-                    transports_to_board(
-                        game,
-                        unit,
-                        &((*((*tile).clone()).as_ref().ok_or("expected a value")?).clone()),
-                    )?
+                let __boolean_452 = occupants;
+                if !(__boolean_452).is_empty() {
+                    transports_to_board(game, unit, (tile).as_ref().ok_or("expected a value")?)?
                 } else {
-                    __boolean_123705999055504
+                    __boolean_452
                 }
             })
             .is_empty()))

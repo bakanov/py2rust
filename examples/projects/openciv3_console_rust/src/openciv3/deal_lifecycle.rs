@@ -2,12 +2,12 @@ use py2rust_service_runtime as rt;
 
 /// Register an already agreed deal; negotiation is the caller's responsibility.
 // Python: openciv3/deal_lifecycle.py:7
-pub(crate) fn register_deal(
+pub(crate) fn register_deal_state(
     mut game: crate::openciv3::game_state::GameState,
     mut left: i64,
     mut right: i64,
     deal: &crate::openciv3::recurring_deals::RecurringDeal,
-) -> rt::Result<()> {
+) -> rt::Result<crate::openciv3::game_state::GameState> {
     crate::openciv3::diplomacy_actions::_validate_pair(&game, left, right)?;
     let mut at_war: bool =
         crate::openciv3::diplomacy::Diplomacy__at_war(&(game).diplomacy, left, right)?;
@@ -74,28 +74,29 @@ pub(crate) fn register_deal(
     }
     let mut counterpart: crate::openciv3::recurring_deals::RecurringDeal =
         crate::openciv3::recurring_deals::RecurringDeal__counterpart(deal)?;
-    crate::openciv3::diplomacy_actions::establish_contact(game.clone(), left, right)?;
-    (((&(&(game).diplomacy).relationships)
-        .get(&((left, right)))
-        .ok_or("missing dict key")?)
-    .deals
-    .clone())
-    .push((*deal).clone());
-    (((&(&(game).diplomacy).relationships)
-        .get(&((right, left)))
-        .ok_or("missing dict key")?)
-    .deals
-    .clone())
-    .push(counterpart);
+    game = crate::openciv3::diplomacy_actions::establish_contact_state(game, left, right)?;
+    let mut diplomacy: crate::openciv3::diplomacy::Diplomacy = (game).diplomacy.clone();
     for mut pair in {
         let __tuple_items = ((left, right), (right, left));
         [__tuple_items.0, __tuple_items.1]
     } {
-        let mut relationship: crate::openciv3::diplomacy::Relationship = (&(&(game).diplomacy)
+        let mut relationship: crate::openciv3::diplomacy::Relationship = (&(diplomacy)
             .relationships)
-            .get(&(pair))
+            .get(&(pair.clone()))
             .ok_or("missing dict key")?
             .clone();
+        let mut deals: Vec<crate::openciv3::recurring_deals::RecurringDeal> =
+            (relationship).deals.clone();
+        {
+            deals.push(
+                (if (pair.clone() == (left, right)) {
+                    (*deal).clone()
+                } else {
+                    counterpart.clone()
+                }),
+            );
+        };
+        relationship.deals = deals;
         if at_war {
             relationship.at_war = false;
             relationship.refuse_contact_until_turn =
@@ -112,18 +113,35 @@ pub(crate) fn register_deal(
                 }
             }
         }
+        diplomacy.relationships.insert(pair, relationship);
     }
+    game.diplomacy = diplomacy;
+    Ok(game)
+}
+
+// Python: openciv3/deal_lifecycle.py:43
+pub(crate) fn register_deal(
+    game: &crate::openciv3::game_state::GameState,
+    mut left: i64,
+    mut right: i64,
+    deal: &crate::openciv3::recurring_deals::RecurringDeal,
+) -> rt::Result<()> {
+    register_deal_state((*game).clone(), left, right, deal)?;
     Ok(())
 }
 
 /// Expire both directions before movement, without consuming turn randomness.
-// Python: openciv3/deal_lifecycle.py:38
-pub(crate) fn expire_deals(
-    game: &crate::openciv3::game_state::GameState,
+// Python: openciv3/deal_lifecycle.py:47
+pub(crate) fn expire_deals_state(
+    mut game: crate::openciv3::game_state::GameState,
     mut owner: i64,
-) -> rt::Result<Vec<crate::openciv3::recurring_deals::RecurringDeal>> {
+) -> rt::Result<(
+    crate::openciv3::game_state::GameState,
+    Vec<crate::openciv3::recurring_deals::RecurringDeal>,
+)> {
     let mut expired: Vec<crate::openciv3::recurring_deals::RecurringDeal> = vec![];
-    for mut for_target_41_4 in (((&(game).diplomacy).relationships.clone())
+    let mut diplomacy: crate::openciv3::diplomacy::Diplomacy = (game).diplomacy.clone();
+    for mut for_target_51_4 in (((diplomacy).relationships.clone())
         .iter()
         .map(|(__key, __value)| (__key.clone(), __value.clone()))
         .collect::<Vec<_>>())
@@ -134,40 +152,43 @@ pub(crate) fn expire_deals(
         let ((mut left, mut right), mut relationship): (
             (i64, i64),
             crate::openciv3::diplomacy::Relationship,
-        ) = for_target_41_4;
+        ) = for_target_51_4;
         if (left != owner) {
             continue;
         }
         for mut deal in (&(relationship).deals).iter().cloned().collect::<Vec<_>>() {
             if !({
-                let __call_1092_0 = &(deal.clone());
-                let __call_1092_1 = (game).turn;
-                let __call_1092_2 =
+                let __call_1122_0 = &(deal.clone());
+                let __call_1122_1 = (game).turn;
+                let __call_1122_2 =
                     crate::openciv3::diplomacy::Diplomacy__at_war(&(game).diplomacy, left, right)?;
-                let __call_1092_3 = crate::openciv3::diplomacy::Diplomacy__locked_peace(
+                let __call_1122_3 = crate::openciv3::diplomacy::Diplomacy__locked_peace(
                     &(game).diplomacy,
                     left,
                     right,
                 )?;
                 crate::openciv3::recurring_deals::RecurringDeal__expires(
-                    __call_1092_0,
-                    __call_1092_1,
-                    __call_1092_2,
-                    __call_1092_3,
+                    __call_1122_0,
+                    __call_1122_1,
+                    __call_1122_2,
+                    __call_1122_3,
                 )
             }?) {
                 continue;
             }
+            let mut deals: Vec<crate::openciv3::recurring_deals::RecurringDeal> =
+                (relationship).deals.clone();
             {
                 let __removed = deal.clone();
-                let __index = ((relationship).deals)
+                let __index = (deals)
                     .iter()
                     .position(|__item| (*__item).clone() == __removed)
                     .ok_or("list.remove: value not found")?;
-                ((relationship).deals).remove(__index);
+                (deals).remove(__index);
             };
+            relationship.deals = deals;
             let mut reverse: Option<crate::openciv3::diplomacy::Relationship> =
-                ((&(game).diplomacy).relationships.clone())
+                ((diplomacy).relationships.clone())
                     .get(&((right, left)))
                     .cloned();
             let mut counterpart: crate::openciv3::recurring_deals::RecurringDeal =
@@ -180,44 +201,65 @@ pub(crate) fn expire_deals(
                 .clone());
                 __container.contains(&__needle)
             }) {
+                let mut reverse_deals: Vec<crate::openciv3::recurring_deals::RecurringDeal> =
+                    ((*(reverse.clone()).as_ref().ok_or("expected a value")?).clone())
+                        .deals
+                        .clone();
                 {
                     let __removed = counterpart;
-                    let __index = (((*(reverse.clone()).as_ref().ok_or("expected a value")?)
-                        .clone())
-                    .deals
-                    .clone())
-                    .iter()
-                    .position(|__item| (*__item).clone() == __removed)
-                    .ok_or("list.remove: value not found")?;
-                    (((*(reverse.clone()).as_ref().ok_or("expected a value")?).clone())
-                        .deals
-                        .clone())
-                    .remove(__index);
+                    let __index = (reverse_deals)
+                        .iter()
+                        .position(|__item| (*__item).clone() == __removed)
+                        .ok_or("list.remove: value not found")?;
+                    (reverse_deals).remove(__index);
                 };
+                reverse.as_mut().ok_or("expected a value")?.deals = reverse_deals;
             }
             if ((deal).kind.clone() == crate::openciv3::recurring_deals::DealKind::RIGHT_OF_PASSAGE)
             {
                 relationship.right_of_passage = ({
-                    let mut __comprehension_result_1094: Vec<bool> = Vec::new();
-                    let __comprehension_source_1093 = ((relationship).deals.clone());
-                    for remaining in __comprehension_source_1093.iter().cloned() {
-                        __comprehension_result_1094.push(
+                    let mut __comprehension_result_1124: Vec<bool> = Vec::new();
+                    let __comprehension_source_1123 = (&(relationship).deals);
+                    for remaining in __comprehension_source_1123.iter() {
+                        __comprehension_result_1124.push(
                             ((remaining).kind.clone()
                                 == crate::openciv3::recurring_deals::DealKind::RIGHT_OF_PASSAGE),
                         );
                     }
-                    __comprehension_result_1094
+                    __comprehension_result_1124
                 })
                 .into_iter()
                 .any(|__value| __value);
                 if (reverse).is_some() {
-                    reverse.as_mut().ok_or("expected a value")?.right_of_passage = ({ let mut __comprehension_result_1096: Vec<bool> = Vec::new();  let __comprehension_source_1095 = (((*(reverse.clone()).as_ref().ok_or("expected a value")?).clone()).deals.clone()); for remaining in __comprehension_source_1095.iter().cloned() { __comprehension_result_1096.push(((remaining).kind.clone() == crate::openciv3::recurring_deals::DealKind::RIGHT_OF_PASSAGE)); } __comprehension_result_1096 }).into_iter().any(|__value| __value);
+                    reverse.as_mut().ok_or("expected a value")?.right_of_passage = ({ let mut __comprehension_result_1126: Vec<bool> = Vec::new();  let __comprehension_source_1125 = (((*(reverse.clone()).as_ref().ok_or("expected a value")?).clone()).deals.clone()); for remaining in __comprehension_source_1125.into_iter() { __comprehension_result_1126.push(((remaining).kind.clone() == crate::openciv3::recurring_deals::DealKind::RIGHT_OF_PASSAGE)); } __comprehension_result_1126 }).into_iter().any(|__value| __value);
                 }
+            }
+            diplomacy
+                .relationships
+                .insert((left, right), relationship.clone());
+            if (reverse).is_some() {
+                diplomacy.relationships.insert(
+                    (right, left),
+                    (*(reverse).as_ref().ok_or("expected a value")?).clone(),
+                );
             }
             {
                 expired.push(deal);
             };
         }
     }
-    Ok((expired).iter().cloned().collect::<Vec<_>>())
+    game.diplomacy = diplomacy;
+    Ok((game, (expired).iter().cloned().collect::<Vec<_>>()))
+}
+
+// Python: openciv3/deal_lifecycle.py:81
+pub(crate) fn expire_deals(
+    game: &crate::openciv3::game_state::GameState,
+    mut owner: i64,
+) -> rt::Result<Vec<crate::openciv3::recurring_deals::RecurringDeal>> {
+    let (_, mut expired): (
+        crate::openciv3::game_state::GameState,
+        Vec<crate::openciv3::recurring_deals::RecurringDeal>,
+    ) = expire_deals_state((*game).clone(), owner)?;
+    Ok(expired)
 }

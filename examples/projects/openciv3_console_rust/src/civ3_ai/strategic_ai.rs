@@ -1,10 +1,10 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct StrategyUpdate {
-    pub(crate) priorities: Vec<String>,
-    pub(crate) weights: Vec<(String, f64)>,
-    pub(crate) declaration: Option<crate::openciv3::diplomacy_actions::WarDeclaration>,
+pub struct StrategyUpdate {
+    pub priorities: Vec<String>,
+    pub weights: Vec<(String, f64)>,
+    pub declaration: Option<crate::openciv3::diplomacy_actions::WarDeclaration>,
 }
 
 // Python: civ3_ai/strategic_ai.py:28
@@ -47,39 +47,39 @@ pub(crate) fn available_land_score(
     player: &crate::openciv3::players::Player,
 ) -> rt::Result<f64> {
     let mut city: Option<crate::openciv3::cities::City> = {
-        let __find_source_1020 = (game).cities.clone();
-        let mut __find_result_1020: Option<crate::openciv3::cities::City> = None;
-        for city in __find_source_1020.iter().cloned() {
+        let __find_source_1039 = &(game).cities;
+        let mut __find_result_1039: Option<crate::openciv3::cities::City> = None;
+        for city in __find_source_1039.iter() {
             if ((city).owner == (player).civilization) {
-                __find_result_1020 = Some(city.clone());
+                __find_result_1039 = Some((*city).clone());
                 break;
             }
         }
-        __find_result_1020
+        __find_result_1039
     };
     if (city).is_none() {
         return Ok(0.0f64);
     }
     let mut scores: indexmap::IndexMap<(i64, i64), f64> = {
-        let __call_1021_0 = &((*game).clone());
-        let __call_1021_1 = &((*player).clone());
-        let __call_1021_2 = &((
+        let __call_1040_0 = &((*game).clone());
+        let __call_1040_1 = &((*player).clone());
+        let __call_1040_2 = &((
             ((*(city.clone()).as_ref().ok_or("expected a value")?).clone()).x,
             ((*(city.clone()).as_ref().ok_or("expected a value")?).clone()).y,
         ));
-        let __call_1021_3 = &(crate::openciv3::unit_missions::reserved_settlements(
+        let __call_1040_3 = &(crate::openciv3::unit_missions::reserved_settlements(
             game,
             (player).civilization,
             &None,
         )?);
-        let __call_1021_default_4 = &({
+        let __call_1040_default_4 = &({
             let mut __result = std::collections::BTreeSet::new();
             for __item in vec![].into_iter() {
                 __result.insert(__item);
             }
             __result
         });
-        let __call_1021_default_5 = &(crate::civ3_ai::settler_locations::SettlerWeights {
+        let __call_1040_default_5 = &(crate::civ3_ai::settler_locations::SettlerWeights {
             distance_radius: 4i64,
             distance_penalty: (((2i64).checked_neg().ok_or("integer overflow")?) as f64),
             food: ((5i64) as f64),
@@ -90,15 +90,15 @@ pub(crate) fn available_land_score(
             strategic: ((20i64) as f64),
             water: ((10i64) as f64),
         });
-        let __call_1021_default_6 = None;
+        let __call_1040_default_6 = None;
         crate::civ3_ai::settler_locations::settlement_scores(
-            __call_1021_0,
-            __call_1021_1,
-            __call_1021_2,
-            __call_1021_3,
-            __call_1021_default_4,
-            __call_1021_default_5,
-            __call_1021_default_6,
+            __call_1040_0,
+            __call_1040_1,
+            __call_1040_2,
+            __call_1040_3,
+            __call_1040_default_4,
+            __call_1040_default_5,
+            __call_1040_default_6,
         )
     }?;
     Ok(rt::finite(
@@ -106,13 +106,13 @@ pub(crate) fn available_land_score(
             .checked_mul(((scores).len() as i64))
             .ok_or("integer overflow")?) as f64)
             + ({
-                let mut __comprehension_result_1023: Vec<f64> = Vec::new();
-                let __comprehension_source_1022 =
+                let mut __comprehension_result_1042: Vec<f64> = Vec::new();
+                let __comprehension_source_1041 =
                     ((scores.clone()).values().cloned().collect::<Vec<_>>());
-                for score in __comprehension_source_1022.iter().cloned() {
-                    __comprehension_result_1023.push(rt::float_true_div(score, ((10i64) as f64))?);
+                for score in __comprehension_source_1041.into_iter() {
+                    __comprehension_result_1042.push(rt::float_true_div(score, ((10i64) as f64))?);
                 }
-                __comprehension_result_1023
+                __comprehension_result_1042
             })
             .into_iter()
             .sum::<f64>(),
@@ -125,18 +125,18 @@ pub(crate) fn opponent_scores(
     mut owner: i64,
 ) -> rt::Result<indexmap::IndexMap<i64, f64>> {
     let mut cities: indexmap::IndexMap<i64, crate::openciv3::cities::City> = {
-        let mut __comprehension_result_1025: indexmap::IndexMap<
+        let mut __comprehension_result_1044: indexmap::IndexMap<
             i64,
             crate::openciv3::cities::City,
         > = indexmap::IndexMap::new();
-        let __comprehension_source_1024 = ((game).cities.clone());
-        for city in __comprehension_source_1024.iter().cloned() {
+        let __comprehension_source_1043 = (&(game).cities);
+        for city in __comprehension_source_1043.iter() {
             {
-                let (__key, __value) = ((city).id, city.clone());
-                __comprehension_result_1025.insert(__key, __value);
+                let (__key, __value) = ((city).id, (*city).clone());
+                __comprehension_result_1044.insert(__key, __value);
             }
         }
-        __comprehension_result_1025
+        __comprehension_result_1044
     };
     let mut border: indexmap::IndexMap<i64, std::collections::BTreeSet<(i64, i64)>> =
         [].into_iter().collect::<indexmap::IndexMap<_, _>>();
@@ -172,18 +172,18 @@ pub(crate) fn opponent_scores(
         }
     }
     let mut own_centers: Vec<Option<crate::openciv3::world::Tile>> = {
-        let mut __comprehension_result_1027: Vec<Option<crate::openciv3::world::Tile>> = Vec::new();
-        let __comprehension_source_1026 = ((game).cities.clone());
-        for city in __comprehension_source_1026.iter().cloned() {
+        let mut __comprehension_result_1046: Vec<Option<crate::openciv3::world::Tile>> = Vec::new();
+        let __comprehension_source_1045 = (&(game).cities);
+        for city in __comprehension_source_1045.iter() {
             if ((city).owner == owner) {
-                __comprehension_result_1027.push(crate::openciv3::world::WorldMap__tile_at(
+                __comprehension_result_1046.push(crate::openciv3::world::WorldMap__tile_at(
                     &(game).world,
                     (city).x,
                     (city).y,
                 )?);
             }
         }
-        __comprehension_result_1027
+        __comprehension_result_1046
     };
     let mut strength: i64 = military_strength(game, owner)?;
     let mut scores: indexmap::IndexMap<i64, f64> =
@@ -203,71 +203,77 @@ pub(crate) fn opponent_scores(
             continue;
         }
         let mut centers: Vec<Option<crate::openciv3::world::Tile>> = {
-            let mut __comprehension_result_1029: Vec<Option<crate::openciv3::world::Tile>> =
+            let mut __comprehension_result_1048: Vec<Option<crate::openciv3::world::Tile>> =
                 Vec::new();
-            let __comprehension_source_1028 = ((game).cities.clone());
-            for city in __comprehension_source_1028.iter().cloned() {
+            let __comprehension_source_1047 = (&(game).cities);
+            for city in __comprehension_source_1047.iter() {
                 if ((city).owner == other) {
-                    __comprehension_result_1029.push(crate::openciv3::world::WorldMap__tile_at(
+                    __comprehension_result_1048.push(crate::openciv3::world::WorldMap__tile_at(
                         &(game).world,
                         (city).x,
                         (city).y,
                     )?);
                 }
             }
-            __comprehension_result_1029
+            __comprehension_result_1048
         };
         let mut nearest: i64 = '__extreme: {
             let __values = &({
-                let mut __comprehension_result_1032: Vec<i64> = Vec::new();
-                let __comprehension_source_1030 = (own_centers.clone());
-                for first in __comprehension_source_1030.iter().cloned() {
-                    let __comprehension_source_1031 = (centers.clone());
-                    for second in __comprehension_source_1031.iter().cloned() {
+                let mut __comprehension_result_1051: Vec<i64> = Vec::new();
+                let __comprehension_source_1049 = (&own_centers);
+                for first in __comprehension_source_1049.iter() {
+                    let __comprehension_source_1050 = (&centers);
+                    for second in __comprehension_source_1050.iter() {
                         if ((first).is_some()
                             && ((second).is_some()
-                                && (((*(first.clone()).as_ref().ok_or("expected a value")?)
+                                && (((*((*first).clone()).as_ref().ok_or("expected a value")?)
                                     .clone())
                                 .continent
-                                    == ((*(second.clone())
+                                    == ((*((*second).clone())
                                         .as_ref()
                                         .ok_or("expected a value")?)
                                     .clone())
                                     .continent)))
                         {
-                            __comprehension_result_1032.push(crate::strategy::grid::distance(
+                            __comprehension_result_1051.push(crate::strategy::grid::distance(
                                 &({
-                                    let __structural_value = (game).world.clone();
+                                    let __structural_value = &(game).world;
                                     crate::strategy::grid::DistanceMap {
-                                        width: (__structural_value).width.clone(),
-                                        height: (__structural_value).height.clone(),
-                                        wrap_x: (__structural_value).wrap_x.clone(),
-                                        wrap_y: (__structural_value).wrap_y.clone(),
+                                        width: (__structural_value).width,
+                                        height: (__structural_value).height,
+                                        wrap_x: (__structural_value).wrap_x,
+                                        wrap_y: (__structural_value).wrap_y,
                                     }
                                 }),
                                 &({
-                                    let __structural_value =
-                                        (*(first.clone()).as_ref().ok_or("expected a value")?)
-                                            .clone();
-                                    crate::strategy::grid::GridPoint {
-                                        x: (__structural_value).x.clone(),
-                                        y: (__structural_value).y.clone(),
+                                    let __structural_optional = first;
+                                    {
+                                        let __structural_value = (__structural_optional)
+                                            .as_ref()
+                                            .ok_or("expected a value")?;
+                                        crate::strategy::grid::GridPoint {
+                                            x: (__structural_value).x,
+                                            y: (__structural_value).y,
+                                        }
                                     }
                                 }),
                                 &({
-                                    let __structural_value =
-                                        (*(second.clone()).as_ref().ok_or("expected a value")?)
-                                            .clone();
-                                    crate::strategy::grid::GridPoint {
-                                        x: (__structural_value).x.clone(),
-                                        y: (__structural_value).y.clone(),
+                                    let __structural_optional = second;
+                                    {
+                                        let __structural_value = (__structural_optional)
+                                            .as_ref()
+                                            .ok_or("expected a value")?;
+                                        crate::strategy::grid::GridPoint {
+                                            x: (__structural_value).x,
+                                            y: (__structural_value).y,
+                                        }
                                     }
                                 }),
                             )?);
                         }
                     }
                 }
-                __comprehension_result_1032
+                __comprehension_result_1051
             });
             let mut __items = __values.iter();
             let Some(mut __best) = __items.next() else {
@@ -349,25 +355,27 @@ pub(crate) fn rank_priorities(
     while (((pending).len() as i64) != 0i64) {
         let mut total: Box<dyn std::any::Any> = Box::new(
             ({
-                let mut __comprehension_result_1034: Vec<f64> = Vec::new();
-                let __comprehension_source_1033 = (pending.clone());
-                for (_, weight) in __comprehension_source_1033.iter().cloned() {
-                    __comprehension_result_1034.push((0.0f64).max(weight));
+                let mut __comprehension_result_1053: Vec<f64> = Vec::new();
+                let __comprehension_source_1052 = (pending.clone());
+                for (_, weight) in __comprehension_source_1052.into_iter() {
+                    __comprehension_result_1053.push((0.0f64).max(weight));
                 }
-                __comprehension_result_1034
+                __comprehension_result_1053
             })
             .into_iter()
             .sum::<f64>(),
         ) as Box<dyn std::any::Any>;
         let mut draw: f64 = rt::finite(
-            rt::random_random(&rng)
-                * if let Some(__value) = (&(total)).downcast_ref::<f64>() {
+            rt::random_random(&rng) * {
+                let __union_value = &(total);
+                if let Some(__value) = (__union_value).downcast_ref::<f64>() {
                     *__value
-                } else if let Some(__value) = (&(total)).downcast_ref::<i64>() {
+                } else if let Some(__value) = (__union_value).downcast_ref::<i64>() {
                     *__value as f64
                 } else {
                     return Err("numeric union mismatch".into());
-                },
+                }
+            },
         )?;
         let mut selected: i64 = ((pending).len() as i64)
             .checked_sub(1i64)
@@ -401,12 +409,12 @@ pub(crate) fn rank_priorities(
 }
 
 // Python: civ3_ai/strategic_ai.py:89
-pub(crate) fn reevaluate_priorities(
+pub(crate) fn reevaluate_priorities_state(
     game: &crate::openciv3::game_state::GameState,
     mut player: crate::openciv3::players::Player,
     mut rng: rt::Random,
     mut automated_human: bool,
-) -> rt::Result<Option<StrategyUpdate>> {
+) -> rt::Result<(crate::openciv3::players::Player, Option<StrategyUpdate>)> {
     if (((player).human && !(automated_human))
         || (crate::openciv3::players::Player__barbarian(&player)?
             || ((player).defeated || !((player).included))))
@@ -419,17 +427,17 @@ pub(crate) fn reevaluate_priorities(
         player.turns_until_priority_reevaluation = ((player).turns_until_priority_reevaluation)
             .checked_sub(1i64)
             .ok_or("integer overflow")?;
-        return Ok(None);
+        return Ok((player, None));
     }
     let mut own_cities: Vec<crate::openciv3::cities::City> = {
-        let mut __comprehension_result_1036: Vec<crate::openciv3::cities::City> = Vec::new();
-        let __comprehension_source_1035 = ((game).cities.clone());
-        for city in __comprehension_source_1035.iter().cloned() {
+        let mut __comprehension_result_1055: Vec<crate::openciv3::cities::City> = Vec::new();
+        let __comprehension_source_1054 = (&(game).cities);
+        for city in __comprehension_source_1054.iter() {
             if ((city).owner == (player).civilization) {
-                __comprehension_result_1036.push(city.clone());
+                __comprehension_result_1055.push((*city).clone());
             }
         }
-        __comprehension_result_1036
+        __comprehension_result_1055
     };
     let mut percent: i64 = rt::int_floor_div(
         ((game).turn)
@@ -460,16 +468,16 @@ pub(crate) fn reevaluate_priorities(
     let mut declaration: Option<crate::openciv3::diplomacy_actions::WarDeclaration> = None;
     if (((own_cities).len() as i64) >= 2i64) {
         if ({
-            let mut __comprehension_result_1038: Vec<bool> = Vec::new();
-            let __comprehension_source_1037 = (((&(game).diplomacy).relationships.clone())
+            let mut __comprehension_result_1057: Vec<bool> = Vec::new();
+            let __comprehension_source_1056 = (((&(game).diplomacy).relationships.clone())
                 .iter()
                 .map(|(__key, __value)| (__key.clone(), __value.clone()))
                 .collect::<Vec<_>>());
-            for ((left, _), relationship) in __comprehension_source_1037.iter().cloned() {
-                __comprehension_result_1038
+            for ((left, _), relationship) in __comprehension_source_1056.into_iter() {
+                __comprehension_result_1057
                     .push(((left == (player).civilization) && (relationship).at_war));
             }
-            __comprehension_result_1038
+            __comprehension_result_1057
         })
         .into_iter()
         .any(|__value| __value)
@@ -503,15 +511,15 @@ pub(crate) fn reevaluate_priorities(
                         (*__best).clone()
                     };
                     declaration = Some({
-                        let __call_1039_0 = (*game).clone();
-                        let __call_1039_1 = (player).civilization;
-                        let __call_1039_2 = opponent;
-                        let __call_1039_3 = rng.clone();
+                        let __call_1058_0 = game;
+                        let __call_1058_1 = (player).civilization;
+                        let __call_1058_2 = opponent;
+                        let __call_1058_3 = rng.clone();
                         crate::openciv3::diplomacy_actions::declare_war(
-                            __call_1039_0,
-                            __call_1039_1,
-                            __call_1039_2,
-                            __call_1039_3,
+                            __call_1058_0,
+                            __call_1058_1,
+                            __call_1058_2,
+                            __call_1058_3,
                         )
                     }?);
                     war = 1000.0f64;
@@ -538,9 +546,29 @@ pub(crate) fn reevaluate_priorities(
             unit.fortified = false;
         }
     }
-    Ok(Some(StrategyUpdate {
-        priorities: (player).strategic_priorities.clone(),
-        weights: weights,
-        declaration: declaration,
-    }))
+    Ok((
+        player.clone(),
+        Some(StrategyUpdate {
+            priorities: (player).strategic_priorities.clone(),
+            weights: weights,
+            declaration: declaration,
+        }),
+    ))
+}
+
+// Python: civ3_ai/strategic_ai.py:120
+pub(crate) fn reevaluate_priorities(
+    game: &crate::openciv3::game_state::GameState,
+    player: &crate::openciv3::players::Player,
+    mut rng: rt::Random,
+    mut automated_human: bool,
+) -> rt::Result<Option<StrategyUpdate>> {
+    let (_, mut update): (crate::openciv3::players::Player, Option<StrategyUpdate>) = {
+        let __call_1059_0 = game;
+        let __call_1059_1 = (*player).clone();
+        let __call_1059_2 = rng.clone();
+        let __call_1059_3 = automated_human;
+        reevaluate_priorities_state(__call_1059_0, __call_1059_1, __call_1059_2, __call_1059_3)
+    }?;
+    Ok(update)
 }

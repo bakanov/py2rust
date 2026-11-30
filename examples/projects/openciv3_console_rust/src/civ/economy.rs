@@ -1,6 +1,6 @@
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct Yield {
-    pub(crate) food: i64,
-    pub(crate) shields: i64,
-    pub(crate) commerce: i64,
+pub struct Yield {
+    pub food: i64,
+    pub shields: i64,
+    pub commerce: i64,
 }

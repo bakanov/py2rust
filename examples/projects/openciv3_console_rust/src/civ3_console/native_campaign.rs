@@ -11,32 +11,35 @@ pub(crate) fn advance_to_human(
     for _ in 0i64..10i64 {
         let mut event: Box<dyn std::any::Any> =
             crate::openciv3::turn_controller::TurnController__advance(&mut controller)?;
-        if (&(if let Some(__value) =
-            (&(event)).downcast_ref::<crate::openciv3::turn_controller::HumanTurn>()
-        {
-            Box::new(__value.clone()) as Box<dyn std::any::Any>
-        } else {
+        if (&({
+            let __union_source = &(event);
             if let Some(__value) =
-                (&(event)).downcast_ref::<crate::openciv3::turn_controller::CivilizationMoved>()
+                __union_source.downcast_ref::<crate::openciv3::turn_controller::HumanTurn>()
             {
                 Box::new(__value.clone()) as Box<dyn std::any::Any>
             } else {
-                if let Some(__value) =
-                    (&(event)).downcast_ref::<crate::openciv3::turn_controller::BarbariansMoved>()
-                {
+                if let Some(__value) = __union_source
+                    .downcast_ref::<crate::openciv3::turn_controller::CivilizationMoved>(
+                ) {
                     Box::new(__value.clone()) as Box<dyn std::any::Any>
                 } else {
-                    if let Some(__value) =
-                        (&(event)).downcast_ref::<crate::openciv3::turn_controller::RoundAdvanced>()
-                    {
+                    if let Some(__value) = __union_source
+                        .downcast_ref::<crate::openciv3::turn_controller::BarbariansMoved>(
+                    ) {
                         Box::new(__value.clone()) as Box<dyn std::any::Any>
                     } else {
-                        if let Some(__value) = (&(event))
-                            .downcast_ref::<crate::civ3_ai::civilization_ai::AITradePause>(
+                        if let Some(__value) = __union_source
+                            .downcast_ref::<crate::openciv3::turn_controller::RoundAdvanced>(
                         ) {
                             Box::new(__value.clone()) as Box<dyn std::any::Any>
                         } else {
-                            panic!("unsupported union value")
+                            if let Some(__value) = __union_source
+                                .downcast_ref::<crate::civ3_ai::civilization_ai::AITradePause>(
+                            ) {
+                                Box::new(__value.clone()) as Box<dyn std::any::Any>
+                            } else {
+                                panic!("unsupported union value")
+                            }
                         }
                     }
                 }
@@ -44,94 +47,67 @@ pub(crate) fn advance_to_human(
         }))
             .is::<crate::civ3_ai::civilization_ai::AITradePause>()
         {
-            event = if let Some(__value) = (&({
-                let __call_1_0 = &mut controller;
-                let __call_1_1 = false;
-                crate::openciv3::turn_controller::TurnController__respond_to_trade(
-                    __call_1_0, __call_1_1,
-                )
-            }?))
-                .downcast_ref::<crate::openciv3::turn_controller::HumanTurn>()
-            {
-                Box::new(__value.clone()) as Box<dyn std::any::Any>
-            } else {
-                if let Some(__value) = (&({
+            event = {
+                let __union_value = &({
                     let __call_1_0 = &mut controller;
                     let __call_1_1 = false;
                     crate::openciv3::turn_controller::TurnController__respond_to_trade(
                         __call_1_0, __call_1_1,
                     )
-                }?))
-                    .downcast_ref::<crate::openciv3::turn_controller::CivilizationMoved>()
+                }?);
                 {
-                    Box::new(__value.clone()) as Box<dyn std::any::Any>
-                } else {
-                    if let Some(__value) = (&({
-                        let __call_1_0 = &mut controller;
-                        let __call_1_1 = false;
-                        crate::openciv3::turn_controller::TurnController__respond_to_trade(
-                            __call_1_0, __call_1_1,
-                        )
-                    }?))
-                        .downcast_ref::<crate::openciv3::turn_controller::BarbariansMoved>()
+                    let __union_source = __union_value;
+                    if let Some(__value) =
+                        __union_source.downcast_ref::<crate::openciv3::turn_controller::HumanTurn>()
                     {
                         Box::new(__value.clone()) as Box<dyn std::any::Any>
                     } else {
-                        if let Some(__value) = (&({
-                            let __call_1_0 = &mut controller;
-                            let __call_1_1 = false;
-                            crate::openciv3::turn_controller::TurnController__respond_to_trade(
-                                __call_1_0, __call_1_1,
-                            )
-                        }?))
-                            .downcast_ref::<crate::openciv3::turn_controller::RoundAdvanced>()
-                        {
+                        if let Some(__value) = __union_source
+                            .downcast_ref::<crate::openciv3::turn_controller::CivilizationMoved>(
+                        ) {
                             Box::new(__value.clone()) as Box<dyn std::any::Any>
                         } else {
-                            if let Some(__value) = (&({
-                                let __call_1_0 = &mut controller;
-                                let __call_1_1 = false;
-                                crate::openciv3::turn_controller::TurnController__respond_to_trade(
-                                    __call_1_0, __call_1_1,
-                                )
-                            }?))
-                                .downcast_ref::<crate::civ3_ai::civilization_ai::AITradePause>()
-                            {
+                            if let Some(__value) = __union_source
+                                .downcast_ref::<crate::openciv3::turn_controller::BarbariansMoved>(
+                            ) {
                                 Box::new(__value.clone()) as Box<dyn std::any::Any>
                             } else {
-                                return Err("unsupported union value".into());
+                                if let Some(__value) = __union_source.downcast_ref::<crate::openciv3::turn_controller::RoundAdvanced>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { if let Some(__value) = __union_source.downcast_ref::<crate::civ3_ai::civilization_ai::AITradePause>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { return Err("unsupported union value".into()) } }
                             }
                         }
                     }
                 }
             };
         }
-        if (&(if let Some(__value) =
-            (&(event)).downcast_ref::<crate::openciv3::turn_controller::HumanTurn>()
-        {
-            Box::new(__value.clone()) as Box<dyn std::any::Any>
-        } else {
+        if (&({
+            let __union_source = &(event);
             if let Some(__value) =
-                (&(event)).downcast_ref::<crate::openciv3::turn_controller::CivilizationMoved>()
+                __union_source.downcast_ref::<crate::openciv3::turn_controller::HumanTurn>()
             {
                 Box::new(__value.clone()) as Box<dyn std::any::Any>
             } else {
-                if let Some(__value) =
-                    (&(event)).downcast_ref::<crate::openciv3::turn_controller::BarbariansMoved>()
-                {
+                if let Some(__value) = __union_source
+                    .downcast_ref::<crate::openciv3::turn_controller::CivilizationMoved>(
+                ) {
                     Box::new(__value.clone()) as Box<dyn std::any::Any>
                 } else {
-                    if let Some(__value) =
-                        (&(event)).downcast_ref::<crate::openciv3::turn_controller::RoundAdvanced>()
-                    {
+                    if let Some(__value) = __union_source
+                        .downcast_ref::<crate::openciv3::turn_controller::BarbariansMoved>(
+                    ) {
                         Box::new(__value.clone()) as Box<dyn std::any::Any>
                     } else {
-                        if let Some(__value) = (&(event))
-                            .downcast_ref::<crate::civ3_ai::civilization_ai::AITradePause>(
+                        if let Some(__value) = __union_source
+                            .downcast_ref::<crate::openciv3::turn_controller::RoundAdvanced>(
                         ) {
                             Box::new(__value.clone()) as Box<dyn std::any::Any>
                         } else {
-                            panic!("unsupported union value")
+                            if let Some(__value) = __union_source
+                                .downcast_ref::<crate::civ3_ai::civilization_ai::AITradePause>(
+                            ) {
+                                Box::new(__value.clone()) as Box<dyn std::any::Any>
+                            } else {
+                                panic!("unsupported union value")
+                            }
                         }
                     }
                 }
@@ -144,17 +120,21 @@ pub(crate) fn advance_to_human(
                 format!(
                     "{}{}{}",
                     "Human turn ",
-                    ((if let Some(__value) =
-                        (&(event)).downcast_ref::<crate::openciv3::turn_controller::HumanTurn>()
-                    {
-                        Ok(__value.turn)
-                    } else {
-                        if let Some(__value) = (&(event))
-                            .downcast_ref::<crate::openciv3::turn_controller::RoundAdvanced>(
+                    (({
+                        let __union_value = &(event);
+                        let __union_source = __union_value;
+                        if let Some(__value) = __union_source
+                            .downcast_ref::<crate::openciv3::turn_controller::HumanTurn>(
                         ) {
                             Ok(__value.turn)
                         } else {
-                            Err("union has no matching record field")
+                            if let Some(__value) = __union_source
+                                .downcast_ref::<crate::openciv3::turn_controller::RoundAdvanced>(
+                            ) {
+                                Ok(__value.turn)
+                            } else {
+                                Err("union has no matching record field")
+                            }
                         }
                     })?)
                     .to_string(),
@@ -163,32 +143,35 @@ pub(crate) fn advance_to_human(
             );
             return Ok(controller.clone());
         }
-        if (&(if let Some(__value) =
-            (&(event)).downcast_ref::<crate::openciv3::turn_controller::HumanTurn>()
-        {
-            Box::new(__value.clone()) as Box<dyn std::any::Any>
-        } else {
+        if (&({
+            let __union_source = &(event);
             if let Some(__value) =
-                (&(event)).downcast_ref::<crate::openciv3::turn_controller::CivilizationMoved>()
+                __union_source.downcast_ref::<crate::openciv3::turn_controller::HumanTurn>()
             {
                 Box::new(__value.clone()) as Box<dyn std::any::Any>
             } else {
-                if let Some(__value) =
-                    (&(event)).downcast_ref::<crate::openciv3::turn_controller::BarbariansMoved>()
-                {
+                if let Some(__value) = __union_source
+                    .downcast_ref::<crate::openciv3::turn_controller::CivilizationMoved>(
+                ) {
                     Box::new(__value.clone()) as Box<dyn std::any::Any>
                 } else {
-                    if let Some(__value) =
-                        (&(event)).downcast_ref::<crate::openciv3::turn_controller::RoundAdvanced>()
-                    {
+                    if let Some(__value) = __union_source
+                        .downcast_ref::<crate::openciv3::turn_controller::BarbariansMoved>(
+                    ) {
                         Box::new(__value.clone()) as Box<dyn std::any::Any>
                     } else {
-                        if let Some(__value) = (&(event))
-                            .downcast_ref::<crate::civ3_ai::civilization_ai::AITradePause>(
+                        if let Some(__value) = __union_source
+                            .downcast_ref::<crate::openciv3::turn_controller::RoundAdvanced>(
                         ) {
                             Box::new(__value.clone()) as Box<dyn std::any::Any>
                         } else {
-                            panic!("unsupported union value")
+                            if let Some(__value) = __union_source
+                                .downcast_ref::<crate::civ3_ai::civilization_ai::AITradePause>(
+                            ) {
+                                Box::new(__value.clone()) as Box<dyn std::any::Any>
+                            } else {
+                                panic!("unsupported union value")
+                            }
                         }
                     }
                 }
@@ -196,13 +179,17 @@ pub(crate) fn advance_to_human(
         }))
             .is::<crate::openciv3::turn_controller::RoundAdvanced>()
         {
-            println!("{}", format!("{}{}{}{}", "Round complete: turn ", ((if let Some(__value) = (&(if let Some(__value) = (&(event)).downcast_ref::<crate::openciv3::turn_controller::HumanTurn>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { if let Some(__value) = (&(event)).downcast_ref::<crate::openciv3::turn_controller::CivilizationMoved>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { if let Some(__value) = (&(event)).downcast_ref::<crate::openciv3::turn_controller::BarbariansMoved>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { if let Some(__value) = (&(event)).downcast_ref::<crate::openciv3::turn_controller::RoundAdvanced>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { if let Some(__value) = (&(event)).downcast_ref::<crate::civ3_ai::civilization_ai::AITradePause>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { panic!("unsupported union value") } } } } })).downcast_ref::<crate::openciv3::turn_controller::HumanTurn>() { Ok(__value.turn) } else { if let Some(__value) = (&(if let Some(__value) = (&(event)).downcast_ref::<crate::openciv3::turn_controller::HumanTurn>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { if let Some(__value) = (&(event)).downcast_ref::<crate::openciv3::turn_controller::CivilizationMoved>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { if let Some(__value) = (&(event)).downcast_ref::<crate::openciv3::turn_controller::BarbariansMoved>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { if let Some(__value) = (&(event)).downcast_ref::<crate::openciv3::turn_controller::RoundAdvanced>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { if let Some(__value) = (&(event)).downcast_ref::<crate::civ3_ai::civilization_ai::AITradePause>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { panic!("unsupported union value") } } } } })).downcast_ref::<crate::openciv3::turn_controller::RoundAdvanced>() { Ok(__value.turn) } else { Err("union has no matching record field") } })?).to_string(), ", year ", ((if let Some(__value) = (&(if let Some(__value) = (&(event)).downcast_ref::<crate::openciv3::turn_controller::HumanTurn>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { if let Some(__value) = (&(event)).downcast_ref::<crate::openciv3::turn_controller::CivilizationMoved>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { if let Some(__value) = (&(event)).downcast_ref::<crate::openciv3::turn_controller::BarbariansMoved>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { if let Some(__value) = (&(event)).downcast_ref::<crate::openciv3::turn_controller::RoundAdvanced>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { if let Some(__value) = (&(event)).downcast_ref::<crate::civ3_ai::civilization_ai::AITradePause>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { panic!("unsupported union value") } } } } })).downcast_ref::<crate::openciv3::turn_controller::RoundAdvanced>() { Ok(__value.year) } else { Err("union has no matching record field") })?).to_string()));
-            for mut report in (if let Some(__value) =
-                (&(event)).downcast_ref::<crate::openciv3::turn_controller::RoundAdvanced>()
-            {
-                Ok(__value.players.clone())
-            } else {
-                Err("union has no matching record field")
+            println!("{}", format!("{}{}{}{}", "Round complete: turn ", (({ let __union_value = &({ let __union_source = &(event); if let Some(__value) = __union_source.downcast_ref::<crate::openciv3::turn_controller::HumanTurn>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { if let Some(__value) = __union_source.downcast_ref::<crate::openciv3::turn_controller::CivilizationMoved>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { if let Some(__value) = __union_source.downcast_ref::<crate::openciv3::turn_controller::BarbariansMoved>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { if let Some(__value) = __union_source.downcast_ref::<crate::openciv3::turn_controller::RoundAdvanced>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { if let Some(__value) = __union_source.downcast_ref::<crate::civ3_ai::civilization_ai::AITradePause>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { panic!("unsupported union value") } } } } } }); let __union_source = __union_value; if let Some(__value) = __union_source.downcast_ref::<crate::openciv3::turn_controller::HumanTurn>() { Ok(__value.turn) } else { if let Some(__value) = __union_source.downcast_ref::<crate::openciv3::turn_controller::RoundAdvanced>() { Ok(__value.turn) } else { Err("union has no matching record field") } } })?).to_string(), ", year ", (({ let __union_value = &({ let __union_source = &(event); if let Some(__value) = __union_source.downcast_ref::<crate::openciv3::turn_controller::HumanTurn>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { if let Some(__value) = __union_source.downcast_ref::<crate::openciv3::turn_controller::CivilizationMoved>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { if let Some(__value) = __union_source.downcast_ref::<crate::openciv3::turn_controller::BarbariansMoved>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { if let Some(__value) = __union_source.downcast_ref::<crate::openciv3::turn_controller::RoundAdvanced>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { if let Some(__value) = __union_source.downcast_ref::<crate::civ3_ai::civilization_ai::AITradePause>() { Box::new(__value.clone()) as Box<dyn std::any::Any> } else { panic!("unsupported union value") } } } } } }); let __union_source = __union_value; if let Some(__value) = __union_source.downcast_ref::<crate::openciv3::turn_controller::RoundAdvanced>() { Ok(__value.year) } else { Err("union has no matching record field") } })?).to_string()));
+            for mut report in ({
+                let __union_value = &(event);
+                let __union_source = __union_value;
+                if let Some(__value) =
+                    __union_source.downcast_ref::<crate::openciv3::turn_controller::RoundAdvanced>()
+                {
+                    Ok(__value.players.clone())
+                } else {
+                    Err("union has no matching record field")
+                }
             })? {
                 if (((report).owner == (&(controller).game).human_player)
                     && (&(report).discovery).is_some())
@@ -271,6 +258,8 @@ pub(crate) fn main() -> rt::Result<i64> {
                 strategy_updates: [].into_iter().collect::<indexmap::IndexMap<_, _>>(),
                 _trade_session: None,
                 last_game: None,
+                last_step: String::new(),
+                last_unit: None,
             },
             _human_turn: None,
             _pending_declaration: None,
@@ -323,7 +312,7 @@ pub(crate) fn main() -> rt::Result<i64> {
             .enumerate()
             .map(|(__index, __value)| (__index as i64 + 0i64, __value))
             .collect::<Vec<_>>());
-        for (index, item) in __comprehension_source_3.iter().cloned() {
+        for (index, item) in __comprehension_source_3.into_iter() {
             if (AsRef::<str>::as_ref(&(item).name) == "Pottery") {
                 __comprehension_result_4.push(index);
             }

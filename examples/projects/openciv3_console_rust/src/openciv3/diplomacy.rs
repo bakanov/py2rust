@@ -1,23 +1,23 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct Relationship {
-    pub(crate) at_war: bool,
-    pub(crate) mutual_protection: bool,
-    pub(crate) war_declaration_count: i64,
-    pub(crate) war_declaration_with_passage_count: i64,
-    pub(crate) was_sneak_attacked: bool,
-    pub(crate) refuse_contact_until_turn: i64,
-    pub(crate) right_of_passage: bool,
-    pub(crate) deals: Vec<crate::openciv3::recurring_deals::RecurringDeal>,
+pub struct Relationship {
+    pub at_war: bool,
+    pub mutual_protection: bool,
+    pub war_declaration_count: i64,
+    pub war_declaration_with_passage_count: i64,
+    pub was_sneak_attacked: bool,
+    pub refuse_contact_until_turn: i64,
+    pub right_of_passage: bool,
+    pub deals: Vec<crate::openciv3::recurring_deals::RecurringDeal>,
 }
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct Diplomacy {
-    pub(crate) alliance_names: indexmap::IndexMap<i64, String>,
-    pub(crate) membership: indexmap::IndexMap<i64, i64>,
-    pub(crate) locked_wars: std::collections::BTreeSet<(i64, i64)>,
-    pub(crate) relationships: indexmap::IndexMap<(i64, i64), Relationship>,
+pub struct Diplomacy {
+    pub alliance_names: indexmap::IndexMap<i64, String>,
+    pub membership: indexmap::IndexMap<i64, i64>,
+    pub locked_wars: std::collections::BTreeSet<(i64, i64)>,
+    pub relationships: indexmap::IndexMap<(i64, i64), Relationship>,
 }
 
 // Python: openciv3/diplomacy.py:32
@@ -64,20 +64,20 @@ pub(crate) fn Diplomacy__passage_grants(
     Ok({
         let mut __result: std::collections::BTreeSet<i64> = std::collections::BTreeSet::new();
         for __item in ({
-            let mut __comprehension_result_326: std::collections::BTreeSet<i64> =
+            let mut __comprehension_result_336: std::collections::BTreeSet<i64> =
                 std::collections::BTreeSet::new();
-            let __comprehension_source_325 = (((self_).relationships.clone())
+            let __comprehension_source_335 = (((self_).relationships.clone())
                 .iter()
                 .map(|(__key, __value)| (__key.clone(), __value.clone()))
                 .collect::<Vec<_>>());
-            for ((player, other), relation) in __comprehension_source_325.iter().cloned() {
+            for ((player, other), relation) in __comprehension_source_335.into_iter() {
                 if ((player == owner)
                     && ((relation).right_of_passage && !(Diplomacy__at_war(self_, owner, other)?)))
                 {
-                    __comprehension_result_326.insert(other);
+                    __comprehension_result_336.insert(other);
                 }
             }
-            __comprehension_result_326
+            __comprehension_result_336
         })
         .into_iter()
         {
@@ -176,22 +176,22 @@ pub(crate) fn initialize_diplomacy(
 ) -> rt::Result<Diplomacy> {
     let mut state: Diplomacy = Diplomacy {
         alliance_names: {
-            let mut __comprehension_result_328: indexmap::IndexMap<i64, String> =
+            let mut __comprehension_result_338: indexmap::IndexMap<i64, String> =
                 indexmap::IndexMap::new();
-            let __comprehension_source_327 = (((options).alliance_names.clone())
+            let __comprehension_source_337 = (((options).alliance_names.clone())
                 .into_iter()
                 .enumerate()
                 .map(|(__index, __value)| (__index as i64 + 0i64, __value))
                 .collect::<Vec<_>>());
-            for (i, name) in __comprehension_source_327.iter().cloned() {
+            for (i, name) in __comprehension_source_337.into_iter() {
                 if (i != 0i64) {
                     {
                         let (__key, __value) = (i, name.clone());
-                        __comprehension_result_328.insert(__key, __value);
+                        __comprehension_result_338.insert(__key, __value);
                     }
                 }
             }
-            __comprehension_result_328
+            __comprehension_result_338
         },
         locked_wars: ((options).alliance_wars.clone())
             .into_iter()

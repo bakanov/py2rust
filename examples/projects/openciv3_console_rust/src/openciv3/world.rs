@@ -1,85 +1,85 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct Tile {
-    pub(crate) x: i64,
-    pub(crate) y: i64,
-    pub(crate) resource: i64,
-    pub(crate) texture_index: i64,
-    pub(crate) texture_file: i64,
-    pub(crate) base_terrain: i64,
-    pub(crate) overlay_terrain: i64,
-    pub(crate) continent: i64,
-    pub(crate) river_connections: i64,
-    pub(crate) overlays: i64,
-    pub(crate) bonuses: i64,
-    pub(crate) fog_of_war: i64,
-    pub(crate) city: i64,
-    pub(crate) colony: i64,
-    pub(crate) barbarian_tribe: i64,
-    pub(crate) victory_point: bool,
-    pub(crate) ruin: i64,
-    pub(crate) border: i64,
-    pub(crate) freshwater: Option<bool>,
-    pub(crate) installation_owner: Option<i64>,
+pub struct Tile {
+    pub x: i64,
+    pub y: i64,
+    pub resource: i64,
+    pub texture_index: i64,
+    pub texture_file: i64,
+    pub base_terrain: i64,
+    pub overlay_terrain: i64,
+    pub continent: i64,
+    pub river_connections: i64,
+    pub overlays: i64,
+    pub bonuses: i64,
+    pub fog_of_war: i64,
+    pub city: i64,
+    pub colony: i64,
+    pub barbarian_tribe: i64,
+    pub victory_point: bool,
+    pub ruin: i64,
+    pub border: i64,
+    pub freshwater: Option<bool>,
+    pub installation_owner: Option<i64>,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct PlacedUnit {
-    pub(crate) owner_kind: i64,
-    pub(crate) experience: i64,
-    pub(crate) owner: i64,
-    pub(crate) prototype: i64,
-    pub(crate) ai_strategy: i64,
-    pub(crate) x: i64,
-    pub(crate) y: i64,
-    pub(crate) name: String,
-    pub(crate) use_civilization_king: bool,
+pub struct PlacedUnit {
+    pub owner_kind: i64,
+    pub experience: i64,
+    pub owner: i64,
+    pub prototype: i64,
+    pub ai_strategy: i64,
+    pub x: i64,
+    pub y: i64,
+    pub name: String,
+    pub use_civilization_king: bool,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct PlacedCity {
-    pub(crate) walls: bool,
-    pub(crate) palace: bool,
-    pub(crate) name: String,
-    pub(crate) owner_kind: i64,
-    pub(crate) buildings: Vec<i64>,
-    pub(crate) culture: i64,
-    pub(crate) owner: i64,
-    pub(crate) size: i64,
-    pub(crate) x: i64,
-    pub(crate) y: i64,
-    pub(crate) level: i64,
-    pub(crate) border_level: i64,
-    pub(crate) auto_name: bool,
+pub struct PlacedCity {
+    pub walls: bool,
+    pub palace: bool,
+    pub name: String,
+    pub owner_kind: i64,
+    pub buildings: Vec<i64>,
+    pub culture: i64,
+    pub owner: i64,
+    pub size: i64,
+    pub x: i64,
+    pub y: i64,
+    pub level: i64,
+    pub border_level: i64,
+    pub auto_name: bool,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct StartingLocation {
-    pub(crate) owner_kind: i64,
-    pub(crate) owner: i64,
-    pub(crate) x: i64,
-    pub(crate) y: i64,
+pub struct StartingLocation {
+    pub owner_kind: i64,
+    pub owner: i64,
+    pub x: i64,
+    pub y: i64,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct WorldMap {
-    pub(crate) width: i64,
-    pub(crate) height: i64,
-    pub(crate) wrap_x: bool,
-    pub(crate) wrap_y: bool,
-    pub(crate) polar_ice: bool,
-    pub(crate) seed: i64,
-    pub(crate) civilization_count: i64,
-    pub(crate) civilization_distance: i64,
-    pub(crate) resources: Vec<i64>,
-    pub(crate) tiles: Vec<Tile>,
-    pub(crate) cities: Vec<PlacedCity>,
-    pub(crate) units: Vec<PlacedUnit>,
-    pub(crate) starts: Vec<StartingLocation>,
+pub struct WorldMap {
+    pub width: i64,
+    pub height: i64,
+    pub wrap_x: bool,
+    pub wrap_y: bool,
+    pub polar_ice: bool,
+    pub seed: i64,
+    pub civilization_count: i64,
+    pub civilization_distance: i64,
+    pub resources: Vec<i64>,
+    pub tiles: Vec<Tile>,
+    pub cities: Vec<PlacedCity>,
+    pub units: Vec<PlacedUnit>,
+    pub starts: Vec<StartingLocation>,
 }
 
-// Python: openciv3/world.py:66
+// Python: openciv3/world.py:67
 pub(crate) fn Tile__from_record(
     record: &crate::openciv3::binary::Record,
     mut index: i64,
@@ -114,22 +114,22 @@ pub(crate) fn Tile__from_record(
     })
 }
 
-// Python: openciv3/world.py:78
+// Python: openciv3/world.py:79
 pub(crate) fn Tile__bonus_grassland(self_: &Tile) -> rt::Result<bool> {
     Ok(((self_).bonuses & 1i64) != 0)
 }
 
-// Python: openciv3/world.py:82
+// Python: openciv3/world.py:83
 pub(crate) fn Tile__player_start(self_: &Tile) -> rt::Result<bool> {
     Ok(((self_).bonuses & 8i64) != 0)
 }
 
-// Python: openciv3/world.py:86
+// Python: openciv3/world.py:87
 pub(crate) fn Tile__landmark(self_: &Tile) -> rt::Result<bool> {
     Ok(((self_).bonuses & rt::int_lshift(1i64, 25i64)?) != 0)
 }
 
-// Python: openciv3/world.py:103
+// Python: openciv3/world.py:104
 pub(crate) fn PlacedUnit__from_record(
     record: &crate::openciv3::binary::Record,
 ) -> rt::Result<PlacedUnit> {
@@ -146,7 +146,7 @@ pub(crate) fn PlacedUnit__from_record(
     })
 }
 
-// Python: openciv3/world.py:126
+// Python: openciv3/world.py:127
 pub(crate) fn PlacedCity__from_record(
     record: &crate::openciv3::binary::Record,
 ) -> rt::Result<PlacedCity> {
@@ -168,17 +168,17 @@ pub(crate) fn PlacedCity__from_record(
         name: crate::openciv3::binary::Record__text(record, 6i64, 24i64)?,
         owner_kind: crate::openciv3::binary::Record__integer(record, 30i64)?,
         buildings: ({
-            let mut __comprehension_result_194: Vec<i64> = Vec::new();
-            let __comprehension_source_193 = ((0i64..count).collect::<Vec<i64>>());
-            for i in __comprehension_source_193.iter().cloned() {
-                __comprehension_result_194.push(crate::openciv3::binary::Record__integer(
+            let mut __comprehension_result_200: Vec<i64> = Vec::new();
+            let __comprehension_source_199 = ((0i64..count).collect::<Vec<i64>>());
+            for i in __comprehension_source_199.into_iter() {
+                __comprehension_result_200.push(crate::openciv3::binary::Record__integer(
                     record,
                     (38i64)
                         .checked_add((4i64).checked_mul(i).ok_or("integer overflow")?)
                         .ok_or("integer overflow")?,
                 )?);
             }
-            __comprehension_result_194
+            __comprehension_result_200
         })
         .iter()
         .cloned()
@@ -215,7 +215,7 @@ pub(crate) fn PlacedCity__from_record(
     })
 }
 
-// Python: openciv3/world.py:161
+// Python: openciv3/world.py:162
 pub(crate) fn WorldMap__from_scenario(
     scenario: &crate::openciv3::scenario::Scenario,
 ) -> rt::Result<WorldMap> {
@@ -280,70 +280,70 @@ pub(crate) fn WorldMap__from_scenario(
             (16i64).checked_add(offset).ok_or("integer overflow")?,
         )?,
         resources: ({
-            let mut __comprehension_result_196: Vec<i64> = Vec::new();
-            let __comprehension_source_195 = ((0i64..count).collect::<Vec<i64>>());
-            for i in __comprehension_source_195.iter().cloned() {
-                __comprehension_result_196.push(crate::openciv3::binary::Record__integer(
+            let mut __comprehension_result_202: Vec<i64> = Vec::new();
+            let __comprehension_source_201 = ((0i64..count).collect::<Vec<i64>>());
+            for i in __comprehension_source_201.into_iter() {
+                __comprehension_result_202.push(crate::openciv3::binary::Record__integer(
                     &record,
                     (8i64)
                         .checked_add((4i64).checked_mul(i).ok_or("integer overflow")?)
                         .ok_or("integer overflow")?,
                 )?);
             }
-            __comprehension_result_196
-        })
-        .iter()
-        .cloned()
-        .collect::<Vec<_>>(),
-        tiles: ({
-            let mut __comprehension_result_198: Vec<Tile> = Vec::new();
-            let __comprehension_source_197 = ((tiles.clone())
-                .into_iter()
-                .enumerate()
-                .map(|(__index, __value)| (__index as i64 + 0i64, __value))
-                .collect::<Vec<_>>());
-            for (i, tile) in __comprehension_source_197.iter().cloned() {
-                __comprehension_result_198.push(Tile__from_record(&tile, i, width)?);
-            }
-            __comprehension_result_198
-        })
-        .iter()
-        .cloned()
-        .collect::<Vec<_>>(),
-        cities: ({
-            let mut __comprehension_result_200: Vec<PlacedCity> = Vec::new();
-            let __comprehension_source_199 = (WorldMap__from_scenario__records(scenario, "CITY")?);
-            for city in __comprehension_source_199.iter().cloned() {
-                __comprehension_result_200.push(PlacedCity__from_record(&city)?);
-            }
-            __comprehension_result_200
-        })
-        .iter()
-        .cloned()
-        .collect::<Vec<_>>(),
-        units: ({
-            let mut __comprehension_result_202: Vec<PlacedUnit> = Vec::new();
-            let __comprehension_source_201 = (WorldMap__from_scenario__records(scenario, "UNIT")?);
-            for unit in __comprehension_source_201.iter().cloned() {
-                __comprehension_result_202.push(PlacedUnit__from_record(&unit)?);
-            }
             __comprehension_result_202
         })
         .iter()
         .cloned()
         .collect::<Vec<_>>(),
+        tiles: ({
+            let mut __comprehension_result_204: Vec<Tile> = Vec::new();
+            let __comprehension_source_203 = ((tiles.clone())
+                .into_iter()
+                .enumerate()
+                .map(|(__index, __value)| (__index as i64 + 0i64, __value))
+                .collect::<Vec<_>>());
+            for (i, tile) in __comprehension_source_203.into_iter() {
+                __comprehension_result_204.push(Tile__from_record(&tile, i, width)?);
+            }
+            __comprehension_result_204
+        })
+        .iter()
+        .cloned()
+        .collect::<Vec<_>>(),
+        cities: ({
+            let mut __comprehension_result_206: Vec<PlacedCity> = Vec::new();
+            let __comprehension_source_205 = (WorldMap__from_scenario__records(scenario, "CITY")?);
+            for city in __comprehension_source_205.into_iter() {
+                __comprehension_result_206.push(PlacedCity__from_record(&city)?);
+            }
+            __comprehension_result_206
+        })
+        .iter()
+        .cloned()
+        .collect::<Vec<_>>(),
+        units: ({
+            let mut __comprehension_result_208: Vec<PlacedUnit> = Vec::new();
+            let __comprehension_source_207 = (WorldMap__from_scenario__records(scenario, "UNIT")?);
+            for unit in __comprehension_source_207.into_iter() {
+                __comprehension_result_208.push(PlacedUnit__from_record(&unit)?);
+            }
+            __comprehension_result_208
+        })
+        .iter()
+        .cloned()
+        .collect::<Vec<_>>(),
         starts: ({
-            let mut __comprehension_result_204: Vec<StartingLocation> = Vec::new();
-            let __comprehension_source_203 = (WorldMap__from_scenario__records(scenario, "SLOC")?);
-            for start in __comprehension_source_203.iter().cloned() {
-                __comprehension_result_204.push(StartingLocation {
+            let mut __comprehension_result_210: Vec<StartingLocation> = Vec::new();
+            let __comprehension_source_209 = (WorldMap__from_scenario__records(scenario, "SLOC")?);
+            for start in __comprehension_source_209.into_iter() {
+                __comprehension_result_210.push(StartingLocation {
                     owner_kind: crate::openciv3::binary::Record__integer(&start, 4i64)?,
                     owner: crate::openciv3::binary::Record__integer(&start, 8i64)?,
                     x: crate::openciv3::binary::Record__integer(&start, 12i64)?,
                     y: crate::openciv3::binary::Record__integer(&start, 16i64)?,
                 });
             }
-            __comprehension_result_204
+            __comprehension_result_210
         })
         .iter()
         .cloned()
@@ -382,57 +382,55 @@ pub(crate) fn WorldMap__from_scenario(
         }
     }
     let mut claimed: std::collections::BTreeSet<(i64, i64)> = {
-        let mut __comprehension_result_206: std::collections::BTreeSet<(i64, i64)> =
+        let mut __comprehension_result_212: std::collections::BTreeSet<(i64, i64)> =
             std::collections::BTreeSet::new();
         let mut tile: Option<Tile>;
-        let __comprehension_source_205 = ((result).starts.clone());
-        for start in __comprehension_source_205.iter().cloned() {
+        let __comprehension_source_211 = ((result).starts.clone());
+        for start in __comprehension_source_211.into_iter() {
             if ({
                 tile = WorldMap__tile_at(&result, (start).x, (start).y)?;
                 tile.clone()
             })
             .is_some()
             {
-                __comprehension_result_206.insert((
+                __comprehension_result_212.insert((
                     ((*(tile.clone()).as_ref().ok_or("expected a value")?).clone()).x,
                     ((*(tile.clone()).as_ref().ok_or("expected a value")?).clone()).y,
                 ));
             }
         }
-        __comprehension_result_206
+        __comprehension_result_212
     };
     let mut starts: Vec<StartingLocation> = vec![];
     for mut start in (&(result).starts).iter().cloned() {
         if (WorldMap__tile_at(&result, (start).x, (start).y)?).is_none() {
             let mut candidates: std::collections::BTreeSet<(i64, i64)> = {
                 let __set_left = {
-                    let mut __comprehension_result_208: std::collections::BTreeSet<(i64, i64)> =
+                    let mut __comprehension_result_214: std::collections::BTreeSet<(i64, i64)> =
                         std::collections::BTreeSet::new();
                     let mut tile: Option<Tile>;
-                    let __comprehension_source_207 = ({
+                    let __comprehension_source_213 = ({
                         let __tuple_value = &((
                             ((start).x).checked_sub(1i64).ok_or("integer overflow")?,
                             ((start).x).checked_add(1i64).ok_or("integer overflow")?,
                         ));
                         vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
                     });
-                    for x in __comprehension_source_207.iter().cloned() {
+                    for x in __comprehension_source_213.into_iter() {
                         if (({
                             tile = WorldMap__tile_at(&result, x, (start).y)?;
                             tile.clone()
                         })
                         .is_some()
-                            && Tile__player_start(
-                                &((*(tile.clone()).as_ref().ok_or("expected a value")?).clone()),
-                            )?)
+                            && Tile__player_start((&tile).as_ref().ok_or("expected a value")?)?)
                         {
-                            __comprehension_result_208.insert((
+                            __comprehension_result_214.insert((
                                 ((*(tile.clone()).as_ref().ok_or("expected a value")?).clone()).x,
                                 ((*(tile.clone()).as_ref().ok_or("expected a value")?).clone()).y,
                             ));
                         }
                     }
-                    __comprehension_result_208
+                    __comprehension_result_214
                 };
                 let __set_right = claimed.clone();
                 let mut __result = std::collections::BTreeSet::new();
@@ -497,7 +495,7 @@ pub(crate) fn WorldMap__from_scenario(
     })
 }
 
-// Python: openciv3/world.py:212
+// Python: openciv3/world.py:213
 pub(crate) fn WorldMap__tile_at(
     self_: &WorldMap,
     mut x: i64,
@@ -540,7 +538,7 @@ pub(crate) fn WorldMap__tile_at(
     )?))
 }
 
-// Python: openciv3/world.py:221
+// Python: openciv3/world.py:222
 pub(crate) fn WorldMap__neighbors(self_: &WorldMap, tile: &Tile) -> rt::Result<Vec<Tile>> {
     let mut offsets: (
         (i64, i64),
@@ -565,9 +563,9 @@ pub(crate) fn WorldMap__neighbors(self_: &WorldMap, tile: &Tile) -> rt::Result<V
         ),
     );
     Ok(({
-        let mut __comprehension_result_210: Vec<Tile> = Vec::new();
+        let mut __comprehension_result_216: Vec<Tile> = Vec::new();
         let mut neighbor: Option<Tile>;
-        let __comprehension_source_209 = ({
+        let __comprehension_source_215 = ({
             let __tuple_value = &(offsets.clone());
             vec![
                 __tuple_value.0.clone(),
@@ -580,7 +578,7 @@ pub(crate) fn WorldMap__neighbors(self_: &WorldMap, tile: &Tile) -> rt::Result<V
                 __tuple_value.7.clone(),
             ]
         });
-        for (dx, dy) in __comprehension_source_209.iter().cloned() {
+        for (dx, dy) in __comprehension_source_215.into_iter() {
             if ({
                 neighbor = WorldMap__tile_at(
                     self_,
@@ -591,18 +589,139 @@ pub(crate) fn WorldMap__neighbors(self_: &WorldMap, tile: &Tile) -> rt::Result<V
             })
             .is_some()
             {
-                __comprehension_result_210
+                __comprehension_result_216
                     .push((*(neighbor.clone()).as_ref().ok_or("expected a value")?).clone());
             }
         }
-        __comprehension_result_210
+        __comprehension_result_216
     })
     .iter()
     .cloned()
     .collect::<Vec<_>>())
 }
 
-// Python: openciv3/world.py:226
+// Python: openciv3/world.py:227
+pub(crate) fn shuffled_tiles(
+    mut random: &mut crate::strategy::random::MapRandom,
+    mut values: Vec<Tile>,
+) -> rt::Result<Vec<Tile>> {
+    for mut index in 0i64..((values).len() as i64)
+        .checked_sub(1i64)
+        .ok_or("integer overflow")?
+    {
+        let mut other: i64 = {
+            let __minimum = index;
+            let __maximum = ((values).len() as i64);
+            if !(-2147483648i64 <= __minimum
+                && __minimum <= __maximum
+                && __maximum <= 2147483647i64)
+            {
+                return Err("Invalid Int32 random range".into());
+            }
+            let __span = __maximum - __minimum;
+            if __span <= 2147483647i64 {
+                let mut __map_random = random.clone();
+                __map_random._index = if __map_random._index < 55 {
+                    __map_random._index + 1
+                } else {
+                    1
+                };
+                __map_random._other = if __map_random._other < 55 {
+                    __map_random._other + 1
+                } else {
+                    1
+                };
+                let __sample_index = __map_random._index as usize;
+                let mut __value = (__map_random._values[__sample_index]
+                    - __map_random._values[__map_random._other as usize]
+                    + 2147483648i64)
+                    .rem_euclid(4294967296i64)
+                    - 2147483648i64;
+                if __value == 2147483647i64 {
+                    __value -= 1;
+                }
+                if __value < 0 {
+                    __value += 2147483647i64;
+                }
+                __map_random._values[__sample_index] = __value;
+                *random = __map_random;
+                ((__value as f64) * (1.0 / 2147483647.0) * (__span as f64)) as i64 + __minimum
+            } else {
+                let mut __map_random = random.clone();
+                __map_random._index = if __map_random._index < 55 {
+                    __map_random._index + 1
+                } else {
+                    1
+                };
+                __map_random._other = if __map_random._other < 55 {
+                    __map_random._other + 1
+                } else {
+                    1
+                };
+                let __sample_index = __map_random._index as usize;
+                let mut __value = (__map_random._values[__sample_index]
+                    - __map_random._values[__map_random._other as usize]
+                    + 2147483648i64)
+                    .rem_euclid(4294967296i64)
+                    - 2147483648i64;
+                if __value == 2147483647i64 {
+                    __value -= 1;
+                }
+                if __value < 0 {
+                    __value += 2147483647i64;
+                }
+                __map_random._values[__sample_index] = __value;
+                *random = __map_random;
+                let __first = __value;
+                let mut __map_random = random.clone();
+                __map_random._index = if __map_random._index < 55 {
+                    __map_random._index + 1
+                } else {
+                    1
+                };
+                __map_random._other = if __map_random._other < 55 {
+                    __map_random._other + 1
+                } else {
+                    1
+                };
+                let __sample_index = __map_random._index as usize;
+                let mut __value = (__map_random._values[__sample_index]
+                    - __map_random._values[__map_random._other as usize]
+                    + 2147483648i64)
+                    .rem_euclid(4294967296i64)
+                    - 2147483648i64;
+                if __value == 2147483647i64 {
+                    __value -= 1;
+                }
+                if __value < 0 {
+                    __value += 2147483647i64;
+                }
+                __map_random._values[__sample_index] = __value;
+                *random = __map_random;
+                let __second = if __value % 2 == 0 { -__first } else { __first };
+                let __scaled = ((__second as f64) + 2147483646.0) / 4294967293.0;
+                ((__scaled * (__span as f64)) as i64) + __minimum
+            }
+        };
+        let mut tuple_indices_230_8: (Tile, Tile) =
+            (rt::at(&values, other)?, rt::at(&values, index)?);
+        {
+            let __value = (tuple_indices_230_8).0.clone();
+            let __key = index;
+            let __index = rt::index(values.len(), __key)?;
+            values[__index] = __value;
+        }
+        {
+            let __value = (tuple_indices_230_8).1.clone();
+            let __key = other;
+            let __index = rt::index(values.len(), __key)?;
+            values[__index] = __value;
+        }
+    }
+    Ok(values)
+}
+
+// Python: openciv3/world.py:234
 pub(crate) fn resolve_owner(
     mut kind: i64,
     mut owner: i64,
@@ -661,7 +780,7 @@ pub(crate) fn resolve_owner(
     Ok(Some(owner))
 }
 
-// Python: openciv3/world.py:69
+// Python: openciv3/world.py:70
 pub(crate) fn Tile__from_record__short(value: &[u8], mut offset: i64) -> rt::Result<i64> {
     rt::int_from_bytes_signed(
         rt::slice_view(
@@ -674,26 +793,26 @@ pub(crate) fn Tile__from_record__short(value: &[u8], mut offset: i64) -> rt::Res
     )
 }
 
-// Python: openciv3/world.py:162
+// Python: openciv3/world.py:163
 pub(crate) fn WorldMap__from_scenario__records(
     scenario: &crate::openciv3::scenario::Scenario,
     section: &str,
 ) -> rt::Result<Vec<crate::openciv3::binary::Record>> {
     Ok({
-        let mut __comprehension_result_212: Vec<crate::openciv3::binary::Record> = Vec::new();
-        let __comprehension_source_211 = ({
+        let mut __comprehension_result_218: Vec<crate::openciv3::binary::Record> = Vec::new();
+        let __comprehension_source_217 = ({
             let __mapping = &(scenario).sections;
             let __key = section.to_owned();
             let __default = vec![];
             __mapping.get(&__key).cloned().unwrap_or(__default)
         });
-        for data in __comprehension_source_211.iter().cloned() {
-            __comprehension_result_212.push(crate::openciv3::binary::Record {
+        for data in __comprehension_source_217.into_iter() {
+            __comprehension_result_218.push(crate::openciv3::binary::Record {
                 data: data.clone(),
                 section: section.to_owned(),
                 encoding: (scenario).encoding.clone(),
             });
         }
-        __comprehension_result_212
+        __comprehension_result_218
     })
 }

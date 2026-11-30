@@ -1,17 +1,17 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct HeightMap {
-    pub(crate) seed: i64,
-    pub(crate) width: i64,
-    pub(crate) height: i64,
-    pub(crate) scale: f64,
-    pub(crate) wrap_x: bool,
-    pub(crate) wrap_y: bool,
-    pub(crate) force_low_poles: bool,
-    pub(crate) _tiles_per_cell_x: f64,
-    pub(crate) _tiles_per_cell_y: f64,
-    pub(crate) values: Vec<i64>,
+pub struct HeightMap {
+    pub seed: i64,
+    pub width: i64,
+    pub height: i64,
+    pub scale: f64,
+    pub wrap_x: bool,
+    pub wrap_y: bool,
+    pub force_low_poles: bool,
+    pub _tiles_per_cell_x: f64,
+    pub _tiles_per_cell_y: f64,
+    pub values: Vec<i64>,
 }
 
 // Python: strategy/height_map.py:26
@@ -39,12 +39,12 @@ pub(crate) fn HeightMap____post_init__(mut self_: HeightMap) -> rt::Result<Heigh
             },
         )?;
     let mut raw: Vec<f64> = {
-        let mut __comprehension_result_559: Vec<f64> = Vec::new();
-        let __comprehension_source_557 = ((0i64..128i64).collect::<Vec<i64>>());
-        for x in __comprehension_source_557.iter().cloned() {
-            let __comprehension_source_558 = ((0i64..64i64).collect::<Vec<i64>>());
-            for y in __comprehension_source_558.iter().cloned() {
-                __comprehension_result_559.push(HeightMap__sample(
+        let mut __comprehension_result_570: Vec<f64> = Vec::new();
+        let __comprehension_source_568 = ((0i64..128i64).collect::<Vec<i64>>());
+        for x in __comprehension_source_568.into_iter() {
+            let __comprehension_source_569 = ((0i64..64i64).collect::<Vec<i64>>());
+            for y in __comprehension_source_569.into_iter() {
+                __comprehension_result_570.push(HeightMap__sample(
                     &noise,
                     x,
                     y,
@@ -55,7 +55,7 @@ pub(crate) fn HeightMap____post_init__(mut self_: HeightMap) -> rt::Result<Heigh
                 )?);
             }
         }
-        __comprehension_result_559
+        __comprehension_result_570
     };
     let (mut low, mut high): (f64, f64) = (
         {
@@ -84,15 +84,15 @@ pub(crate) fn HeightMap____post_init__(mut self_: HeightMap) -> rt::Result<Heigh
     let mut span: f64 = rt::finite(high - low)?;
     self_.values = (if (span != 0.0f64) {
         ({
-            let mut __comprehension_result_561: Vec<i64> = Vec::new();
-            let __comprehension_source_560 = (raw.clone());
-            for value in __comprehension_source_560.iter().cloned() {
-                __comprehension_result_561.push(rt::int_float(rt::finite(
+            let mut __comprehension_result_572: Vec<i64> = Vec::new();
+            let __comprehension_source_571 = (raw.clone());
+            for value in __comprehension_source_571.into_iter() {
+                __comprehension_result_572.push(rt::int_float(rt::finite(
                     (0.0f64).max((1.0f64).min(rt::float_true_div(rt::finite(value - low)?, span)?))
                         * ((255i64) as f64),
                 )?)?);
             }
-            __comprehension_result_561
+            __comprehension_result_572
         })
         .iter()
         .cloned()

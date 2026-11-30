@@ -148,11 +148,11 @@ pub(crate) fn add_elevation(
                 }
             } {
                 let mut nearby_volcano: bool = ({
-                    let mut __comprehension_result_579: Vec<bool> = Vec::new();
-                    let __comprehension_source_578 =
+                    let mut __comprehension_result_590: Vec<bool> = Vec::new();
+                    let __comprehension_source_589 =
                         (crate::openciv3::world::WorldMap__neighbors(world, &tile)?);
-                    for n in __comprehension_source_578.iter().cloned() {
-                        __comprehension_result_579.push(
+                    for n in __comprehension_source_589.into_iter() {
+                        __comprehension_result_590.push(
                             (({
                                 let __source = &tiles;
                                 let __key = (((n).y)
@@ -166,7 +166,7 @@ pub(crate) fn add_elevation(
                                 == 10i64),
                         );
                     }
-                    __comprehension_result_579
+                    __comprehension_result_590
                 })
                 .into_iter()
                 .any(|__value| __value);

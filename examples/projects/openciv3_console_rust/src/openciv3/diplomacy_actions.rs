@@ -1,12 +1,12 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct WarDeclaration {
-    pub(crate) aggressor: i64,
-    pub(crate) defender: i64,
-    pub(crate) sneak_attack: bool,
-    pub(crate) broke_passage: bool,
-    pub(crate) refuse_contact_until_turn: i64,
+pub struct WarDeclaration {
+    pub aggressor: i64,
+    pub defender: i64,
+    pub sneak_attack: bool,
+    pub broke_passage: bool,
+    pub refuse_contact_until_turn: i64,
 }
 
 // Python: openciv3/diplomacy_actions.py:10
@@ -41,13 +41,13 @@ pub(crate) fn _validate_pair(
             .into());
     }
     if ({
-        let mut __comprehension_result_669: Vec<bool> = Vec::new();
-        let __comprehension_source_668 = ({
+        let mut __comprehension_result_683: Vec<bool> = Vec::new();
+        let __comprehension_source_682 = ({
             let __tuple_value = &((left, right));
             vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
         });
-        for index in __comprehension_source_668.iter().cloned() {
-            __comprehension_result_669.push(
+        for index in __comprehension_source_682.into_iter() {
+            __comprehension_result_683.push(
                 (({
                     let __source = &(game).players;
                     let __key = index;
@@ -62,7 +62,7 @@ pub(crate) fn _validate_pair(
                     .included)),
             );
         }
-        __comprehension_result_669
+        __comprehension_result_683
     })
     .into_iter()
     .any(|__value| __value)
@@ -73,11 +73,11 @@ pub(crate) fn _validate_pair(
 }
 
 // Python: openciv3/diplomacy_actions.py:17
-pub(crate) fn establish_contact(
+pub(crate) fn establish_contact_state(
     mut game: crate::openciv3::game_state::GameState,
     mut left: i64,
     mut right: i64,
-) -> rt::Result<()> {
+) -> rt::Result<crate::openciv3::game_state::GameState> {
     _validate_pair(&game, left, right)?;
     let mut diplomacy: crate::openciv3::diplomacy::Diplomacy = (game).diplomacy.clone();
     let mut at_war: bool =
@@ -89,14 +89,20 @@ pub(crate) fn establish_contact(
         [__tuple_items.0, __tuple_items.1]
     } {
         let (mut first, mut second): (i64, i64) = for_target_21_4;
-        (({
-            let __source = &(game).players;
+        let mut player: crate::openciv3::players::Player = rt::at(&(game).players, first)?;
+        let mut contacts: std::collections::BTreeSet<i64> = (player).contacts.clone();
+        {
+            contacts.insert(second);
+        };
+        player.contacts = contacts;
+        let mut players: Vec<crate::openciv3::players::Player> = (game).players.clone();
+        {
+            let __value = player;
             let __key = first;
-            &__source[rt::index(__source.len(), __key)?]
-        })
-        .contacts
-        .clone())
-        .insert(second);
+            let __index = rt::index(players.len(), __key)?;
+            players[__index] = __value;
+        }
+        game.players = players;
         if {
             let __needle = (first, second);
             let __container = &(diplomacy).relationships;
@@ -105,42 +111,68 @@ pub(crate) fn establish_contact(
             diplomacy.relationships.insert((first, second,), crate::openciv3::diplomacy::Relationship { at_war: at_war, deals: (if at_war { vec![] } else { vec![crate::openciv3::recurring_deals::RecurringDeal____post_init__(&(crate::openciv3::recurring_deals::RecurringDeal { deal_type: crate::openciv3::recurring_deals::DealType::DIPLOMATIC_AGREEMENT, kind: crate::openciv3::recurring_deals::DealKind::PEACE, direction: crate::openciv3::recurring_deals::DealDirection::EXCHANGE, duration: 0i64, gold: 0i64, resource: String::new(), start: 0i64, against: None }))?] }), mutual_protection: false, war_declaration_count: 0i64, war_declaration_with_passage_count: 0i64, was_sneak_attacked: false, refuse_contact_until_turn: (1i64).checked_neg().ok_or("integer overflow")?, right_of_passage: false });
         }
     }
+    game.diplomacy = diplomacy;
+    Ok(game)
+}
+
+// Python: openciv3/diplomacy_actions.py:36
+pub(crate) fn establish_contact(
+    game: &crate::openciv3::game_state::GameState,
+    mut left: i64,
+    mut right: i64,
+) -> rt::Result<()> {
+    establish_contact_state((*game).clone(), left, right)?;
     Ok(())
 }
 
 /// Apply an agreed two-way passage grant; negotiation/expiry is separate.
-// Python: openciv3/diplomacy_actions.py:28
-pub(crate) fn set_right_of_passage(
+// Python: openciv3/diplomacy_actions.py:40
+pub(crate) fn set_right_of_passage_state(
     mut game: crate::openciv3::game_state::GameState,
     mut left: i64,
     mut right: i64,
     mut enabled: bool,
-) -> rt::Result<()> {
+) -> rt::Result<crate::openciv3::game_state::GameState> {
     _validate_pair(&game, left, right)?;
     if (enabled && crate::openciv3::diplomacy::Diplomacy__at_war(&(game).diplomacy, left, right)?) {
         return Err("Cannot grant passage while at war".to_string().into());
     }
-    establish_contact(game.clone(), left, right)?;
+    game = establish_contact_state(game, left, right)?;
+    let mut diplomacy: crate::openciv3::diplomacy::Diplomacy = (game).diplomacy.clone();
     for mut pair in {
         let __tuple_items = ((left, right), (right, left));
         [__tuple_items.0, __tuple_items.1]
     } {
-        game.diplomacy
-            .relationships
-            .get_mut(&pair)
-            .ok_or("missing record")?
-            .right_of_passage = enabled;
+        let mut relationship: crate::openciv3::diplomacy::Relationship = (&(diplomacy)
+            .relationships)
+            .get(&(pair.clone()))
+            .ok_or("missing dict key")?
+            .clone();
+        relationship.right_of_passage = enabled;
+        diplomacy.relationships.insert(pair, relationship);
     }
+    game.diplomacy = diplomacy;
+    Ok(game)
+}
+
+// Python: openciv3/diplomacy_actions.py:55
+pub(crate) fn set_right_of_passage(
+    game: &crate::openciv3::game_state::GameState,
+    mut left: i64,
+    mut right: i64,
+    mut enabled: bool,
+) -> rt::Result<()> {
+    set_right_of_passage_state((*game).clone(), left, right, enabled)?;
     Ok(())
 }
 
-// Python: openciv3/diplomacy_actions.py:47
-pub(crate) fn declare_war(
+// Python: openciv3/diplomacy_actions.py:68
+pub(crate) fn declare_war_state(
     mut game: crate::openciv3::game_state::GameState,
     mut aggressor: i64,
     mut defender: i64,
     mut rng: rt::Random,
-) -> rt::Result<WarDeclaration> {
+) -> rt::Result<(crate::openciv3::game_state::GameState, WarDeclaration)> {
     _validate_pair(&game, aggressor, defender)?;
     let mut diplomacy: crate::openciv3::diplomacy::Diplomacy = (game).diplomacy.clone();
     if crate::openciv3::diplomacy::Diplomacy__locked_peace(&diplomacy, aggressor, defender)? {
@@ -152,16 +184,16 @@ pub(crate) fn declare_war(
         return Err("Civilizations are already at war".to_string().into());
     }
     let mut owners: indexmap::IndexMap<i64, i64> = {
-        let mut __comprehension_result_671: indexmap::IndexMap<i64, i64> =
+        let mut __comprehension_result_685: indexmap::IndexMap<i64, i64> =
             indexmap::IndexMap::new();
-        let __comprehension_source_670 = ((game).cities.clone());
-        for city in __comprehension_source_670.iter().cloned() {
+        let __comprehension_source_684 = (&(game).cities);
+        for city in __comprehension_source_684.iter() {
             {
                 let (__key, __value) = ((city).id, (city).owner);
-                __comprehension_result_671.insert(__key, __value);
+                __comprehension_result_685.insert(__key, __value);
             }
         }
-        __comprehension_result_671
+        __comprehension_result_685
     };
     let mut known: std::collections::BTreeSet<(i64, i64)> = ((&(game).visibility)
         .get(&(defender))
@@ -169,10 +201,10 @@ pub(crate) fn declare_war(
     .known
     .clone();
     let mut sneak: bool = ({
-        let mut __comprehension_result_673: Vec<bool> = Vec::new();
-        let __comprehension_source_672 = ((game).units.clone());
-        for unit in __comprehension_source_672.iter().cloned() {
-            __comprehension_result_673.push(
+        let mut __comprehension_result_687: Vec<bool> = Vec::new();
+        let __comprehension_source_686 = ((game).units.clone());
+        for unit in __comprehension_source_686.into_iter() {
+            __comprehension_result_687.push(
                 (((unit).owner == aggressor)
                     && ({
                         let __needle = ((unit).x, (unit).y);
@@ -191,7 +223,7 @@ pub(crate) fn declare_war(
                         == Some(defender)))),
             );
         }
-        __comprehension_result_673
+        __comprehension_result_687
     })
     .into_iter()
     .any(|__value| __value);
@@ -202,7 +234,8 @@ pub(crate) fn declare_war(
             (if sneak { 16i64 } else { 12i64 }),
         )?)
         .ok_or("integer overflow")?;
-    establish_contact(game.clone(), aggressor, defender)?;
+    game = establish_contact_state(game, aggressor, defender)?;
+    diplomacy = (game).diplomacy.clone();
     let mut outgoing: crate::openciv3::diplomacy::Relationship = (&(diplomacy).relationships)
         .get(&((aggressor, defender)))
         .ok_or("missing dict key")?
@@ -221,15 +254,31 @@ pub(crate) fn declare_war(
     incoming.was_sneak_attacked = sneak;
     incoming.refuse_contact_until_turn = refusal;
     outgoing.refuse_contact_until_turn = rt::int_floor_div(refusal, 2i64)?;
-    for mut relationship in {
-        let __tuple_items = (outgoing, incoming);
+    for mut pair in {
+        let __tuple_items = ((aggressor, defender), (defender, aggressor));
         [__tuple_items.0, __tuple_items.1]
     } {
+        let mut relationship: crate::openciv3::diplomacy::Relationship = (&(diplomacy)
+            .relationships)
+            .get(&(pair.clone()))
+            .ok_or("missing dict key")?
+            .clone();
         ((relationship).deals).clear();
         relationship.at_war = true;
         relationship.mutual_protection = false;
         relationship.right_of_passage = false;
+        diplomacy.relationships.insert(pair, relationship);
     }
+    diplomacy
+        .relationships
+        .get_mut(&(defender, aggressor))
+        .ok_or("missing record")?
+        .refuse_contact_until_turn = refusal;
+    diplomacy
+        .relationships
+        .get_mut(&(aggressor, defender))
+        .ok_or("missing record")?
+        .refuse_contact_until_turn = rt::int_floor_div(refusal, 2i64)?;
     {
         let __index = rt::index(game.players.len(), aggressor)?;
         game.players
@@ -244,17 +293,38 @@ pub(crate) fn declare_war(
             .ok_or("missing record")?
             .turns_until_priority_reevaluation = 0i64;
     }
-    Ok(WarDeclaration {
-        aggressor: aggressor,
-        defender: defender,
-        sneak_attack: sneak,
-        broke_passage: broke_passage,
-        refuse_contact_until_turn: refusal,
-    })
+    game.diplomacy = diplomacy;
+    Ok((
+        game,
+        WarDeclaration {
+            aggressor: aggressor,
+            defender: defender,
+            sneak_attack: sneak,
+            broke_passage: broke_passage,
+            refuse_contact_until_turn: refusal,
+        },
+    ))
+}
+
+// Python: openciv3/diplomacy_actions.py:107
+pub(crate) fn declare_war(
+    game: &crate::openciv3::game_state::GameState,
+    mut aggressor: i64,
+    mut defender: i64,
+    mut rng: rt::Random,
+) -> rt::Result<WarDeclaration> {
+    let (_, mut declaration): (crate::openciv3::game_state::GameState, WarDeclaration) = {
+        let __call_688_0 = (*game).clone();
+        let __call_688_1 = aggressor;
+        let __call_688_2 = defender;
+        let __call_688_3 = rng.clone();
+        declare_war_state(__call_688_0, __call_688_1, __call_688_2, __call_688_3)
+    }?;
+    Ok(declaration)
 }
 
 /// Defensive pacts respond to attacks in the protected civilization's territory.
-// Python: openciv3/diplomacy_actions.py:80
+// Python: openciv3/diplomacy_actions.py:112
 pub(crate) fn honor_mutual_protection(
     game: &crate::openciv3::game_state::GameState,
     mut aggressor: i64,
@@ -274,16 +344,16 @@ pub(crate) fn honor_mutual_protection(
     }
     let mut claim: Option<i64> = ((game).ownership.clone()).get(&((*point).clone())).cloned();
     if !(({
-        let mut __comprehension_result_675: Vec<bool> = Vec::new();
-        let __comprehension_source_674 = ((game).cities.clone());
-        for city in __comprehension_source_674.iter().cloned() {
-            __comprehension_result_675.push(
+        let mut __comprehension_result_690: Vec<bool> = Vec::new();
+        let __comprehension_source_689 = (&(game).cities);
+        for city in __comprehension_source_689.iter() {
+            __comprehension_result_690.push(
                 (((city).owner == defender)
                     && ((Some((city).id) == claim.clone())
                         || (((city).x, (city).y) == (*point).clone()))),
             );
         }
-        __comprehension_result_675
+        __comprehension_result_690
     })
     .into_iter()
     .any(|__value| __value))
@@ -333,18 +403,18 @@ pub(crate) fn honor_mutual_protection(
         }
         {
             declarations.push({
-                let __call_676_0 = (*game).clone();
-                let __call_676_1 = ally;
-                let __call_676_2 = aggressor;
-                let __call_676_3 = rng.clone();
-                declare_war(__call_676_0, __call_676_1, __call_676_2, __call_676_3)
+                let __call_691_0 = game;
+                let __call_691_1 = ally;
+                let __call_691_2 = aggressor;
+                let __call_691_3 = rng.clone();
+                declare_war(__call_691_0, __call_691_1, __call_691_2, __call_691_3)
             }?);
         };
     }
     Ok((declarations).iter().cloned().collect::<Vec<_>>())
 }
 
-// Python: openciv3/diplomacy_actions.py:102
+// Python: openciv3/diplomacy_actions.py:134
 pub(crate) fn accepts_contact(
     game: &crate::openciv3::game_state::GameState,
     mut receiver: i64,
@@ -368,12 +438,12 @@ pub(crate) fn accepts_contact(
 }
 
 /// Apply an agreed peace; caller handles negotiation and refusal checks.
-// Python: openciv3/diplomacy_actions.py:112
-pub(crate) fn sign_peace(
+// Python: openciv3/diplomacy_actions.py:144
+pub(crate) fn sign_peace_state(
     game: &crate::openciv3::game_state::GameState,
     mut left: i64,
     mut right: i64,
-) -> rt::Result<()> {
+) -> rt::Result<crate::openciv3::game_state::GameState> {
     _validate_pair(game, left, right)?;
     if crate::openciv3::diplomacy::Diplomacy__locked_war(&(game).diplomacy, left, right)? {
         return Err("Locked enemies cannot sign peace".to_string().into());
@@ -396,6 +466,15 @@ pub(crate) fn sign_peace(
                 against: None,
             }),
         )?;
-    crate::openciv3::deal_lifecycle::register_deal((*game).clone(), left, right, &deal)?;
+    crate::openciv3::deal_lifecycle::register_deal_state((*game).clone(), left, right, &deal)
+}
+
+// Python: openciv3/diplomacy_actions.py:159
+pub(crate) fn sign_peace(
+    game: &crate::openciv3::game_state::GameState,
+    mut left: i64,
+    mut right: i64,
+) -> rt::Result<()> {
+    sign_peace_state(game, left, right)?;
     Ok(())
 }

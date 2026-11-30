@@ -1,30 +1,30 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct UnitPath {
-    pub(crate) destination: (i64, i64),
-    pub(crate) steps: Vec<(i64, i64)>,
-    pub(crate) reachable: bool,
-    pub(crate) cost: f64,
+pub struct UnitPath {
+    pub destination: (i64, i64),
+    pub steps: Vec<(i64, i64)>,
+    pub reachable: bool,
+    pub cost: f64,
 }
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct _MovementCosts {
-    pub(crate) game: crate::openciv3::game_state::GameState,
-    pub(crate) owner: i64,
-    pub(crate) passage: std::collections::BTreeSet<i64>,
-    pub(crate) prototype: Option<i64>,
-    pub(crate) respect_fog: bool,
-    pub(crate) preview: bool,
-    pub(crate) knowledge: crate::openciv3::visibility::TileKnowledge,
-    pub(crate) terrains: Vec<crate::openciv3::rules::Terrain>,
-    pub(crate) exempt: std::collections::BTreeSet<i64>,
-    pub(crate) all_terrain_as_roads: bool,
-    pub(crate) bridges: bool,
-    pub(crate) city_owners: indexmap::IndexMap<i64, i64>,
-    pub(crate) city_points: std::collections::BTreeSet<(i64, i64)>,
-    pub(crate) road: f64,
-    pub(crate) railroad: f64,
+pub struct _MovementCosts {
+    pub game: crate::openciv3::game_state::GameState,
+    pub owner: i64,
+    pub passage: std::collections::BTreeSet<i64>,
+    pub prototype: Option<i64>,
+    pub respect_fog: bool,
+    pub preview: bool,
+    pub knowledge: crate::openciv3::visibility::TileKnowledge,
+    pub terrains: Vec<crate::openciv3::rules::Terrain>,
+    pub exempt: std::collections::BTreeSet<i64>,
+    pub all_terrain_as_roads: bool,
+    pub bridges: bool,
+    pub city_owners: indexmap::IndexMap<i64, i64>,
+    pub city_points: std::collections::BTreeSet<(i64, i64)>,
+    pub road: f64,
+    pub railroad: f64,
 }
 
 /// Cost of one edge; passage lists civilizations granting right of passage.
@@ -48,40 +48,7 @@ pub(crate) fn movement_cost(
             prototype: (*prototype).clone(),
             respect_fog: respect_fog,
             preview: false,
-            knowledge: crate::openciv3::visibility::TileKnowledge {
-                known: {
-                    let mut __result = std::collections::BTreeSet::new();
-                    for __item in vec![].into_iter() {
-                        __result.insert(__item);
-                    }
-                    __result
-                },
-                visible: {
-                    let mut __result = std::collections::BTreeSet::new();
-                    for __item in vec![].into_iter() {
-                        __result.insert(__item);
-                    }
-                    __result
-                },
-                frontier: {
-                    let mut __result = std::collections::BTreeSet::new();
-                    for __item in vec![].into_iter() {
-                        __result.insert(__item);
-                    }
-                    __result
-                },
-                known_overlays: [].into_iter().collect::<indexmap::IndexMap<_, _>>(),
-                known_ruins: {
-                    let mut __result = std::collections::BTreeSet::new();
-                    for __item in vec![].into_iter() {
-                        __result.insert(__item);
-                    }
-                    __result
-                },
-                exploration_targets: [].into_iter().collect::<indexmap::IndexMap<_, _>>(),
-                fully_explored_oceans: false,
-                known_terrain: [].into_iter().collect::<indexmap::IndexMap<_, _>>(),
-            },
+            knowledge: crate::openciv3::visibility::empty_tile_knowledge()?,
             terrains: vec![],
             exempt: std::collections::BTreeSet::new(),
             all_terrain_as_roads: false,
@@ -158,10 +125,10 @@ pub(crate) fn _MovementCosts____post_init__(
         && (((*(kind.clone()).as_ref().ok_or("expected a value")?).clone()).abilities & 16i64)
             != 0);
     self_.bridges = ({
-        let mut __comprehension_result_408: Vec<i64> = Vec::new();
-        let __comprehension_source_407 = ((player).known_technologies.clone());
-        for tech in __comprehension_source_407.iter().cloned() {
-            __comprehension_result_408.push(
+        let mut __comprehension_result_419: Vec<i64> = Vec::new();
+        let __comprehension_source_418 = (&(player).known_technologies);
+        for tech in __comprehension_source_418.iter().copied() {
+            __comprehension_result_419.push(
                 (({
                     let __source = &(rules).technologies;
                     let __key = tech;
@@ -171,30 +138,30 @@ pub(crate) fn _MovementCosts____post_init__(
                     & 4i64),
             );
         }
-        __comprehension_result_408
+        __comprehension_result_419
     })
     .into_iter()
     .any(|__value| __value != 0);
     self_.city_owners = {
-        let mut __comprehension_result_410: indexmap::IndexMap<i64, i64> =
+        let mut __comprehension_result_421: indexmap::IndexMap<i64, i64> =
             indexmap::IndexMap::new();
-        let __comprehension_source_409 = ((&(self_).game).cities.clone());
-        for city in __comprehension_source_409.iter().cloned() {
+        let __comprehension_source_420 = (&(&(self_).game).cities);
+        for city in __comprehension_source_420.iter() {
             {
                 let (__key, __value) = ((city).id, (city).owner);
-                __comprehension_result_410.insert(__key, __value);
+                __comprehension_result_421.insert(__key, __value);
             }
         }
-        __comprehension_result_410
+        __comprehension_result_421
     };
     self_.city_points = {
-        let mut __comprehension_result_412: std::collections::BTreeSet<(i64, i64)> =
+        let mut __comprehension_result_423: std::collections::BTreeSet<(i64, i64)> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_411 = ((&(self_).game).cities.clone());
-        for city in __comprehension_source_411.iter().cloned() {
-            __comprehension_result_412.insert(((city).x, (city).y));
+        let __comprehension_source_422 = (&(&(self_).game).cities);
+        for city in __comprehension_source_422.iter() {
+            __comprehension_result_423.insert(((city).x, (city).y));
         }
-        __comprehension_result_412
+        __comprehension_result_423
     };
     self_.road = (if (((&(rules).global_rules).len() as i64) != 0i64) {
         ({
@@ -324,8 +291,8 @@ pub(crate) fn _MovementCosts__edge(
         let mut world: crate::openciv3::world::WorldMap = (&(self_).game).world.clone();
         let mut river: i64 = crate::openciv3::hydrology::river_edges(&world, source)?;
         if ({
-            let mut __comprehension_result_414: Vec<bool> = Vec::new();
-            let __comprehension_source_413 = (({
+            let mut __comprehension_result_425: Vec<bool> = Vec::new();
+            let __comprehension_source_424 = (({
                 static __CONSTANT_py__openciv3__visibility__DIRECTIONS: std::sync::OnceLock<
                     Vec<(i64, i64)>,
                 > = std::sync::OnceLock::new();
@@ -357,8 +324,8 @@ pub(crate) fn _MovementCosts__edge(
             .enumerate()
             .map(|(__index, __value)| (__index as i64 + 0i64, __value))
             .collect::<Vec<_>>());
-            for (index, (dx, dy)) in __comprehension_source_413.iter().cloned() {
-                __comprehension_result_414.push(
+            for (index, (dx, dy)) in __comprehension_source_424.into_iter() {
+                __comprehension_result_425.push(
                     ((river & rt::int_lshift(1i64, index)?) != 0
                         && (crate::openciv3::world::WorldMap__tile_at(
                             &world,
@@ -367,7 +334,7 @@ pub(crate) fn _MovementCosts__edge(
                         )? == Some((*target).clone()))),
                 );
             }
-            __comprehension_result_414
+            __comprehension_result_425
         })
         .into_iter()
         .any(|__value| __value)
@@ -376,14 +343,14 @@ pub(crate) fn _MovementCosts__edge(
         }
     }
     let mut owners: Vec<Option<i64>> = {
-        let mut __comprehension_result_416: Vec<Option<i64>> = Vec::new();
+        let mut __comprehension_result_427: Vec<Option<i64>> = Vec::new();
         let mut claim: Option<i64>;
-        let __comprehension_source_415 = ({
+        let __comprehension_source_426 = ({
             let __tuple_value = &(((*source).clone(), (*target).clone()));
             vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
         });
-        for tile in __comprehension_source_415.iter().cloned() {
-            __comprehension_result_416.push(
+        for tile in __comprehension_source_426.into_iter() {
+            __comprehension_result_427.push(
                 (if ({
                     claim = ((&(self_).game).ownership.clone())
                         .get(&(((tile).x, (tile).y)))
@@ -403,30 +370,30 @@ pub(crate) fn _MovementCosts__edge(
                 }),
             );
         }
-        __comprehension_result_416
+        __comprehension_result_427
     };
     if ((known || !((self_).respect_fog))
         && !(({
-            let mut __comprehension_result_418: Vec<bool> = Vec::new();
-            let __comprehension_source_417 = (owners.clone());
-            for value in __comprehension_source_417.iter().cloned() {
-                __comprehension_result_418.push(
-                    ((value.clone()).is_none()
-                        || ((*(value.clone()).as_ref().ok_or("expected a value")?).clone())
+            let mut __comprehension_result_429: Vec<bool> = Vec::new();
+            let __comprehension_source_428 = (&owners);
+            for value in __comprehension_source_428.iter() {
+                __comprehension_result_429.push(
+                    (((*value).clone()).is_none()
+                        || ((*((*value).clone()).as_ref().ok_or("expected a value")?).clone())
                             == ((((), (self_).owner)).1)),
                 );
             }
-            __comprehension_result_418
+            __comprehension_result_429
         })
         .into_iter()
         .all(|__value| __value)
             || ({
-                let mut __comprehension_result_420: Vec<bool> = Vec::new();
-                let __comprehension_source_419 = (owners.clone());
-                for value in __comprehension_source_419.iter().cloned() {
-                    __comprehension_result_420.push(
-                        ((value.clone() != Some((self_).owner))
-                            && match (value.clone()) {
+                let mut __comprehension_result_431: Vec<bool> = Vec::new();
+                let __comprehension_source_430 = (&owners);
+                for value in __comprehension_source_430.iter() {
+                    __comprehension_result_431.push(
+                        (((*value).clone() != Some((self_).owner))
+                            && match ((*value).clone()) {
                                 Some(__value) => {
                                     let __needle = __value;
                                     let __container = &(self_).passage;
@@ -436,7 +403,7 @@ pub(crate) fn _MovementCosts__edge(
                             }),
                     );
                 }
-                __comprehension_result_420
+                __comprehension_result_431
             })
             .into_iter()
             .any(|__value| __value)))
@@ -479,11 +446,11 @@ pub(crate) fn UnitPath__turns(
     passage: &std::collections::BTreeSet<i64>,
 ) -> rt::Result<i64> {
     Ok(({
-        let __call_421_0 = self_;
-        let __call_421_1 = game;
-        let __call_421_2 = unit;
-        let __call_421_3 = passage;
-        UnitPath__estimate(__call_421_0, __call_421_1, __call_421_2, __call_421_3)
+        let __call_432_0 = self_;
+        let __call_432_1 = game;
+        let __call_432_2 = unit;
+        let __call_432_3 = passage;
+        UnitPath__estimate(__call_432_0, __call_432_1, __call_432_2, __call_432_3)
     }?)
     .0
     .clone())
@@ -521,40 +488,7 @@ pub(crate) fn UnitPath__estimate(
         prototype: Some((unit).prototype),
         respect_fog: true,
         preview: false,
-        knowledge: crate::openciv3::visibility::TileKnowledge {
-            known: {
-                let mut __result = std::collections::BTreeSet::new();
-                for __item in vec![].into_iter() {
-                    __result.insert(__item);
-                }
-                __result
-            },
-            visible: {
-                let mut __result = std::collections::BTreeSet::new();
-                for __item in vec![].into_iter() {
-                    __result.insert(__item);
-                }
-                __result
-            },
-            frontier: {
-                let mut __result = std::collections::BTreeSet::new();
-                for __item in vec![].into_iter() {
-                    __result.insert(__item);
-                }
-                __result
-            },
-            known_overlays: [].into_iter().collect::<indexmap::IndexMap<_, _>>(),
-            known_ruins: {
-                let mut __result = std::collections::BTreeSet::new();
-                for __item in vec![].into_iter() {
-                    __result.insert(__item);
-                }
-                __result
-            },
-            exploration_targets: [].into_iter().collect::<indexmap::IndexMap<_, _>>(),
-            fully_explored_oceans: false,
-            known_terrain: [].into_iter().collect::<indexmap::IndexMap<_, _>>(),
-        },
+        knowledge: crate::openciv3::visibility::empty_tile_knowledge()?,
         terrains: vec![],
         exempt: std::collections::BTreeSet::new(),
         all_terrain_as_roads: false,
@@ -572,17 +506,17 @@ pub(crate) fn UnitPath__estimate(
     })?;
     for mut point in (&(self_).steps).iter() {
         let mut target: Option<crate::openciv3::world::Tile> = {
-            let __star_args_422: Vec<i64> = {
+            let __star_args_433: Vec<i64> = {
                 let __tuple_value = &((*point).clone());
                 vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
             };
-            if !(2..=2).contains(&__star_args_422.len()) {
+            if !(2..=2).contains(&__star_args_433.len()) {
                 return Err("wrong function argument count".into());
             }
             crate::openciv3::world::WorldMap__tile_at(
                 &(game).world,
-                rt::at(&__star_args_422, 0 as i64)?,
-                rt::at(&__star_args_422, 1 as i64)?,
+                rt::at(&__star_args_433, 0 as i64)?,
+                rt::at(&__star_args_433, 1 as i64)?,
             )?
         };
         if (target).is_none() {
@@ -590,8 +524,8 @@ pub(crate) fn UnitPath__estimate(
         }
         let mut cost: f64 = _MovementCosts__edge(
             &costs,
-            &((*(source).as_ref().ok_or("expected a value")?).clone()),
-            &((*(target.clone()).as_ref().ok_or("expected a value")?).clone()),
+            (&source).as_ref().ok_or("expected a value")?,
+            (&target).as_ref().ok_or("expected a value")?,
         )?;
         remaining = (0.0f64).max(rt::finite(remaining - cost)?);
         if (remaining <= 0.0001f64) {
@@ -656,17 +590,17 @@ pub(crate) fn find_path(
         cost: 0.0f64,
     };
     if ({
-        let __star_args_423: Vec<i64> = {
+        let __star_args_434: Vec<i64> = {
             let __tuple_value = &(goal.clone());
             vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
         };
-        if !(2..=2).contains(&__star_args_423.len()) {
+        if !(2..=2).contains(&__star_args_434.len()) {
             return Err("wrong function argument count".into());
         }
         crate::openciv3::world::WorldMap__tile_at(
             &world,
-            rt::at(&__star_args_423, 0 as i64)?,
-            rt::at(&__star_args_423, 1 as i64)?,
+            rt::at(&__star_args_434, 0 as i64)?,
+            rt::at(&__star_args_434, 1 as i64)?,
         )?
     } != Some((*destination).clone()))
     {
@@ -692,11 +626,10 @@ pub(crate) fn find_path(
         return Ok(missing);
     }
     if (!(human)
-        && (!(crate::openciv3::hydrology::is_water(
-            &((*(start.clone()).as_ref().ok_or("expected a value")?).clone()),
-        )?) && (!(crate::openciv3::hydrology::is_water(destination)?)
-            && (((*(start.clone()).as_ref().ok_or("expected a value")?).clone()).continent
-                != (destination).continent))))
+        && (!(crate::openciv3::hydrology::is_water((&start).as_ref().ok_or("expected a value")?)?)
+            && (!(crate::openciv3::hydrology::is_water(destination)?)
+                && (((*(start.clone()).as_ref().ok_or("expected a value")?).clone()).continent
+                    != (destination).continent))))
     {
         return Ok(missing);
     }
@@ -706,15 +639,15 @@ pub(crate) fn find_path(
     .known
     .clone();
     let mut own_cities: std::collections::BTreeSet<(i64, i64)> = {
-        let mut __comprehension_result_425: std::collections::BTreeSet<(i64, i64)> =
+        let mut __comprehension_result_436: std::collections::BTreeSet<(i64, i64)> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_424 = ((game).cities.clone());
-        for city in __comprehension_source_424.iter().cloned() {
+        let __comprehension_source_435 = (&(game).cities);
+        for city in __comprehension_source_435.iter() {
             if ((city).owner == (unit).owner) {
-                __comprehension_result_425.insert(((city).x, (city).y));
+                __comprehension_result_436.insert(((city).x, (city).y));
             }
         }
-        __comprehension_result_425
+        __comprehension_result_436
     };
     let mut movement: _MovementCosts = _MovementCosts____post_init__(_MovementCosts {
         game: (*game).clone(),
@@ -723,40 +656,7 @@ pub(crate) fn find_path(
         prototype: Some((unit).prototype),
         respect_fog: true,
         preview: false,
-        knowledge: crate::openciv3::visibility::TileKnowledge {
-            known: {
-                let mut __result = std::collections::BTreeSet::new();
-                for __item in vec![].into_iter() {
-                    __result.insert(__item);
-                }
-                __result
-            },
-            visible: {
-                let mut __result = std::collections::BTreeSet::new();
-                for __item in vec![].into_iter() {
-                    __result.insert(__item);
-                }
-                __result
-            },
-            frontier: {
-                let mut __result = std::collections::BTreeSet::new();
-                for __item in vec![].into_iter() {
-                    __result.insert(__item);
-                }
-                __result
-            },
-            known_overlays: [].into_iter().collect::<indexmap::IndexMap<_, _>>(),
-            known_ruins: {
-                let mut __result = std::collections::BTreeSet::new();
-                for __item in vec![].into_iter() {
-                    __result.insert(__item);
-                }
-                __result
-            },
-            exploration_targets: [].into_iter().collect::<indexmap::IndexMap<_, _>>(),
-            fully_explored_oceans: false,
-            known_terrain: [].into_iter().collect::<indexmap::IndexMap<_, _>>(),
-        },
+        knowledge: crate::openciv3::visibility::empty_tile_knowledge()?,
         terrains: vec![],
         exempt: std::collections::BTreeSet::new(),
         all_terrain_as_roads: false,
@@ -816,17 +716,17 @@ pub(crate) fn find_path(
             });
         }
         let mut current: Option<crate::openciv3::world::Tile> = {
-            let __star_args_426: Vec<i64> = {
+            let __star_args_437: Vec<i64> = {
                 let __tuple_value = &(point.clone());
                 vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
             };
-            if !(2..=2).contains(&__star_args_426.len()) {
+            if !(2..=2).contains(&__star_args_437.len()) {
                 return Err("wrong function argument count".into());
             }
             crate::openciv3::world::WorldMap__tile_at(
                 &world,
-                rt::at(&__star_args_426, 0 as i64)?,
-                rt::at(&__star_args_426, 1 as i64)?,
+                rt::at(&__star_args_437, 0 as i64)?,
+                rt::at(&__star_args_437, 1 as i64)?,
             )?
         };
         if !((current).is_some()) {
@@ -834,7 +734,7 @@ pub(crate) fn find_path(
         }
         for mut neighbor in crate::openciv3::world::WorldMap__neighbors(
             &world,
-            &((*(current.clone()).as_ref().ok_or("expected a value")?).clone()),
+            (&current).as_ref().ok_or("expected a value")?,
         )? {
             let mut other: (i64, i64) = ((neighbor).x, (neighbor).y);
             if !(human && {
@@ -865,7 +765,7 @@ pub(crate) fn find_path(
                     __container.contains(&__needle)
                 }) && crate::openciv3::hydrology::land_strip(
                     &world,
-                    &((*(current.clone()).as_ref().ok_or("expected a value")?).clone()),
+                    (&current).as_ref().ok_or("expected a value")?,
                     &neighbor,
                 )?))
             {
@@ -888,7 +788,7 @@ pub(crate) fn find_path(
             }
             let mut edge: f64 = _MovementCosts__edge(
                 &movement,
-                &((*(current.clone()).as_ref().ok_or("expected a value")?).clone()),
+                (&current).as_ref().ok_or("expected a value")?,
                 &neighbor,
             )?;
             if (edge < ((0i64) as f64)) {

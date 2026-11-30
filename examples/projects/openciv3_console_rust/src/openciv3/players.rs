@@ -1,37 +1,37 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct Player {
-    pub(crate) civilization: i64,
-    pub(crate) included: bool,
-    pub(crate) human: bool,
-    pub(crate) can_be_picked: bool,
-    pub(crate) government: i64,
-    pub(crate) era: i64,
-    pub(crate) gold: i64,
-    pub(crate) primary_color: i64,
-    pub(crate) secondary_color: i64,
-    pub(crate) known_technologies: std::collections::BTreeSet<i64>,
-    pub(crate) science_rate: i64,
-    pub(crate) tax_rate: i64,
-    pub(crate) luxury_rate: i64,
-    pub(crate) skip_first_turn: bool,
-    pub(crate) has_played_current_turn: bool,
-    pub(crate) contacts: std::collections::BTreeSet<i64>,
-    pub(crate) start_embassies: bool,
-    pub(crate) defeated: bool,
-    pub(crate) anarchy_until: i64,
-    pub(crate) researching: Option<i64>,
-    pub(crate) last_gold_per_turn: i64,
-    pub(crate) beakers: i64,
-    pub(crate) turns_researched: i64,
-    pub(crate) free_technologies: i64,
-    pub(crate) research_queue: Vec<i64>,
-    pub(crate) strategic_priorities: Vec<String>,
-    pub(crate) turns_until_priority_reevaluation: i64,
-    pub(crate) cities_lost: i64,
-    pub(crate) victory_points: i64,
-    pub(crate) golden_age_turns: Option<i64>,
+pub struct Player {
+    pub civilization: i64,
+    pub included: bool,
+    pub human: bool,
+    pub can_be_picked: bool,
+    pub government: i64,
+    pub era: i64,
+    pub gold: i64,
+    pub primary_color: i64,
+    pub secondary_color: i64,
+    pub known_technologies: std::collections::BTreeSet<i64>,
+    pub science_rate: i64,
+    pub tax_rate: i64,
+    pub luxury_rate: i64,
+    pub skip_first_turn: bool,
+    pub has_played_current_turn: bool,
+    pub contacts: std::collections::BTreeSet<i64>,
+    pub start_embassies: bool,
+    pub defeated: bool,
+    pub anarchy_until: i64,
+    pub researching: Option<i64>,
+    pub last_gold_per_turn: i64,
+    pub beakers: i64,
+    pub turns_researched: i64,
+    pub free_technologies: i64,
+    pub research_queue: Vec<i64>,
+    pub strategic_priorities: Vec<String>,
+    pub turns_until_priority_reevaluation: i64,
+    pub cities_lost: i64,
+    pub victory_points: i64,
+    pub golden_age_turns: Option<i64>,
 }
 
 // Python: openciv3/players.py:44
@@ -45,28 +45,28 @@ pub(crate) fn initialize_players(
     definition: &crate::openciv3::scenario_model::ScenarioDefinition,
 ) -> rt::Result<Vec<Player>> {
     let mut chosen: Option<i64> = {
-        let __find_source_274 = (definition).playable.clone();
-        let mut __find_result_274: Option<i64> = None;
-        for civ in __find_source_274.iter().cloned() {
+        let __find_source_280 = &(definition).playable;
+        let mut __find_result_280: Option<i64> = None;
+        for civ in __find_source_280.iter() {
             if (AsRef::<str>::as_ref(&(civ).name)
                 == AsRef::<str>::as_ref(&(definition).selected_civilization))
             {
-                __find_result_274 = Some((civ).index);
+                __find_result_280 = Some((civ).index);
                 break;
             }
         }
-        __find_result_274
+        __find_result_280
     };
     if ((chosen).is_none() || {
         let __needle = (definition).selected_difficulty.clone();
         let __container = &({
-            let mut __comprehension_result_276: std::collections::BTreeSet<String> =
+            let mut __comprehension_result_282: std::collections::BTreeSet<String> =
                 std::collections::BTreeSet::new();
-            let __comprehension_source_275 = ((definition).difficulties.clone());
-            for level in __comprehension_source_275.iter().cloned() {
-                __comprehension_result_276.insert((level).name.clone());
+            let __comprehension_source_281 = (&(definition).difficulties);
+            for level in __comprehension_source_281.iter() {
+                __comprehension_result_282.insert((level).name.clone());
             }
-            __comprehension_result_276
+            __comprehension_result_282
         });
         !__container.contains(&__needle)
     }) {
@@ -87,44 +87,44 @@ pub(crate) fn initialize_players(
         );
     }
     let mut default_government: i64 = {
-        let __find_source_277 = ((rules).governments.clone())
+        let __find_source_283 = ((rules).governments.clone())
             .into_iter()
             .enumerate()
             .map(|(__index, __value)| (__index as i64 + 0i64, __value))
             .collect::<Vec<_>>();
-        let mut __find_result_277: i64 = 0i64;
-        for (i, government) in __find_source_277.iter().cloned() {
+        let mut __find_result_283: i64 = 0i64;
+        for (i, government) in __find_source_283.into_iter() {
             if (government).default_type {
-                __find_result_277 = i;
+                __find_result_283 = i;
                 break;
             }
         }
-        __find_result_277
+        __find_result_283
     };
     let mut allowed: std::collections::BTreeSet<i64> =
         ((&(definition).options).allowed_civilizations.clone())
             .into_iter()
             .collect::<std::collections::BTreeSet<_>>();
     let mut playable: std::collections::BTreeSet<i64> = {
-        let mut __comprehension_result_279: std::collections::BTreeSet<i64> =
+        let mut __comprehension_result_285: std::collections::BTreeSet<i64> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_278 = ((definition).playable.clone());
-        for civ in __comprehension_source_278.iter().cloned() {
-            __comprehension_result_279.insert((civ).index);
+        let __comprehension_source_284 = (&(definition).playable);
+        for civ in __comprehension_source_284.iter() {
+            __comprehension_result_285.insert((civ).index);
         }
-        __comprehension_result_279
+        __comprehension_result_285
     };
     let mut players: Vec<Player> = {
-        let mut __comprehension_result_281: Vec<Player> = Vec::new();
-        let __comprehension_source_280 = ((definition).civilizations.clone());
-        for civ in __comprehension_source_280.iter().cloned() {
-            __comprehension_result_281.push(Player {
+        let mut __comprehension_result_287: Vec<Player> = Vec::new();
+        let __comprehension_source_286 = (&(definition).civilizations);
+        for civ in __comprehension_source_286.iter() {
+            __comprehension_result_287.push(Player {
                 civilization: (civ).index,
                 included: ({
                     let __needle = (civ).index;
                     let __container = &allowed;
                     __container.contains(&__needle)
-                } || crate::openciv3::scenario_model::Civilization__is_barbarian(&civ)?),
+                } || crate::openciv3::scenario_model::Civilization__is_barbarian(civ)?),
                 human: (Some((civ).index) == chosen.clone()),
                 can_be_picked: {
                     let __needle = (civ).index;
@@ -150,7 +150,7 @@ pub(crate) fn initialize_players(
                 primary_color: (civ).primary_color,
                 secondary_color: (civ).secondary_color,
                 has_played_current_turn:
-                    crate::openciv3::scenario_model::Civilization__is_barbarian(&civ)?,
+                    crate::openciv3::scenario_model::Civilization__is_barbarian(civ)?,
                 known_technologies: {
                     let mut __result = std::collections::BTreeSet::new();
                     for __item in vec![].into_iter() {
@@ -185,7 +185,7 @@ pub(crate) fn initialize_players(
                 golden_age_turns: None,
             });
         }
-        __comprehension_result_281
+        __comprehension_result_287
     };
     for mut for_target_66_4 in ((definition).slots.clone())
         .into_iter()
@@ -264,28 +264,41 @@ pub(crate) fn initialize_players(
             .clone(),
         );
         ((player).known_technologies).extend((slot).starting_techs.clone());
+        {
+            let __value = player.clone();
+            let __key = civilization;
+            let __index = rt::index(players.len(), __key)?;
+            players[__index] = __value;
+        }
     }
     if !(((&(definition).slots).len() as i64) != 0i64) {
-        for mut player in (players).iter().cloned() {
+        for mut civilization in 0i64..((players).len() as i64) {
+            let mut player: Player = rt::at(&players, civilization)?;
             if ((player).included && !(Player__barbarian(&player)?)) {
                 ((player).known_technologies).extend(
                     ({
                         let __source = &(definition).civilizations;
-                        let __key = (player).civilization;
+                        let __key = civilization;
                         &__source[rt::index(__source.len(), __key)?]
                     })
                     .starting_techs
                     .clone(),
                 );
+                {
+                    let __value = player.clone();
+                    let __key = civilization;
+                    let __index = rt::index(players.len(), __key)?;
+                    players[__index] = __value;
+                }
             }
         }
     }
     for mut player in (players).iter() {
         if ({
-            let mut __comprehension_result_283: Vec<bool> = Vec::new();
-            let __comprehension_source_282 = ((player).known_technologies.clone());
-            for technology in __comprehension_source_282.iter().cloned() {
-                __comprehension_result_283.push(
+            let mut __comprehension_result_289: Vec<bool> = Vec::new();
+            let __comprehension_source_288 = (&(player).known_technologies);
+            for technology in __comprehension_source_288.iter().copied() {
+                __comprehension_result_289.push(
                     !({
                         let __compare_0 = 0i64;
                         let __compare_1 = technology;
@@ -298,7 +311,7 @@ pub(crate) fn initialize_players(
                     }),
                 );
             }
-            __comprehension_result_283
+            __comprehension_result_289
         })
         .into_iter()
         .any(|__value| __value)
@@ -316,25 +329,19 @@ pub(crate) fn initialize_players(
         }
     }
     let mut with_embassies: std::collections::BTreeSet<i64> = {
-        let mut __comprehension_result_285: std::collections::BTreeSet<i64> =
+        let mut __comprehension_result_291: std::collections::BTreeSet<i64> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_284 = (players.clone());
-        for player in __comprehension_source_284.iter().cloned() {
-            if ((player).start_embassies && !(Player__barbarian(&player)?)) {
-                __comprehension_result_285.insert((player).civilization);
+        let __comprehension_source_290 = (&players);
+        for player in __comprehension_source_290.iter() {
+            if ((player).start_embassies && !(Player__barbarian(player)?)) {
+                __comprehension_result_291.insert((player).civilization);
             }
         }
-        __comprehension_result_285
+        __comprehension_result_291
     };
     for mut civilization in (with_embassies).iter().copied() {
-        (({
-            let __source = &players;
-            let __key = civilization;
-            &__source[rt::index(__source.len(), __key)?]
-        })
-        .contacts
-        .clone())
-        .extend({
+        let mut player: Player = rt::at(&players, civilization)?;
+        ((player).contacts).extend({
             let __set_left = with_embassies.clone();
             let __set_right = {
                 let mut __result = std::collections::BTreeSet::new();
@@ -349,6 +356,12 @@ pub(crate) fn initialize_players(
             }
             __result
         });
+        {
+            let __value = player;
+            let __key = civilization;
+            let __index = rt::index(players.len(), __key)?;
+            players[__index] = __value;
+        }
     }
     Ok(players)
 }

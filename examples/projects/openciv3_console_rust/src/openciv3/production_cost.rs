@@ -41,11 +41,11 @@ pub(crate) fn building_cost(
     mut trait_discount: f64,
 ) -> rt::Result<i64> {
     let mut has_matching_trait: bool = ({
-        let mut __comprehension_result_467: Vec<i64> = Vec::new();
-        let __comprehension_source_466 = (traits.to_vec());
-        for item in __comprehension_source_466.iter().cloned() {
+        let mut __comprehension_result_475: Vec<i64> = Vec::new();
+        let __comprehension_source_474 = (traits);
+        for item in __comprehension_source_474.iter() {
             if {
-                let __needle: &str = AsRef::<str>::as_ref(&item);
+                let __needle: &str = AsRef::<str>::as_ref(item);
                 let __container = {
                     static __CONSTANT_py__openciv3__production_cost__TRAIT_FLAGS:
                         std::sync::OnceLock<indexmap::IndexMap<String, i64>> =
@@ -75,7 +75,7 @@ pub(crate) fn building_cost(
                 };
                 __container.contains_key(__needle)
             } {
-                __comprehension_result_467.push(
+                __comprehension_result_475.push(
                     ((building).effects
                         & ({
                             static __CONSTANT_py__openciv3__production_cost__TRAIT_FLAGS:
@@ -104,13 +104,13 @@ pub(crate) fn building_cost(
                                 .get()
                                 .ok_or("missing module constant")?
                         })
-                        .get(&item)
+                        .get(item)
                         .ok_or("missing dict key")?
                         .clone()),
                 );
             }
         }
-        __comprehension_result_467
+        __comprehension_result_475
     })
     .into_iter()
     .any(|__value| __value != 0);
@@ -166,46 +166,46 @@ pub(crate) fn city_building_cost(
     });
     let mut size: Option<crate::openciv3::world_size::WorldSize> = (scenario).world_size.clone();
     Ok({
-        let __call_468_0 = &((*building).clone());
-        let __call_468_1 = ({
+        let __call_476_0 = &((*building).clone());
+        let __call_476_1 = ({
             let __source = &(game).players;
             let __key = (city).owner;
             &__source[rt::index(__source.len(), __key)?]
         })
         .human;
-        let __call_468_2 = &(rt::at(&(scenario).difficulties, (game).difficulty)?);
-        let __call_468_3 = &(({
+        let __call_476_2 = &(rt::at(&(scenario).difficulties, (game).difficulty)?);
+        let __call_476_3 = &(({
             let __source = &(scenario).civilizations;
             let __key = (city).owner;
             &__source[rt::index(__source.len(), __key)?]
         })
         .traits
         .clone());
-        let __call_468_4 = ({
-            let mut __comprehension_result_470: Vec<bool> = Vec::new();
-            let __comprehension_source_469 = ((game).cities.clone());
-            for other in __comprehension_source_469.iter().cloned() {
-                __comprehension_result_470.push(((other).owner == (city).owner));
+        let __call_476_4 = ({
+            let mut __comprehension_result_478: Vec<bool> = Vec::new();
+            let __comprehension_source_477 = (&(game).cities);
+            for other in __comprehension_source_477.iter() {
+                __comprehension_result_478.push(((other).owner == (city).owner));
             }
-            __comprehension_result_470
+            __comprehension_result_478
         })
         .into_iter()
         .map(|value| value as i64)
         .sum::<i64>();
-        let __call_468_5 = (if (size).is_some() {
+        let __call_476_5 = (if (size).is_some() {
             ((*(size.clone()).as_ref().ok_or("expected a value")?).clone()).optimal_cities
         } else {
             0i64
         });
-        let __call_468_6 = discount;
+        let __call_476_6 = discount;
         building_cost(
-            __call_468_0,
-            __call_468_1,
-            __call_468_2,
-            __call_468_3,
-            __call_468_4,
-            __call_468_5,
-            __call_468_6,
+            __call_476_0,
+            __call_476_1,
+            __call_476_2,
+            __call_476_3,
+            __call_476_4,
+            __call_476_5,
+            __call_476_6,
         )
     }?)
 }

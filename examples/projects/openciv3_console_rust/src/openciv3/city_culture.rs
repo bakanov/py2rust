@@ -24,27 +24,27 @@ pub(crate) fn refresh_ownership_state(
         &rates,
     )?;
     let mut owners: indexmap::IndexMap<i64, i64> = {
-        let mut __comprehension_result_884: indexmap::IndexMap<i64, i64> =
+        let mut __comprehension_result_898: indexmap::IndexMap<i64, i64> =
             indexmap::IndexMap::new();
-        let __comprehension_source_883 = ((game).cities.clone());
-        for city in __comprehension_source_883.iter().cloned() {
+        let __comprehension_source_897 = (&(game).cities);
+        for city in __comprehension_source_897.iter() {
             {
                 let (__key, __value) = ((city).id, (city).owner);
-                __comprehension_result_884.insert(__key, __value);
+                __comprehension_result_898.insert(__key, __value);
             }
         }
-        __comprehension_result_884
+        __comprehension_result_898
     };
     let mut installations: i64 = ((2147483648i64 | 1073741824i64) | 536870912i64);
     let mut airfield_jobs: Vec<crate::openciv3::rules::WorkerJob> = {
-        let mut __comprehension_result_886: Vec<crate::openciv3::rules::WorkerJob> = Vec::new();
-        let __comprehension_source_885 = ((&(&(game).scenario).rules).worker_jobs.clone());
-        for job in __comprehension_source_885.iter().cloned() {
+        let mut __comprehension_result_900: Vec<crate::openciv3::rules::WorkerJob> = Vec::new();
+        let __comprehension_source_899 = (&(&(&(game).scenario).rules).worker_jobs);
+        for job in __comprehension_source_899.iter() {
             if (((&(job).order).replace(" ", "")).as_str() == "BuildAirfield") {
-                __comprehension_result_886.push(job.clone());
+                __comprehension_result_900.push((*job).clone());
             }
         }
-        __comprehension_result_886
+        __comprehension_result_900
     };
     let mut changed: indexmap::IndexMap<(i64, i64), crate::openciv3::world::Tile> =
         [].into_iter().collect::<indexmap::IndexMap<_, _>>();
@@ -55,17 +55,17 @@ pub(crate) fn refresh_ownership_state(
     {
         let (mut point, mut city_id): ((i64, i64), i64) = for_target_26_4;
         let mut tile: Option<crate::openciv3::world::Tile> = {
-            let __star_args_887: Vec<i64> = {
+            let __star_args_901: Vec<i64> = {
                 let __tuple_value = &(point.clone());
                 vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
             };
-            if !(2..=2).contains(&__star_args_887.len()) {
+            if !(2..=2).contains(&__star_args_901.len()) {
                 return Err("wrong function argument count".into());
             }
             crate::openciv3::world::WorldMap__tile_at(
                 &(game).world,
-                rt::at(&__star_args_887, 0 as i64)?,
-                rt::at(&__star_args_887, 1 as i64)?,
+                rt::at(&__star_args_901, 0 as i64)?,
+                rt::at(&__star_args_901, 1 as i64)?,
             )?
         };
         let mut owner: i64 = (owners).get(&(city_id)).ok_or("missing dict key")?.clone();
@@ -92,10 +92,10 @@ pub(crate) fn refresh_ownership_state(
                 & 536870912i64)
                 != 0
                 && ({
-                    let mut __comprehension_result_889: Vec<bool> = Vec::new();
-                    let __comprehension_source_888 = (airfield_jobs.clone());
-                    for job in __comprehension_source_888.iter().cloned() {
-                        __comprehension_result_889.push(
+                    let mut __comprehension_result_903: Vec<bool> = Vec::new();
+                    let __comprehension_source_902 = (&airfield_jobs);
+                    for job in __comprehension_source_902.iter() {
+                        __comprehension_result_903.push(
                             (((job).prerequisite < 0i64) || {
                                 let __needle = (job).prerequisite;
                                 let __container = &({
@@ -108,7 +108,7 @@ pub(crate) fn refresh_ownership_state(
                             }),
                         );
                     }
-                    __comprehension_result_889
+                    __comprehension_result_903
                 })
                 .into_iter()
                 .any(|__value| __value));
@@ -135,16 +135,16 @@ pub(crate) fn refresh_ownership_state(
         game.world = {
             let mut __replacement = ((game).world.clone()).clone();
             __replacement.tiles = ({
-                let mut __comprehension_result_891: Vec<crate::openciv3::world::Tile> = Vec::new();
-                let __comprehension_source_890 = ((&(game).world).tiles.clone());
-                for tile in __comprehension_source_890.iter().cloned() {
-                    __comprehension_result_891.push({
+                let mut __comprehension_result_905: Vec<crate::openciv3::world::Tile> = Vec::new();
+                let __comprehension_source_904 = ((&(game).world).tiles.clone());
+                for tile in __comprehension_source_904.into_iter() {
+                    __comprehension_result_905.push({
                         let __key = ((tile).x, (tile).y);
                         let __default = tile.clone();
                         changed.get(&__key).cloned().unwrap_or(__default)
                     });
                 }
-                __comprehension_result_891
+                __comprehension_result_905
             })
             .iter()
             .cloned()
@@ -206,10 +206,10 @@ pub(crate) fn refresh_ownership_state(
 /// Run before growth so newborn citizens can use newly acquired territory.
 /// Trade networks are fresh snapshots, so subsequent queries see new ownership.
 // Python: openciv3/city_culture.py:61
-pub(crate) fn advance_city_culture(
+pub(crate) fn advance_city_culture_state(
     game: &crate::openciv3::game_state::GameState,
     mut city: crate::openciv3::cities::City,
-) -> rt::Result<bool> {
+) -> rt::Result<(crate::openciv3::cities::City, bool)> {
     let mut before: i64 = crate::openciv3::borders::expansion_level(&city)?;
     let mut rates: indexmap::IndexMap<i64, i64> = crate::openciv3::building_effects::culture_rates(
         &(game).cities,
@@ -242,6 +242,16 @@ pub(crate) fn advance_city_culture(
         .ok_or("integer overflow")?,
     );
     let mut expanded: bool = (before != crate::openciv3::borders::expansion_level(&city)?);
+    Ok((city, expanded))
+}
+
+// Python: openciv3/city_culture.py:78
+pub(crate) fn advance_city_culture(
+    game: &crate::openciv3::game_state::GameState,
+    mut city: crate::openciv3::cities::City,
+) -> rt::Result<bool> {
+    let (mut city, mut expanded): (crate::openciv3::cities::City, bool) =
+        advance_city_culture_state(game, city)?;
     if expanded {
         refresh_ownership(game)?;
     }

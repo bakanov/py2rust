@@ -1,11 +1,11 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct _Bits {
-    pub(crate) data: Vec<u8>,
-    pub(crate) position: i64,
-    pub(crate) buffer: i64,
-    pub(crate) count: i64,
+pub struct _Bits {
+    pub data: Vec<u8>,
+    pub position: i64,
+    pub buffer: i64,
+    pub count: i64,
 }
 
 // Python: openciv3/blast.py:70
@@ -40,18 +40,18 @@ pub(crate) fn _Bits__take(mut self_: _Bits, mut width: i64) -> rt::Result<i64> {
 // Python: openciv3/blast.py:83
 pub(crate) fn _codebook(compact: &[i64]) -> rt::Result<indexmap::IndexMap<(i64, i64), i64>> {
     let mut lengths: Vec<i64> = {
-        let mut __comprehension_result_192: Vec<i64> = Vec::new();
-        let __comprehension_source_190 = (compact.to_vec());
-        for item in __comprehension_source_190.iter().cloned() {
-            let __comprehension_source_191 = ((0i64..(1i64)
+        let mut __comprehension_result_198: Vec<i64> = Vec::new();
+        let __comprehension_source_196 = (compact);
+        for item in __comprehension_source_196.iter().copied() {
+            let __comprehension_source_197 = ((0i64..(1i64)
                 .checked_add(rt::int_rshift(item, 4i64)?)
                 .ok_or("integer overflow")?)
                 .collect::<Vec<i64>>());
-            for _ in __comprehension_source_191.iter().cloned() {
-                __comprehension_result_192.push((item & 15i64));
+            for _ in __comprehension_source_197.into_iter() {
+                __comprehension_result_198.push((item & 15i64));
             }
         }
-        __comprehension_result_192
+        __comprehension_result_198
     };
     let mut book: indexmap::IndexMap<(i64, i64), i64> =
         [].into_iter().collect::<indexmap::IndexMap<_, _>>();

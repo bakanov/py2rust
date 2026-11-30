@@ -1,7 +1,7 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
-pub(crate) enum DealType {
+pub enum DealType {
     DIPLOMATIC_AGREEMENT,
     ALLIANCE,
     EMBARGO,
@@ -16,7 +16,7 @@ pub(crate) enum DealType {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
-pub(crate) enum DealKind {
+pub enum DealKind {
     PEACE,
     MUTUAL_PROTECTION,
     RIGHT_OF_PASSAGE,
@@ -28,28 +28,28 @@ pub(crate) enum DealKind {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
-pub(crate) enum DealDirection {
+pub enum DealDirection {
     INBOUND,
     OUTBOUND,
     EXCHANGE,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct RecurringDeal {
-    pub(crate) deal_type: DealType,
-    pub(crate) kind: DealKind,
-    pub(crate) direction: DealDirection,
-    pub(crate) gold: i64,
-    pub(crate) resource: String,
-    pub(crate) duration: i64,
-    pub(crate) start: i64,
-    pub(crate) against: Option<i64>,
+pub struct RecurringDeal {
+    pub deal_type: DealType,
+    pub kind: DealKind,
+    pub direction: DealDirection,
+    pub gold: i64,
+    pub resource: String,
+    pub duration: i64,
+    pub start: i64,
+    pub against: Option<i64>,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct DiplomaticPayments {
-    pub(crate) incoming: i64,
-    pub(crate) outgoing: i64,
+pub struct DiplomaticPayments {
+    pub incoming: i64,
+    pub outgoing: i64,
 }
 
 // Python: openciv3/recurring_deals.py:53

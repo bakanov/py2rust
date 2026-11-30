@@ -31,7 +31,7 @@ pub fn ord_bytes(value: &[u8]) -> Result<i64> {
 mod float_text;
 pub use float_text::float_to_string;
 mod random;
-pub use random::{random_default, random_new, random_random, random_randrange, Random};
+pub use random::{random_default, random_getstate, random_new, random_random, random_randrange, random_setstate, Random};
 mod rational;
 pub use rational::{
     rational_add, rational_compare, rational_decimal, rational_denominator, rational_div,

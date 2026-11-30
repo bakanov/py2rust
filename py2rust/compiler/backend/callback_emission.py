@@ -140,7 +140,16 @@ def emit_function_call(compiler: ServiceCompiler, node: ast.Call, name: str) -> 
         if decisions and decisions[target].mode == "borrow":
             use = runtime_argument_use(RuntimeParameter(str(typ), "shared"), sources, index)
             place = compiler.argument_place(arg, allow_place=use.mode == "borrow")
-            value = place if place is not None and place.type == typ else compiler.expr(arg, typ)
+            optional = (
+                compiler.borrowed_optional(arg, typ)
+                if use.mode == "borrow" and (place is None or place.type != typ)
+                else None
+            )
+            value = (
+                place
+                if place is not None and place.type == typ
+                else optional if optional is not None else compiler.expr(arg, typ)
+            )
             if (
                 (
                     name.startswith("py__strategy__random__MapRandom__")

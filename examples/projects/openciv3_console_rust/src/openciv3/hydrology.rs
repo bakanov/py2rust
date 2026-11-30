@@ -1,8 +1,8 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct Hydrology {
-    pub(crate) freshwater: std::collections::BTreeSet<(i64, i64)>,
+pub struct Hydrology {
+    pub freshwater: std::collections::BTreeSet<(i64, i64)>,
 }
 
 // Python: openciv3/hydrology.py:10
@@ -58,11 +58,11 @@ pub(crate) fn land_strip(
         }
     }
     Ok(({
-        let mut __comprehension_result_306: Vec<bool> = Vec::new();
+        let mut __comprehension_result_312: Vec<bool> = Vec::new();
         let mut tile: Option<crate::openciv3::world::Tile>;
-        let __comprehension_source_305 = (sides.clone());
-        for (x, y) in __comprehension_source_305.iter().cloned() {
-            __comprehension_result_306.push(
+        let __comprehension_source_311 = (sides.clone());
+        for (x, y) in __comprehension_source_311.into_iter() {
+            __comprehension_result_312.push(
                 (({
                     tile = crate::openciv3::world::WorldMap__tile_at(
                         world,
@@ -72,12 +72,10 @@ pub(crate) fn land_strip(
                     tile.clone()
                 })
                 .is_some()
-                    && !(is_water(
-                        &((*(tile.clone()).as_ref().ok_or("expected a value")?).clone()),
-                    )?)),
+                    && !(is_water((&tile).as_ref().ok_or("expected a value")?)?)),
             );
         }
-        __comprehension_result_306
+        __comprehension_result_312
     })
     .into_iter()
     .all(|__value| __value))
@@ -142,21 +140,21 @@ pub(crate) fn river_edges(
             )?;
         if ((neighbor).is_some()
             && ({
-                let __boolean_123705987218448 = {
-                    let __boolean_123705987287248 = (edges & rt::int_lshift(1i64, a)?);
-                    if (__boolean_123705987287248) != 0 {
-                        __boolean_123705987287248
+                let __boolean_315 = {
+                    let __boolean_313 = (edges & rt::int_lshift(1i64, a)?);
+                    if (__boolean_313) != 0 {
+                        __boolean_313
                     } else {
                         (((*(neighbor.clone()).as_ref().ok_or("expected a value")?).clone())
                             .river_connections
                             & rt::int_lshift(1i64, b)?)
                     }
                 };
-                if (__boolean_123705987218448) != 0 {
+                if (__boolean_315) != 0 {
                     {
-                        let __boolean_123705987217936 = (edges & rt::int_lshift(1i64, c)?);
-                        if (__boolean_123705987217936) != 0 {
-                            __boolean_123705987217936
+                        let __boolean_314 = (edges & rt::int_lshift(1i64, c)?);
+                        if (__boolean_314) != 0 {
+                            __boolean_314
                         } else {
                             (((*(neighbor.clone()).as_ref().ok_or("expected a value")?).clone())
                                 .river_connections
@@ -164,7 +162,7 @@ pub(crate) fn river_edges(
                         }
                     }
                 } else {
-                    __boolean_123705987218448
+                    __boolean_315
                 }
             }) != 0)
         {
@@ -179,15 +177,15 @@ pub(crate) fn Hydrology__from_world(
     world: &crate::openciv3::world::WorldMap,
 ) -> rt::Result<Hydrology> {
     let mut remaining: std::collections::BTreeSet<(i64, i64)> = {
-        let mut __comprehension_result_308: std::collections::BTreeSet<(i64, i64)> =
+        let mut __comprehension_result_317: std::collections::BTreeSet<(i64, i64)> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_307 = ((world).tiles.clone());
-        for tile in __comprehension_source_307.iter().cloned() {
-            if is_water(&tile)? {
-                __comprehension_result_308.insert(((tile).x, (tile).y));
+        let __comprehension_source_316 = (&(world).tiles);
+        for tile in __comprehension_source_316.iter() {
+            if is_water(tile)? {
+                __comprehension_result_317.insert(((tile).x, (tile).y));
             }
         }
-        __comprehension_result_308
+        __comprehension_result_317
     };
     let mut fresh: std::collections::BTreeSet<(i64, i64)> = std::collections::BTreeSet::new();
     while (((remaining).len() as i64) != 0i64) {
@@ -207,17 +205,17 @@ pub(crate) fn Hydrology__from_world(
                 pending.remove(__index)
             };
             let mut tile: Option<crate::openciv3::world::Tile> = {
-                let __star_args_309: Vec<i64> = {
+                let __star_args_318: Vec<i64> = {
                     let __tuple_value = &point;
                     vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
                 };
-                if !(2..=2).contains(&__star_args_309.len()) {
+                if !(2..=2).contains(&__star_args_318.len()) {
                     return Err("wrong function argument count".into());
                 }
                 crate::openciv3::world::WorldMap__tile_at(
                     world,
-                    rt::at(&__star_args_309, 0 as i64)?,
-                    rt::at(&__star_args_309, 1 as i64)?,
+                    rt::at(&__star_args_318, 0 as i64)?,
+                    rt::at(&__star_args_318, 1 as i64)?,
                 )?
             };
             if !((tile).is_some()) {
@@ -225,7 +223,7 @@ pub(crate) fn Hydrology__from_world(
             }
             for mut neighbor in crate::openciv3::world::WorldMap__neighbors(
                 world,
-                &((*(tile.clone()).as_ref().ok_or("expected a value")?).clone()),
+                (&tile).as_ref().ok_or("expected a value")?,
             )? {
                 let mut other: (i64, i64) = ((neighbor).x, (neighbor).y);
                 if ({
@@ -234,7 +232,7 @@ pub(crate) fn Hydrology__from_world(
                     __container.contains(&__needle)
                 } && !(land_strip(
                     world,
-                    &((*(tile.clone()).as_ref().ok_or("expected a value")?).clone()),
+                    (&tile).as_ref().ok_or("expected a value")?,
                     &neighbor,
                 )?)) {
                     if !(remaining).remove(&(other.clone())) {
@@ -286,17 +284,17 @@ pub(crate) fn Hydrology__fresh_access(
 ) -> rt::Result<bool> {
     Ok(((river_edges(world, tile)?) != 0
         || ({
-            let mut __comprehension_result_311: Vec<bool> = Vec::new();
-            let __comprehension_source_310 =
+            let mut __comprehension_result_320: Vec<bool> = Vec::new();
+            let __comprehension_source_319 =
                 (crate::openciv3::world::WorldMap__neighbors(world, tile)?);
-            for n in __comprehension_source_310.iter().cloned() {
-                __comprehension_result_311.push({
+            for n in __comprehension_source_319.into_iter() {
+                __comprehension_result_320.push({
                     let __needle = ((n).x, (n).y);
                     let __container = &(self_).freshwater;
                     __container.contains(&__needle)
                 });
             }
-            __comprehension_result_311
+            __comprehension_result_320
         })
         .into_iter()
         .any(|__value| __value)))
@@ -309,11 +307,11 @@ pub(crate) fn Hydrology__coastal(
     tile: &crate::openciv3::world::Tile,
 ) -> rt::Result<bool> {
     Ok(({
-        let mut __comprehension_result_313: Vec<bool> = Vec::new();
-        let __comprehension_source_312 =
+        let mut __comprehension_result_322: Vec<bool> = Vec::new();
+        let __comprehension_source_321 =
             (crate::openciv3::world::WorldMap__neighbors(world, tile)?);
-        for n in __comprehension_source_312.iter().cloned() {
-            __comprehension_result_313.push(
+        for n in __comprehension_source_321.into_iter() {
+            __comprehension_result_322.push(
                 (is_water(&n)? && {
                     let __needle = ((n).x, (n).y);
                     let __container = &(self_).freshwater;
@@ -321,7 +319,7 @@ pub(crate) fn Hydrology__coastal(
                 }),
             );
         }
-        __comprehension_result_313
+        __comprehension_result_322
     })
     .into_iter()
     .any(|__value| __value))

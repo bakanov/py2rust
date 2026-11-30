@@ -1,15 +1,15 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct _Contribution {
-    pub(crate) offset: Vec<f64>,
-    pub(crate) lattice: Vec<i64>,
+pub struct _Contribution {
+    pub offset: Vec<f64>,
+    pub lattice: Vec<i64>,
 }
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct OpenSimplexNoise {
-    pub(crate) seed: i64,
-    pub(crate) permutation: Vec<i64>,
+pub struct OpenSimplexNoise {
+    pub seed: i64,
+    pub permutation: Vec<i64>,
 }
 
 // Python: strategy/noise.py:25
@@ -43,7 +43,7 @@ pub(crate) fn _lookup(
                 (index).checked_add(width).ok_or("integer overflow")?,
             );
             {
-                row.push(_Contribution { offset: ({ let mut __comprehension_result_563: Vec<f64> = Vec::new();  let __comprehension_source_562 = (lattice.clone()); for axis in __comprehension_source_562.iter().cloned() { __comprehension_result_563.push(rt::finite((((axis).checked_neg().ok_or("integer overflow")?) as f64) - rt::finite(((rt::at(&data, index)?) as f64) * ({ static __CONSTANT_py__strategy__noise__escaped_5f535155495348: std::sync::OnceLock<indexmap::IndexMap<i64, f64>> = std::sync::OnceLock::new(); if __CONSTANT_py__strategy__noise__escaped_5f535155495348.get().is_none() { let __constant_value = [(2i64, 0.366025403784439f64), (3i64, rt::float_true_div(1.0f64, 3.0f64)?), (4i64, 0.309016994374947f64)].into_iter().collect::<indexmap::IndexMap<_, _>>(); let _ = __CONSTANT_py__strategy__noise__escaped_5f535155495348.set(__constant_value); } __CONSTANT_py__strategy__noise__escaped_5f535155495348.get().ok_or("missing module constant")? }).get(&(dimension)).ok_or("missing dict key")?.clone())?)?); } __comprehension_result_563 }).iter().cloned().collect::<Vec<_>>(), lattice: lattice.clone() });
+                row.push(_Contribution { offset: ({ let mut __comprehension_result_574: Vec<f64> = Vec::new();  let __comprehension_source_573 = (&lattice); for axis in __comprehension_source_573.iter().copied() { __comprehension_result_574.push(rt::finite((((axis).checked_neg().ok_or("integer overflow")?) as f64) - rt::finite(((rt::at(&data, index)?) as f64) * ({ static __CONSTANT_py__strategy__noise__escaped_5f535155495348: std::sync::OnceLock<indexmap::IndexMap<i64, f64>> = std::sync::OnceLock::new(); if __CONSTANT_py__strategy__noise__escaped_5f535155495348.get().is_none() { let __constant_value = [(2i64, 0.366025403784439f64), (3i64, rt::float_true_div(1.0f64, 3.0f64)?), (4i64, 0.309016994374947f64)].into_iter().collect::<indexmap::IndexMap<_, _>>(); let _ = __CONSTANT_py__strategy__noise__escaped_5f535155495348.set(__constant_value); } __CONSTANT_py__strategy__noise__escaped_5f535155495348.get().ok_or("missing module constant")? }).get(&(dimension)).ok_or("missing dict key")?.clone())?)?); } __comprehension_result_574 }).iter().cloned().collect::<Vec<_>>(), lattice: lattice.clone() });
             };
         }
         {
@@ -51,10 +51,10 @@ pub(crate) fn _lookup(
         };
     }
     Ok({
-        let mut __comprehension_result_565: indexmap::IndexMap<i64, Vec<_Contribution>> =
+        let mut __comprehension_result_576: indexmap::IndexMap<i64, Vec<_Contribution>> =
             indexmap::IndexMap::new();
-        let __comprehension_source_564 = (rt::range_values(0i64, ((pairs).len() as i64), 2i64)?);
-        for index in __comprehension_source_564.iter().cloned() {
+        let __comprehension_source_575 = (rt::range_values(0i64, ((pairs).len() as i64), 2i64)?);
+        for index in __comprehension_source_575.into_iter() {
             {
                 let (__key, __value) = (
                     rt::at(pairs, index)?,
@@ -63,10 +63,10 @@ pub(crate) fn _lookup(
                         rt::at(pairs, (index).checked_add(1i64).ok_or("integer overflow")?)?,
                     )?,
                 );
-                __comprehension_result_565.insert(__key, __value);
+                __comprehension_result_576.insert(__key, __value);
             }
         }
-        __comprehension_result_565
+        __comprehension_result_576
     })
 }
 
@@ -191,23 +191,23 @@ pub(crate) fn OpenSimplexNoise__evaluate(
             .clone(),
     )?;
     let mut stretched: Vec<f64> = ({
-        let mut __comprehension_result_567: Vec<f64> = Vec::new();
-        let __comprehension_source_566 = (coordinates.to_vec());
-        for axis in __comprehension_source_566.iter().cloned() {
-            __comprehension_result_567.push(rt::finite(axis + stretch)?);
+        let mut __comprehension_result_578: Vec<f64> = Vec::new();
+        let __comprehension_source_577 = (coordinates);
+        for axis in __comprehension_source_577.iter().copied() {
+            __comprehension_result_578.push(rt::finite(axis + stretch)?);
         }
-        __comprehension_result_567
+        __comprehension_result_578
     })
     .iter()
     .cloned()
     .collect::<Vec<_>>();
     let mut cell: Vec<i64> = ({
-        let mut __comprehension_result_569: Vec<i64> = Vec::new();
-        let __comprehension_source_568 = (stretched.clone());
-        for axis in __comprehension_source_568.iter().cloned() {
-            __comprehension_result_569.push(rt::floor(axis)?);
+        let mut __comprehension_result_580: Vec<i64> = Vec::new();
+        let __comprehension_source_579 = (stretched.clone());
+        for axis in __comprehension_source_579.into_iter() {
+            __comprehension_result_580.push(rt::floor(axis)?);
         }
-        __comprehension_result_569
+        __comprehension_result_580
     })
     .iter()
     .cloned()
@@ -241,8 +241,8 @@ pub(crate) fn OpenSimplexNoise__evaluate(
             .clone(),
     )?;
     let mut delta: Vec<f64> = ({
-        let mut __comprehension_result_571: Vec<f64> = Vec::new();
-        let __comprehension_source_570 = ({
+        let mut __comprehension_result_582: Vec<f64> = Vec::new();
+        let __comprehension_source_581 = ({
             let __left = coordinates.to_vec();
             let __right = cell.clone();
             if false && __left.len() != __right.len() {
@@ -257,18 +257,18 @@ pub(crate) fn OpenSimplexNoise__evaluate(
             }
             __result
         });
-        for (axis, base) in __comprehension_source_570.iter().cloned() {
-            __comprehension_result_571
+        for (axis, base) in __comprehension_source_581.into_iter() {
+            __comprehension_result_582
                 .push(rt::finite(axis - rt::finite(((base) as f64) + squish)?)?);
         }
-        __comprehension_result_571
+        __comprehension_result_582
     })
     .iter()
     .cloned()
     .collect::<Vec<_>>();
     let mut inside: Vec<f64> = ({
-        let mut __comprehension_result_573: Vec<f64> = Vec::new();
-        let __comprehension_source_572 = ({
+        let mut __comprehension_result_584: Vec<f64> = Vec::new();
+        let __comprehension_source_583 = ({
             let __left = stretched.clone();
             let __right = cell.clone();
             if false && __left.len() != __right.len() {
@@ -283,10 +283,10 @@ pub(crate) fn OpenSimplexNoise__evaluate(
             }
             __result
         });
-        for (axis, base) in __comprehension_source_572.iter().cloned() {
-            __comprehension_result_573.push(rt::finite(axis - ((base) as f64))?);
+        for (axis, base) in __comprehension_source_583.into_iter() {
+            __comprehension_result_584.push(rt::finite(axis - ((base) as f64))?);
         }
-        __comprehension_result_573
+        __comprehension_result_584
     })
     .iter()
     .cloned()
@@ -368,8 +368,8 @@ pub(crate) fn OpenSimplexNoise__evaluate(
         __mapping.get(&__key).cloned().unwrap_or(__default)
     } {
         let mut distances: Vec<f64> = ({
-            let mut __comprehension_result_575: Vec<f64> = Vec::new();
-            let __comprehension_source_574 = ({
+            let mut __comprehension_result_586: Vec<f64> = Vec::new();
+            let __comprehension_source_585 = ({
                 let __left = delta.clone();
                 let __right = (contribution).offset.clone();
                 if false && __left.len() != __right.len() {
@@ -384,10 +384,10 @@ pub(crate) fn OpenSimplexNoise__evaluate(
                 }
                 __result
             });
-            for (axis, offset) in __comprehension_source_574.iter().cloned() {
-                __comprehension_result_575.push(rt::finite(axis + offset)?);
+            for (axis, offset) in __comprehension_source_585.into_iter() {
+                __comprehension_result_586.push(rt::finite(axis + offset)?);
             }
-            __comprehension_result_575
+            __comprehension_result_586
         })
         .iter()
         .cloned()
@@ -433,14 +433,14 @@ pub(crate) fn OpenSimplexNoise__evaluate(
         });
         let mut part: f64 = _sum(
             &(({
-                let mut __comprehension_result_577: Vec<f64> = Vec::new();
-                let __comprehension_source_576 = ((distances.clone())
+                let mut __comprehension_result_588: Vec<f64> = Vec::new();
+                let __comprehension_source_587 = ((distances.clone())
                     .into_iter()
                     .enumerate()
                     .map(|(__index, __value)| (__index as i64 + 0i64, __value))
                     .collect::<Vec<_>>());
-                for (axis, distance) in __comprehension_source_576.iter().cloned() {
-                    __comprehension_result_577.push(rt::finite(
+                for (axis, distance) in __comprehension_source_587.into_iter() {
+                    __comprehension_result_588.push(rt::finite(
                         ((rt::at(
                             &gradient,
                             (gradient_index)
@@ -450,7 +450,7 @@ pub(crate) fn OpenSimplexNoise__evaluate(
                             * distance,
                     )?);
                 }
-                __comprehension_result_577
+                __comprehension_result_588
             })
             .iter()
             .cloned()

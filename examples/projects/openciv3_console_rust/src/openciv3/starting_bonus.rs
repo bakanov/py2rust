@@ -8,14 +8,14 @@ pub(crate) fn spawn_starting_bonus(
 ) -> rt::Result<Vec<crate::openciv3::units::Unit>> {
     let mut player: crate::openciv3::players::Player = rt::at(&(game).players, owner)?;
     let mut cities: Vec<crate::openciv3::cities::City> = {
-        let mut __comprehension_result_1171: Vec<crate::openciv3::cities::City> = Vec::new();
-        let __comprehension_source_1170 = ((game).cities.clone());
-        for city in __comprehension_source_1170.iter().cloned() {
+        let mut __comprehension_result_1208: Vec<crate::openciv3::cities::City> = Vec::new();
+        let __comprehension_source_1207 = (&(game).cities);
+        for city in __comprehension_source_1207.iter() {
             if ((city).owner == owner) {
-                __comprehension_result_1171.push(city.clone());
+                __comprehension_result_1208.push((*city).clone());
             }
         }
-        __comprehension_result_1171
+        __comprehension_result_1208
     };
     if (((game).turn != 1i64)
         || ((player).human
@@ -87,28 +87,28 @@ pub(crate) fn spawn_starting_bonus(
                 },
             )?;
         let mut candidates: Vec<i64> = {
-            let mut __comprehension_result_1174: Vec<i64> = Vec::new();
-            let __comprehension_source_1172 =
+            let mut __comprehension_result_1211: Vec<i64> = Vec::new();
+            let __comprehension_source_1209 =
                 ((0i64..((&(rules).units).len() as i64)).collect::<Vec<i64>>());
-            for index in __comprehension_source_1172.iter().cloned() {
+            for index in __comprehension_source_1209.into_iter() {
                 if {
-                    let __call_1173_0 = game;
-                    let __call_1173_1 = &city;
-                    let __call_1173_2 = index;
-                    let __call_1173_3 = Some(network.clone());
-                    let __call_1173_default_3 = None;
+                    let __call_1210_0 = game;
+                    let __call_1210_1 = &city;
+                    let __call_1210_2 = index;
+                    let __call_1210_3 = Some(network.clone());
+                    let __call_1210_default_3 = None;
                     crate::openciv3::production_eligibility::can_train(
-                        __call_1173_0,
-                        __call_1173_1,
-                        __call_1173_2,
-                        __call_1173_default_3,
-                        __call_1173_3,
+                        __call_1210_0,
+                        __call_1210_1,
+                        __call_1210_2,
+                        __call_1210_default_3,
+                        __call_1210_3,
                     )
                 }? {
-                    __comprehension_result_1174.push(index);
+                    __comprehension_result_1211.push(index);
                 }
             }
-            __comprehension_result_1174
+            __comprehension_result_1211
         };
         if !(((candidates).len() as i64) != 0i64) {
             return Err("No eligible military starting unit".to_string().into());
@@ -185,16 +185,16 @@ pub(crate) fn spawn_starting_bonus(
         };
     }
     Ok(({
-        let mut __comprehension_result_1176: Vec<crate::openciv3::units::Unit> = Vec::new();
-        let __comprehension_source_1175 = (prototypes.clone());
-        for prototype in __comprehension_source_1175.iter().cloned() {
-            __comprehension_result_1176.push(crate::openciv3::city_production::create_city_unit(
+        let mut __comprehension_result_1213: Vec<crate::openciv3::units::Unit> = Vec::new();
+        let __comprehension_source_1212 = (prototypes.clone());
+        for prototype in __comprehension_source_1212.into_iter() {
+            __comprehension_result_1213.push(crate::openciv3::city_production::create_city_unit(
                 (*game).clone(),
                 &city,
                 prototype,
             )?);
         }
-        __comprehension_result_1176
+        __comprehension_result_1213
     })
     .iter()
     .cloned()

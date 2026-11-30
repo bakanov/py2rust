@@ -1,15 +1,15 @@
 use py2rust_service_runtime as rt;
 
 #[derive(Clone, PartialEq)]
-pub(crate) struct TileKnowledge {
-    pub(crate) known: std::collections::BTreeSet<(i64, i64)>,
-    pub(crate) visible: std::collections::BTreeSet<(i64, i64)>,
-    pub(crate) frontier: std::collections::BTreeSet<(i64, i64)>,
-    pub(crate) known_overlays: indexmap::IndexMap<(i64, i64), i64>,
-    pub(crate) known_ruins: std::collections::BTreeSet<(i64, i64)>,
-    pub(crate) exploration_targets: indexmap::IndexMap<i64, (i64, i64)>,
-    pub(crate) fully_explored_oceans: bool,
-    pub(crate) known_terrain: indexmap::IndexMap<(i64, i64), i64>,
+pub struct TileKnowledge {
+    pub known: std::collections::BTreeSet<(i64, i64)>,
+    pub visible: std::collections::BTreeSet<(i64, i64)>,
+    pub frontier: std::collections::BTreeSet<(i64, i64)>,
+    pub known_overlays: indexmap::IndexMap<(i64, i64), i64>,
+    pub known_ruins: std::collections::BTreeSet<(i64, i64)>,
+    pub exploration_targets: indexmap::IndexMap<i64, (i64, i64)>,
+    pub fully_explored_oceans: bool,
+    pub known_terrain: indexmap::IndexMap<(i64, i64), i64>,
 }
 
 // Python: openciv3/visibility.py:18
@@ -177,7 +177,7 @@ pub(crate) fn TileKnowledge__reveal(
     mut self_: TileKnowledge,
     world: &crate::openciv3::world::WorldMap,
     points: &std::collections::BTreeSet<(i64, i64)>,
-) -> rt::Result<()> {
+) -> rt::Result<TileKnowledge> {
     let mut newly_known: std::collections::BTreeSet<(i64, i64)> = {
         let __set_left = (*points).clone();
         let __set_right = (self_).known.clone();
@@ -190,17 +190,17 @@ pub(crate) fn TileKnowledge__reveal(
     let mut rebuild: bool = true;
     for mut point in (points).iter() {
         let mut tile: Option<crate::openciv3::world::Tile> = {
-            let __star_args_348: Vec<i64> = {
+            let __star_args_359: Vec<i64> = {
                 let __tuple_value = &((*point).clone());
                 vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
             };
-            if !(2..=2).contains(&__star_args_348.len()) {
+            if !(2..=2).contains(&__star_args_359.len()) {
                 return Err("wrong function argument count".into());
             }
             crate::openciv3::world::WorldMap__tile_at(
                 world,
-                rt::at(&__star_args_348, 0 as i64)?,
-                rt::at(&__star_args_348, 1 as i64)?,
+                rt::at(&__star_args_359, 0 as i64)?,
+                rt::at(&__star_args_359, 1 as i64)?,
             )?
         };
         if (tile).is_none() {
@@ -242,51 +242,52 @@ pub(crate) fn TileKnowledge__reveal(
             ((self_).frontier).retain(|__item| !(__other).contains(__item));
         };
     }
+    let mut known: std::collections::BTreeSet<(i64, i64)> = (self_).known.clone();
     ((self_).frontier).extend({
-        let mut __comprehension_result_352: Vec<(i64, i64)> = Vec::new();
+        let mut __comprehension_result_363: Vec<(i64, i64)> = Vec::new();
         let mut tile: Option<crate::openciv3::world::Tile>;
-        let __comprehension_source_349 = (newly_known.clone());
-        for point in __comprehension_source_349.iter().cloned() {
+        let __comprehension_source_360 = (newly_known.clone());
+        for point in __comprehension_source_360.into_iter() {
             if ({
                 tile = {
-                    let __star_args_350: Vec<i64> = {
+                    let __star_args_361: Vec<i64> = {
                         let __tuple_value = &(point.clone());
                         vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
                     };
-                    if !(2..=2).contains(&__star_args_350.len()) {
+                    if !(2..=2).contains(&__star_args_361.len()) {
                         return Err("wrong function argument count".into());
                     }
                     crate::openciv3::world::WorldMap__tile_at(
                         world,
-                        rt::at(&__star_args_350, 0 as i64)?,
-                        rt::at(&__star_args_350, 1 as i64)?,
+                        rt::at(&__star_args_361, 0 as i64)?,
+                        rt::at(&__star_args_361, 1 as i64)?,
                     )?
                 };
                 tile.clone()
             })
             .is_some()
             {
-                let __comprehension_source_351 = (crate::openciv3::world::WorldMap__neighbors(
+                let __comprehension_source_362 = (crate::openciv3::world::WorldMap__neighbors(
                     world,
-                    &((*(tile.clone()).as_ref().ok_or("expected a value")?).clone()),
+                    (&tile).as_ref().ok_or("expected a value")?,
                 )?);
-                for neighbor in __comprehension_source_351.iter().cloned() {
+                for neighbor in __comprehension_source_362.into_iter() {
                     if {
                         let __needle = ((neighbor).x, (neighbor).y);
-                        let __container = &(self_).known;
+                        let __container = &known;
                         !__container.contains(&__needle)
                     } {
-                        __comprehension_result_352.push(((neighbor).x, (neighbor).y));
+                        __comprehension_result_363.push(((neighbor).x, (neighbor).y));
                     }
                 }
             }
         }
-        __comprehension_result_352
+        __comprehension_result_363
     });
-    Ok(())
+    Ok(self_)
 }
 
-// Python: openciv3/visibility.py:70
+// Python: openciv3/visibility.py:72
 pub(crate) fn unit_sight(
     world: &crate::openciv3::world::WorldMap,
     center: &crate::openciv3::world::Tile,
@@ -307,19 +308,19 @@ pub(crate) fn unit_sight(
     if radar {
         for mut radius in 0i64..(radar_radius).checked_add(1i64).ok_or("integer overflow")? {
             (visible).extend({
-                let mut __comprehension_result_354: Vec<(i64, i64)> = Vec::new();
-                let __comprehension_source_353 =
+                let mut __comprehension_result_365: Vec<(i64, i64)> = Vec::new();
+                let __comprehension_source_364 =
                     (crate::strategy::grid::ring(world, center, radius, true)?);
-                for tile in __comprehension_source_353.iter().cloned() {
-                    __comprehension_result_354.push(((tile).x, (tile).y));
+                for tile in __comprehension_source_364.into_iter() {
+                    __comprehension_result_365.push(((tile).x, (tile).y));
                 }
-                __comprehension_result_354
+                __comprehension_result_365
             });
         }
         return Ok(visible);
     }
     let mut unit_height: i64 = _height(center, terrains)?;
-    for mut for_target_80_4 in ({
+    for mut for_target_82_4 in ({
         static __CONSTANT_py__openciv3__visibility__DIRECTIONS: std::sync::OnceLock<
             Vec<(i64, i64)>,
         > = std::sync::OnceLock::new();
@@ -352,7 +353,7 @@ pub(crate) fn unit_sight(
     .map(|(__index, __value)| (__index as i64 + 0i64, __value))
     .collect::<Vec<_>>()
     {
-        let (mut inner_direction, (mut dx, mut dy)): (i64, (i64, i64)) = for_target_80_4;
+        let (mut inner_direction, (mut dx, mut dy)): (i64, (i64, i64)) = for_target_82_4;
         let mut inner: Option<crate::openciv3::world::Tile> =
             crate::openciv3::world::WorldMap__tile_at(
                 world,
@@ -368,11 +369,9 @@ pub(crate) fn unit_sight(
                 ((*(inner.clone()).as_ref().ok_or("expected a value")?).clone()).y,
             ));
         };
-        let mut inner_height: i64 = _height(
-            &((*(inner.clone()).as_ref().ok_or("expected a value")?).clone()),
-            terrains,
-        )?;
-        for mut for_target_86_8 in ({
+        let mut inner_height: i64 =
+            _height((&inner).as_ref().ok_or("expected a value")?, terrains)?;
+        for mut for_target_88_8 in ({
             static __CONSTANT_py__openciv3__visibility__DIRECTIONS: std::sync::OnceLock<
                 Vec<(i64, i64)>,
             > = std::sync::OnceLock::new();
@@ -405,7 +404,7 @@ pub(crate) fn unit_sight(
         .map(|(__index, __value)| (__index as i64 + 0i64, __value))
         .collect::<Vec<_>>()
         {
-            let (mut outer_direction, (mut ox, mut oy)): (i64, (i64, i64)) = for_target_86_8;
+            let (mut outer_direction, (mut ox, mut oy)): (i64, (i64, i64)) = for_target_88_8;
             if ((inner_direction != outer_direction) && {
                 let __compare_0 = rt::int_modulo(inner_direction, 2i64)?;
                 let __compare_1 = rt::int_modulo(outer_direction, 2i64)?;
@@ -431,10 +430,8 @@ pub(crate) fn unit_sight(
             if (outer).is_none() {
                 continue;
             }
-            let mut outer_height: i64 = _height(
-                &((*(outer.clone()).as_ref().ok_or("expected a value")?).clone()),
-                terrains,
-            )?;
+            let mut outer_height: i64 =
+                _height((&outer).as_ref().ok_or("expected a value")?, terrains)?;
             if ({
                 let __needle =
                     ((*(inner.clone()).as_ref().ok_or("expected a value")?).clone()).base_terrain;
@@ -465,7 +462,45 @@ pub(crate) fn unit_sight(
     Ok(visible)
 }
 
-// Python: openciv3/visibility.py:100
+// Python: openciv3/visibility.py:102
+pub(crate) fn empty_tile_knowledge() -> rt::Result<TileKnowledge> {
+    Ok(TileKnowledge {
+        known: {
+            let mut __result = std::collections::BTreeSet::new();
+            for __item in vec![].into_iter() {
+                __result.insert(__item);
+            }
+            __result
+        },
+        visible: {
+            let mut __result = std::collections::BTreeSet::new();
+            for __item in vec![].into_iter() {
+                __result.insert(__item);
+            }
+            __result
+        },
+        frontier: {
+            let mut __result = std::collections::BTreeSet::new();
+            for __item in vec![].into_iter() {
+                __result.insert(__item);
+            }
+            __result
+        },
+        known_overlays: [].into_iter().collect::<indexmap::IndexMap<_, _>>(),
+        known_ruins: {
+            let mut __result = std::collections::BTreeSet::new();
+            for __item in vec![].into_iter() {
+                __result.insert(__item);
+            }
+            __result
+        },
+        exploration_targets: [].into_iter().collect::<indexmap::IndexMap<_, _>>(),
+        fully_explored_oceans: false,
+        known_terrain: [].into_iter().collect::<indexmap::IndexMap<_, _>>(),
+    })
+}
+
+// Python: openciv3/visibility.py:106
 pub(crate) fn update_visibility(
     world: &crate::openciv3::world::WorldMap,
     cities: &[crate::openciv3::cities::City],
@@ -491,16 +526,16 @@ pub(crate) fn update_visibility(
         });
     }
     let mut cities_by_id: indexmap::IndexMap<i64, crate::openciv3::cities::City> = {
-        let mut __comprehension_result_356: indexmap::IndexMap<i64, crate::openciv3::cities::City> =
+        let mut __comprehension_result_367: indexmap::IndexMap<i64, crate::openciv3::cities::City> =
             indexmap::IndexMap::new();
-        let __comprehension_source_355 = (cities.to_vec());
-        for city in __comprehension_source_355.iter().cloned() {
+        let __comprehension_source_366 = (cities);
+        for city in __comprehension_source_366.iter() {
             {
-                let (__key, __value) = ((city).id, city.clone());
-                __comprehension_result_356.insert(__key, __value);
+                let (__key, __value) = ((city).id, (*city).clone());
+                __comprehension_result_367.insert(__key, __value);
             }
         }
-        __comprehension_result_356
+        __comprehension_result_367
     };
     let mut owners: Vec<i64> = (if (only_owner).is_none() {
         (knowledge).keys().cloned().collect::<Vec<_>>()
@@ -508,18 +543,18 @@ pub(crate) fn update_visibility(
         vec![(*((*only_owner).clone()).as_ref().ok_or("expected a value")?).clone()]
     });
     let mut visible: indexmap::IndexMap<i64, std::collections::BTreeSet<(i64, i64)>> = {
-        let mut __comprehension_result_358: indexmap::IndexMap<
+        let mut __comprehension_result_369: indexmap::IndexMap<
             i64,
             std::collections::BTreeSet<(i64, i64)>,
         > = indexmap::IndexMap::new();
-        let __comprehension_source_357 = (owners.clone());
-        for owner in __comprehension_source_357.iter().cloned() {
+        let __comprehension_source_368 = (owners.clone());
+        for owner in __comprehension_source_368.into_iter() {
             {
                 let (__key, __value) = (owner, std::collections::BTreeSet::new());
-                __comprehension_result_358.insert(__key, __value);
+                __comprehension_result_369.insert(__key, __value);
             }
         }
-        __comprehension_result_358
+        __comprehension_result_369
     };
     let mut occupied: indexmap::IndexMap<(i64, (i64, i64)), bool> =
         [].into_iter().collect::<indexmap::IndexMap<_, _>>();
@@ -562,24 +597,24 @@ pub(crate) fn update_visibility(
             occupied.insert(__key, __value);
         }
     }
-    for mut for_target_116_4 in (occupied.clone())
+    for mut for_target_122_4 in (occupied.clone())
         .iter()
         .map(|(__key, __value)| (__key.clone(), __value.clone()))
         .collect::<Vec<_>>()
     {
-        let ((mut owner, mut point), mut radar): ((i64, (i64, i64)), bool) = for_target_116_4;
+        let ((mut owner, mut point), mut radar): ((i64, (i64, i64)), bool) = for_target_122_4;
         let mut center: Option<crate::openciv3::world::Tile> = {
-            let __star_args_359: Vec<i64> = {
+            let __star_args_370: Vec<i64> = {
                 let __tuple_value = &(point.clone());
                 vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
             };
-            if !(2..=2).contains(&__star_args_359.len()) {
+            if !(2..=2).contains(&__star_args_370.len()) {
                 return Err("wrong function argument count".into());
             }
             crate::openciv3::world::WorldMap__tile_at(
                 world,
-                rt::at(&__star_args_359, 0 as i64)?,
-                rt::at(&__star_args_359, 1 as i64)?,
+                rt::at(&__star_args_370, 0 as i64)?,
+                rt::at(&__star_args_370, 1 as i64)?,
             )?
         };
         if (center).is_none() {
@@ -600,18 +635,18 @@ pub(crate) fn update_visibility(
         let mut sight: std::collections::BTreeSet<(i64, i64)> =
             (visible).get(&(owner)).ok_or("missing dict key")?.clone();
         (sight).extend({
-            let __call_360_0 = world;
-            let __call_360_1 = &((*(center).as_ref().ok_or("expected a value")?).clone());
-            let __call_360_2 = radar;
-            let __call_360_3 =
+            let __call_371_0 = world;
+            let __call_371_1 = (&center).as_ref().ok_or("expected a value")?;
+            let __call_371_2 = radar;
+            let __call_371_3 =
                 (*(radar_radius.clone()).as_ref().ok_or("expected a value")?).clone();
-            let __call_360_4 = &((rules).terrains.clone());
+            let __call_371_4 = &((rules).terrains.clone());
             unit_sight(
-                __call_360_0,
-                __call_360_1,
-                __call_360_2,
-                __call_360_3,
-                __call_360_4,
+                __call_371_0,
+                __call_371_1,
+                __call_371_2,
+                __call_371_3,
+                __call_371_4,
             )
         }?);
         {
@@ -620,28 +655,28 @@ pub(crate) fn update_visibility(
             visible.insert(__key, __value);
         }
     }
-    for mut for_target_123_4 in ((*ownership).clone())
+    for mut for_target_129_4 in ((*ownership).clone())
         .iter()
         .map(|(__key, __value)| (__key.clone(), __value.clone()))
         .collect::<Vec<_>>()
     {
-        let (mut point, mut city_id): ((i64, i64), i64) = for_target_123_4;
+        let (mut point, mut city_id): ((i64, i64), i64) = for_target_129_4;
         let mut owner: i64 = ((cities_by_id).get(&(city_id)).ok_or("missing dict key")?).owner;
         if ((only_owner).is_some() && (Some(owner) != (*only_owner).clone())) {
             continue;
         }
         let mut center: Option<crate::openciv3::world::Tile> = {
-            let __star_args_361: Vec<i64> = {
+            let __star_args_372: Vec<i64> = {
                 let __tuple_value = &(point.clone());
                 vec![__tuple_value.0.clone(), __tuple_value.1.clone()]
             };
-            if !(2..=2).contains(&__star_args_361.len()) {
+            if !(2..=2).contains(&__star_args_372.len()) {
                 return Err("wrong function argument count".into());
             }
             crate::openciv3::world::WorldMap__tile_at(
                 world,
-                rt::at(&__star_args_361, 0 as i64)?,
-                rt::at(&__star_args_361, 1 as i64)?,
+                rt::at(&__star_args_372, 0 as i64)?,
+                rt::at(&__star_args_372, 1 as i64)?,
             )?
         };
         if (center).is_none() {
@@ -670,15 +705,15 @@ pub(crate) fn update_visibility(
             !__container.contains_key(&__needle)
         } {
             (sight).extend({
-                let mut __comprehension_result_363: Vec<(i64, i64)> = Vec::new();
-                let __comprehension_source_362 = (crate::openciv3::world::WorldMap__neighbors(
+                let mut __comprehension_result_374: Vec<(i64, i64)> = Vec::new();
+                let __comprehension_source_373 = (crate::openciv3::world::WorldMap__neighbors(
                     world,
-                    &((*(center.clone()).as_ref().ok_or("expected a value")?).clone()),
+                    (&center).as_ref().ok_or("expected a value")?,
                 )?);
-                for neighbor in __comprehension_source_362.iter().cloned() {
-                    __comprehension_result_363.push(((neighbor).x, (neighbor).y));
+                for neighbor in __comprehension_source_373.into_iter() {
+                    __comprehension_result_374.push(((neighbor).x, (neighbor).y));
                 }
-                __comprehension_result_363
+                __comprehension_result_374
             });
         }
         {
@@ -735,17 +770,17 @@ pub(crate) fn update_visibility(
             .ok_or("missing dict key")?
             .clone();
         (sight).extend({
-            let __call_364_0 = world;
-            let __call_364_1 = tile;
-            let __call_364_2 = true;
-            let __call_364_3 = radius;
-            let __call_364_default_4 = &(vec![]);
+            let __call_375_0 = world;
+            let __call_375_1 = tile;
+            let __call_375_2 = true;
+            let __call_375_3 = radius;
+            let __call_375_default_4 = &(vec![]);
             unit_sight(
-                __call_364_0,
-                __call_364_1,
-                __call_364_2,
-                __call_364_3,
-                __call_364_default_4,
+                __call_375_0,
+                __call_375_1,
+                __call_375_2,
+                __call_375_3,
+                __call_375_default_4,
             )
         }?);
         {
@@ -754,19 +789,22 @@ pub(crate) fn update_visibility(
             visible.insert(__key, __value);
         }
     }
-    for mut for_target_149_4 in (visible)
+    for mut for_target_155_4 in (visible)
         .iter()
         .map(|(__key, __value)| (__key.clone(), __value.clone()))
         .collect::<Vec<_>>()
     {
         let (mut owner, mut sight): (i64, std::collections::BTreeSet<(i64, i64)>) =
-            for_target_149_4;
-        let mut refreshed: TileKnowledge =
-            (knowledge).get(&(owner)).ok_or("missing dict key")?.clone();
+            for_target_155_4;
+        let mut refreshed: TileKnowledge = {
+            let mut __replacement =
+                ((knowledge).get(&(owner)).ok_or("missing dict key")?.clone()).clone();
+            __replacement
+        };
         refreshed.visible = (sight.clone())
             .into_iter()
             .collect::<std::collections::BTreeSet<_>>();
-        TileKnowledge__reveal(refreshed.clone(), world, &sight)?;
+        refreshed = TileKnowledge__reveal(refreshed, world, &sight)?;
         {
             let __value = refreshed;
             let __key = owner;

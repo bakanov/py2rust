@@ -10,18 +10,21 @@ pub(crate) fn is_worker_prototype(
     kind: &crate::openciv3::unit_rules::UnitPrototype,
 ) -> rt::Result<bool> {
     if (&(kind).worker_jobs).is_some() {
-        return Ok(((kind).worker_jobs.clone()).is_some());
+        return Ok(
+            ((((*(&(kind).worker_jobs).as_ref().ok_or("expected a value")?).clone()).len() as i64)
+                > 0i64),
+        );
     }
     Ok(({
-        let __boolean_123705997689872 = {
-            let __boolean_123705997688912 = ((kind).strategies & 4096i64);
-            if (__boolean_123705997688912) != 0 {
-                __boolean_123705997688912
+        let __boolean_519 = {
+            let __boolean_518 = ((kind).strategies & 4096i64);
+            if (__boolean_518) != 0 {
+                __boolean_518
             } else {
                 ((kind).orders & 4294967296i64)
             }
         };
-        if (__boolean_123705997689872) != 0 {
+        if (__boolean_519) != 0 {
             ((kind).orders
                 & (({
                     static __CONSTANT_py__openciv3__worker_rules__ORDERS: std::sync::OnceLock<
@@ -61,7 +64,7 @@ pub(crate) fn is_worker_prototype(
                 .into_iter()
                 .sum::<i64>())
         } else {
-            __boolean_123705997689872
+            __boolean_519
         }
     }) != 0)
 }
@@ -158,19 +161,19 @@ pub(crate) fn improvement_yield(
         return Ok((improvements).irrigation.clone());
     }
     Ok({
-        let __find_source_510 = (terrain).extra_improvement_yields.clone();
-        let mut __find_result_510: crate::civ::economy::Yield = crate::civ::economy::Yield {
+        let __find_source_520 = &(terrain).extra_improvement_yields;
+        let mut __find_result_520: crate::civ::economy::Yield = crate::civ::economy::Yield {
             food: 0i64,
             shields: 0i64,
             commerce: 0i64,
         };
-        for (overlay, value) in __find_source_510.iter().cloned() {
-            if (overlay == flag) {
-                __find_result_510 = value.clone();
+        for (overlay, value) in __find_source_520.iter() {
+            if ((*overlay).clone() == flag) {
+                __find_result_520 = (*value).clone();
                 break;
             }
         }
-        __find_result_510
+        __find_result_520
     })
 }
 
@@ -210,10 +213,10 @@ pub(crate) fn worker_speed(
             )?,
     )?;
     if ({
-        let mut __comprehension_result_512: Vec<i64> = Vec::new();
-        let __comprehension_source_511 = ((player).known_technologies.clone());
-        for tech in __comprehension_source_511.iter().cloned() {
-            __comprehension_result_512.push(
+        let mut __comprehension_result_522: Vec<i64> = Vec::new();
+        let __comprehension_source_521 = (&(player).known_technologies);
+        for tech in __comprehension_source_521.iter().copied() {
+            __comprehension_result_522.push(
                 (({
                     let __source = &(&(&(game).scenario).rules).technologies;
                     let __key = tech;
@@ -223,7 +226,7 @@ pub(crate) fn worker_speed(
                     & 262144i64),
             );
         }
-        __comprehension_result_512
+        __comprehension_result_522
     })
     .into_iter()
     .any(|__value| __value != 0)
@@ -260,20 +263,20 @@ pub(crate) fn irrigation_access(
         None => crate::openciv3::hydrology::Hydrology__from_world(&(game).world)?,
     });
     if crate::openciv3::hydrology::Hydrology__fresh_access(
-        &((*(hydro.clone()).as_ref().ok_or("expected a value")?).clone()),
+        (&hydro).as_ref().ok_or("expected a value")?,
         &(game).world,
         tile,
     )? {
         return Ok(true);
     }
     let mut cities: std::collections::BTreeSet<(i64, i64)> = {
-        let mut __comprehension_result_514: std::collections::BTreeSet<(i64, i64)> =
+        let mut __comprehension_result_524: std::collections::BTreeSet<(i64, i64)> =
             std::collections::BTreeSet::new();
-        let __comprehension_source_513 = ((game).cities.clone());
-        for city in __comprehension_source_513.iter().cloned() {
-            __comprehension_result_514.insert(((city).x, (city).y));
+        let __comprehension_source_523 = (&(game).cities);
+        for city in __comprehension_source_523.iter() {
+            __comprehension_result_524.insert(((city).x, (city).y));
         }
-        __comprehension_result_514
+        __comprehension_result_524
     };
     for mut neighbor in crate::openciv3::world::WorldMap__neighbors(&(game).world, tile)? {
         if (((neighbor).overlays & 8i64) != 0i64) {
@@ -284,17 +287,17 @@ pub(crate) fn irrigation_access(
             let __container = &cities;
             __container.contains(&__needle)
         } && (crate::openciv3::hydrology::Hydrology__fresh_access(
-            &((*(hydro.clone()).as_ref().ok_or("expected a value")?).clone()),
+            (&hydro).as_ref().ok_or("expected a value")?,
             &(game).world,
             &neighbor,
         )? || ({
-            let mut __comprehension_result_516: Vec<i64> = Vec::new();
-            let __comprehension_source_515 =
+            let mut __comprehension_result_526: Vec<i64> = Vec::new();
+            let __comprehension_source_525 =
                 (crate::openciv3::world::WorldMap__neighbors(&(game).world, &neighbor)?);
-            for other in __comprehension_source_515.iter().cloned() {
-                __comprehension_result_516.push(((other).overlays & 8i64));
+            for other in __comprehension_source_525.into_iter() {
+                __comprehension_result_526.push(((other).overlays & 8i64));
             }
-            __comprehension_result_516
+            __comprehension_result_526
         })
         .into_iter()
         .any(|__value| __value != 0)))
@@ -352,19 +355,19 @@ pub(crate) fn meets_job_requirements(
         )?,
     });
     Ok(({
-        let mut __comprehension_result_518: Vec<bool> = Vec::new();
-        let __comprehension_source_517 = ((job).required_resources.clone());
-        for resource in __comprehension_source_517.iter().cloned() {
-            __comprehension_result_518.push(
+        let mut __comprehension_result_528: Vec<bool> = Vec::new();
+        let __comprehension_source_527 = ((job).required_resources.clone());
+        for resource in __comprehension_source_527.into_iter() {
+            __comprehension_result_528.push(
                 crate::openciv3::trade_network::TradeNetwork__has_trade_access(
-                    &((*(network.clone()).as_ref().ok_or("expected a value")?).clone()),
+                    (&network).as_ref().ok_or("expected a value")?,
                     &(((tile).x, (tile).y)),
                     owner,
                     resource,
                 )?,
             );
         }
-        __comprehension_result_518
+        __comprehension_result_528
     })
     .into_iter()
     .all(|__value| __value))
@@ -460,19 +463,19 @@ pub(crate) fn can_work(
         return Ok(false);
     }
     tile = {
-        let __boolean_123705998232464 = tile;
-        if (__boolean_123705998232464).is_some() {
-            __boolean_123705998232464
+        let __boolean_529 = tile;
+        if (__boolean_529).is_some() {
+            __boolean_529
         } else {
             crate::openciv3::world::WorldMap__tile_at(&(game).world, (unit).x, (unit).y)?
         }
     };
     if ((tile).is_none()
         || ({
-            let mut __comprehension_result_520: Vec<bool> = Vec::new();
-            let __comprehension_source_519 = ((game).cities.clone());
-            for city in __comprehension_source_519.iter().cloned() {
-                __comprehension_result_520.push(
+            let mut __comprehension_result_531: Vec<bool> = Vec::new();
+            let __comprehension_source_530 = (&(game).cities);
+            for city in __comprehension_source_530.iter() {
+                __comprehension_result_531.push(
                     (((city).x, (city).y)
                         == (
                             ((*(tile.clone()).as_ref().ok_or("expected a value")?).clone()).x,
@@ -480,7 +483,7 @@ pub(crate) fn can_work(
                         )),
                 );
             }
-            __comprehension_result_520
+            __comprehension_result_531
         })
         .into_iter()
         .any(|__value| __value))
@@ -490,7 +493,7 @@ pub(crate) fn can_work(
     if !(meets_job_requirements(
         game,
         (unit).owner,
-        &((*(tile.clone()).as_ref().ok_or("expected a value")?).clone()),
+        (&tile).as_ref().ok_or("expected a value")?,
         &job,
         (*network).clone(),
     )?) {
@@ -562,7 +565,7 @@ pub(crate) fn can_work(
             && (((improvement_yield(&terrain, improvement)?).food <= 0i64)
                 || !(irrigation_access(
                     game,
-                    &((*(tile.clone()).as_ref().ok_or("expected a value")?).clone()),
+                    (&tile).as_ref().ok_or("expected a value")?,
                     (*hydro).clone(),
                 )?)))
         {
@@ -638,15 +641,15 @@ pub(crate) fn can_work(
                         < 0i64))
                     && ((claim).is_none()
                         || ({
-                            let mut __comprehension_result_522: Vec<bool> = Vec::new();
-                            let __comprehension_source_521 = ((game).cities.clone());
-                            for city in __comprehension_source_521.iter().cloned() {
-                                __comprehension_result_522.push(
+                            let mut __comprehension_result_533: Vec<bool> = Vec::new();
+                            let __comprehension_source_532 = (&(game).cities);
+                            for city in __comprehension_source_532.iter() {
+                                __comprehension_result_533.push(
                                     ((Some((city).id) == claim.clone())
                                         && ((city).owner == (unit).owner)),
                                 );
                             }
-                            __comprehension_result_522
+                            __comprehension_result_533
                         })
                         .into_iter()
                         .any(|__value| __value))))));
