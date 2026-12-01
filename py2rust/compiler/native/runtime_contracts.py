@@ -1565,6 +1565,19 @@ def runtime_contract(name: str) -> RuntimeContract:
             True,
             False,
         )
+    if name == 'read_text_encoding_errors':
+        return RuntimeContract(
+            'read_text_encoding_errors',
+            'str',
+            [
+                'str',
+                'str',
+                'str',
+            ],
+            [True, True, True],
+            True,
+            False,
+        )
     if name == 'regex_capture':
         return RuntimeContract(
             'regex_capture',

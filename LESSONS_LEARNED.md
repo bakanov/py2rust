@@ -526,3 +526,77 @@ milestone, not evidence of exact late-campaign Python parity.
   The barbarian fortify divergence was instead ordinary value loss: `fortify_unit`
   and `wake_unit` need state-returning variants whose result replaces the unit.
   Native barbarians now fortify correctly, but full ten-turn parity remains open.
+
+- Original Civ III art needs format-correct decoding, not placeholder substitutions. PCX byte 2 is
+  the RLE encoding marker and byte 3 is bits per pixel; dimensions come from the bounding rectangle,
+  and rows must be decoded using the header stride before removing padding. FLC frames must retain
+  their full dimensions and original-canvas anchor offsets rather than being cropped to icon size.
+  Palette clothing belongs in a separate modulated layer, with Civ III shadow and transparency indices
+  preserved. Map rendering should consume `Tile.texture_file` and `Tile.texture_index`, then include
+  the same neighboring terrain coverage as the Python renderer. Resolve asset paths case-insensitively
+  on Linux. Verify the normal title-screen-to-game path with a fresh screenshot: `cargo test` alone may
+  not refresh the GDExtension shared library used by the game, and a smoke flag does not necessarily
+  imply that a screenshot was written.
+
+- For renderer parity, share the Python draw planners instead of porting each algorithm to Rust. A
+  fixed-width display list can carry ordered texture/atlas rectangles, FLC art and direction, city
+  labels, tint indices, and primitive rectangles through the native API. The Godot integration then
+  only decodes assets and executes commands. Native value semantics make captured or helper-argument
+  mutations easy to lose: return updated dictionaries/lists and avoid loop-local shadowing of an
+  accumulated string table. Civ III's terrain hash needs modulo-32-bit multiplication; 16-bit limbs
+  preserve the exact hash without triggering checked-i64 overflow. Missing dynamic-JSON fields become
+  JSON null rather than Rust `None`, so texture fallbacks should test the value's actual type. Match
+  the media catalog's root fallback for palettes and use Godot viewport captures from identical game
+  states—not external desktop screenshots or unrelated random starts—to assess visual parity.
+
+- Interface parity needs the original scene behavior as well as original images. The C# diplomacy code
+  uses the advisor atlas with a 115×115 crop scaled by 1.7, while city controls belong along the bottom
+  of the city background. A `Window`/`ConfirmationDialog` can force direct `TextureRect` children to
+  full size; a fixed `Control` frame marked `top_level` preserves the intended leader crop and position.
+  Godot resource paths are case-sensitive on Linux, and new PNG resources may need a headless import.
+  Keep a leader-specific catalog filename instead of adding another default `PediaIcons.txt`: adding a
+  default catalog changes unit-art precedence and can break existing overrides. Verify city production,
+  science contrast, advisor backgrounds, leader dialogs, and option selection through real saved-game
+  screens rather than only checking that files decode.
+
+- Build the city screen from one typed snapshot instead of reimplementing economy formulas in GDScript. Include
+  residents, worked tiles, buildings, connected resources, garrison, culture, and yield breakdowns, and reuse the
+  existing production/citizen commands for edits. The map display list can carry yellow worked-tile diamonds using
+  the same camera geometry as the world renderer. Godot's JSON parser turns numbers into floats, so format integral
+  values explicitly; exported Rust `f32` methods also require float literals from GDScript. Place the map in a clipped
+  `Control` frame at the background's map rectangle, hide the legacy controls after copying their options, and verify
+  real production, citizen, double-click, and drag flows. Avoid redundant `int()` conversions for `IntEnum`, optional
+  tuple unpacking, and `list(optional_tuple)` in transpiled snapshot code; direct enum/tuple JSON values already retain
+  the intended representation.
+
+- Unit selection must retain both the selected ID and controller-local queue state. Reuse `HumanUnits.select_tile`,
+  `next_unit`, `wait`, and `after_order`, but put their actual mutations in state-returning variants: a wrapper that
+  merely calls a mutating method still loses that mutation when generated Rust clones the receiver. Return the updated
+  controller from the method containing the assignments, then replace `ConsoleSession._units`. Synchronize the map's
+  selected ID during every render refresh instead of treating a click as the only selection source. The native HUD
+  should read the same snapshot after commands, expose stack count/HP/moves/current orders, disable impossible orders,
+  and use real Next/Wait/Center methods. Verify with an actual two-unit tile: repeated clicks should alternate Worker
+  and Archer, and movement should advance or clear selection according to `after_order`.
+
+- Match the original production-menu interaction, not merely its data. The current-production button belongs at
+  `(906,515)` and its menu opens upward at the right side of the map. Reuse `HumanCities.options` and
+  `production_labels` so each row has an icon and a rules-derived turn estimate; selecting a row should apply that
+  exact option and rebuild the city screen. Use full FLC frames for the large unit preview rather than stretching
+  `units_32.pcx`, while compact 32-pixel icons are appropriate for menu rows. Expose those frames through the shared
+  `SpriteAtlas`, retaining base and civilization-tinted clothing layers. Verify both a unit and a building selection,
+  and inspect the final menu to confirm that icons and turn estimates are actually visible.
+
+- Optional values must remain optional during JSON coercion. The compiler's general optional-projection path used to
+  unwrap `int | None` before serialization, so Wealth failed because its production cost and turns are null. Handle
+  optional-to-JSON conversion before mandatory projection and verify real `null` output for both fields; the same fix
+  covers stalled food growth and other nullable snapshots. Production rows should respond on the initial mouse press,
+  and their `pressed` signals should be exercised rather than only calling the selection helper. Disable Hurry for
+  Wealth and describe it as converting production to gold instead of showing a completion estimate. City double-click
+  hit testing should cover the visible 166×95 sprite and label, not only the exact isometric tile diamond; verify an
+  off-center click on the sprite as well as the tile center.
+
+- Port the city yield-row layout from C# rather than using one left-aligned icon loop. Corrupt shields and consumed
+  food start on the left; useful shields and surplus food start on the right. Divide the remaining width by total
+  icons, cap steps at icon width, and reserve the same 100-pixel separator when the left group is nonempty. Disable
+  PCX unit-shadow handling for the city background: palette indices 240–255 otherwise turn the blue production bar
+  into black speckles. Verify both icon placement and the cleaned background in an actual city screenshot.

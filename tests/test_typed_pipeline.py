@@ -415,6 +415,19 @@ if __name__ == "__main__":
         compile_typed({"main": (tmp_path / "main.py", source)})
 
 
+def test_optional_scalars_serialize_as_nullable_json(tmp_path: Path) -> None:
+    source = """import json
+
+def describe(value: int | None) -> str:
+    return json.dumps({"value": value})
+if __name__ == "__main__":
+    print(describe(None))
+"""
+    code = compile_typed({"main": (tmp_path / "main.py", source)})
+    assert "rt::to_json" in code
+    assert "expected a value" not in code
+
+
 def test_json_coercion_rejects_resource_handles(tmp_path: Path) -> None:
     import pytest
 
@@ -771,6 +784,7 @@ if __name__ == "__main__":
     text.write_text("hello")
     print(text.read_text())
     print(text.read_text(encoding="utf-8-sig"))
+    print(text.read_text(encoding="utf-8", errors="replace"))
     print(text.exists())
     print(text.suffix)
     print(text.name)
@@ -785,7 +799,7 @@ if __name__ == "__main__":
 """
     result = run(tmp_path, source, "rust")
     assert result.returncode == 0, result.stderr
-    assert result.stdout == "hello\nhello\nTrue\n.txt\ntyped-path.txt\n.txt\nbytes\nTrue\nTrue\nTrue\n4\n"
+    assert result.stdout == "hello\nhello\nhello\nTrue\n.txt\ntyped-path.txt\n.txt\nbytes\nTrue\nTrue\nTrue\n4\n"
 
 
 def test_shlex_split_matches_python_quoting(tmp_path: Path, monkeypatch) -> None:

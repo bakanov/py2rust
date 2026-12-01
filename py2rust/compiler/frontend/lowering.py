@@ -1475,17 +1475,22 @@ class Lowering:
                 and node.callee.name == "read_text"
                 and any(name is not None for name in node.arg_names)
             ):
-                if len(node.args) != 1 or node.arg_names[0] != "encoding":
-                    self.reject(node, "read_text supports only the encoding keyword")
+                if (
+                    len(node.args) not in (1, 2)
+                    or node.arg_names[0] != "encoding"
+                    or (len(node.args) == 2 and node.arg_names[1] != "errors")
+                ):
+                    self.reject(node, "read_text keywords must be encoding followed by errors")
                 receiver = self.expression(node.callee.expr)
                 if receiver.type.name != "builtins.str":
                     self.reject(node, "encoded read_text requires a path")
+                arguments = tuple(self.expression(argument) for argument in node.args)
                 return ir.Expression(
                     "runtime_call",
                     typ,
                     source,
-                    (receiver, self.expression(node.args[0])),
-                    "read_text_encoding",
+                    (receiver, *arguments),
+                    "read_text_encoding" if len(arguments) == 1 else "read_text_encoding_errors",
                 )
             if (
                 isinstance(node.callee, n.MemberExpr)

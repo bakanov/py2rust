@@ -175,6 +175,7 @@ LIBRARY = {
     "log": ("None", ("int", "str"), True),
     "read_text": ("str", ("str",), True),
     "read_text_encoding": ("str", ("str", "str"), True),
+    "read_text_encoding_errors": ("str", ("str", "str", "str"), True),
     "write_text": ("None", ("str", "str"), True),
     "read_bytes": ("bytes", ("str",), True),
     "write_bytes": ("None", ("str", "bytes"), True),

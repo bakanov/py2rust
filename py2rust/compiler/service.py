@@ -381,6 +381,8 @@ class ServiceCompiler:
             return Expr(f"Some({value.code})", expected)
         if expression.type.name == "optional" and expected.name == "bool":
             return Expr(f"({expression.code}).is_some()", expected)
+        if expression.type.name == "optional" and expected.name == "Json":
+            return Expr(f"rt::to_json(&({expression.code}))?", expected)
         if expression.type.name == "optional" and expected.name != "optional":
             inner = expression.type.args[0]
             if expected.name in self.records and inner.name in self.records and expected.name != inner.name:
