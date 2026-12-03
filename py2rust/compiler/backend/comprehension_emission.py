@@ -38,6 +38,8 @@ def bind_target(compiler: ServiceCompiler, target: str, item_type: Type, node: a
 
 def emit_comprehension(compiler: ServiceCompiler, node: ast.Call, expected: Type | None) -> Expr:
     targets, value_node, sources, conditions, result_kind = node.py2rust_comprehension
+    if expected is not None and expected.name == "optional":
+        expected = expected.args[0]
     if expected is not None and expected.name == "Json":
         expected = Type("list", (Type("Json"),))
     expected_item = (

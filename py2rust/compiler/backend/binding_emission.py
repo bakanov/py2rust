@@ -12,6 +12,7 @@ from ..optimization import (
 from ..rules.assignment import (
     render_delete,
     render_index_assignment,
+    render_list_slice_delete,
     render_string_append,
 )
 from ..rust_text import quote
@@ -31,20 +32,8 @@ def emit_delete(compiler: ServiceCompiler, node: ast.Delete) -> str:
             if target.slice.step is not None:
                 compiler.error("slice deletion does not support a step", node)
             start = compiler.expr(target.slice.lower, Type("int")).code if target.slice.lower else "0i64"
-            stop = compiler.expr(target.slice.upper, Type("int")).code if target.slice.upper else f"{name}.len() as i64"
-
-            def clamp(value: str) -> str:
-                return (
-                    f"({{ let mut __value = {value}; if __value < 0 "
-                    f"{{ __value = ({name}.len() as i64 + __value).max(0); }} "
-                    f"(__value as usize).min({name}.len()) }})"
-                )
-
-            return (
-                "{ let __start = " + clamp(start) + "; "
-                "let __stop = " + clamp(stop) + "; "
-                f"{name}.drain(__start..__stop); }}"
-            )
+            stop = compiler.expr(target.slice.upper, Type("int")).code if target.slice.upper else "i64::MAX"
+            return render_list_slice_delete(name, start, stop)
         if typ and typ.name == "list" and not isinstance(target.slice, ast.Slice):
             key = compiler.expr(target.slice, Type("int"))
             return f"{name}.remove(rt::index({name}.len(), {key.code})?);"
@@ -56,26 +45,22 @@ def emit_delete(compiler: ServiceCompiler, node: ast.Delete) -> str:
             return render_delete(typ.name, name, key.code)
     if isinstance(target, ast.Subscript) and isinstance(target.value, ast.Attribute):
         owner = compiler.expr(target.value)
+        receiver = target.value.value
+        place = owner.code
+        if isinstance(receiver, ast.Name) and compiler.locals.get(receiver.id, Type("None")).name in compiler.records:
+            place = f"{receiver.id}.{target.value.attr}"
         if owner.type.name == "list" and isinstance(target.slice, ast.Slice):
             if target.slice.step is not None:
                 compiler.error("slice deletion does not support a step", node)
             start = compiler.expr(target.slice.lower, Type("int")).code if target.slice.lower else "0i64"
-            stop = (
-                compiler.expr(target.slice.upper, Type("int")).code
-                if target.slice.upper
-                else f"({owner.code}).len() as i64"
-            )
-            return (
-                f"{{ let __start = rt::clamp_index(({owner.code}).len(), {start}); "
-                f"let __stop = rt::clamp_index(({owner.code}).len(), {stop}); "
-                f"({owner.code}).drain(__start..__stop); }}"
-            )
+            stop = compiler.expr(target.slice.upper, Type("int")).code if target.slice.upper else "i64::MAX"
+            return render_list_slice_delete(place, start, stop)
         if owner.type.name == "list" and not isinstance(target.slice, ast.Slice):
             key = compiler.expr(target.slice, Type("int"))
-            return f"({owner.code}).remove(rt::index(({owner.code}).len(), {key.code})?);"
+            return f"({place}).remove(rt::index(({place}).len(), {key.code})?);"
         if owner.type.name in {"dict", "Json"}:
             key = compiler.expr(target.slice, Type("str") if owner.type.name == "Json" else owner.type.args[0])
-            return render_delete(owner.type.name, owner.code, key.code)
+            return render_delete(owner.type.name, place, key.code)
     compiler.error(f"del supports a named dictionary, JSON object or bytearray and one key: {ast.unparse(node)}", node)
 
 
@@ -233,9 +218,26 @@ def emit_assignment(compiler: ServiceCompiler, node: ast.Assign) -> str:
         value = compiler.expr(node.value, typ)
         if all(name in before for name in names):
             return f"{ast.unparse(target)} = {value.code};"
-        if reassignment and all(isinstance(item, ast.Name) for item in target.elts):
-            bindings = ", ".join(("_" if item.id == "_" else "mut " + item.id) for item in target.elts)
-            return f"let ({bindings},): {typ.rust()} = {value.code};"
+        if reassignment:
+            compiler.call_counter += 1
+            assignment = compiler.call_counter
+            statements = []
+            bound = before.copy()
+
+            def mixed_pattern(pattern: ast.expr) -> str:
+                if isinstance(pattern, ast.Tuple):
+                    return "(" + ", ".join(mixed_pattern(item) for item in pattern.elts) + ",)"
+                assert isinstance(pattern, ast.Name)
+                if pattern.id == "_":
+                    return "_"
+                temporary = f"__unpack_{assignment}_{len(statements)}"
+                declaration = "" if pattern.id in bound else "let mut "
+                statements.append(f"{declaration}{pattern.id} = {temporary};")
+                bound.add(pattern.id)
+                return temporary
+
+            bindings = mixed_pattern(target)
+            return f"let {bindings}: {typ.rust()} = {value.code}; " + " ".join(statements)
 
         def mutable_pattern(pattern: ast.expr) -> str:
             if isinstance(pattern, ast.Name):

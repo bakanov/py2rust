@@ -129,6 +129,8 @@ def analyze_function(function: ir.Function) -> FunctionEffects:
         nonlocal effect
         if value.operation in {"binary", "unary", "index", "slice"}:
             effect = effect.join(Effects(may_fail=True))
+        if value.operation == "cached_mapping":
+            effect = effect.join(Effects(may_fail=True, global_state=True))
         if value.operation in CALLS:
             calls.append(value)
         for operand in value.operands:

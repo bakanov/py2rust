@@ -259,10 +259,25 @@ def emit_call(compiler: ServiceCompiler, node: ast.Call, expected: Type | None =
             else:
                 checks = " && ".join(f"rt::json_kind(&({value.code})) != {quote(kind)}" for kind in kinds)
             return Expr(checks, Type("bool"))
-        if value.type.name == "union":
-            source = f"&({value.code})"
-            checks = " || ".join(f"({source}).is::<{symbol_name(*name.rsplit('.', 1))}>()" for name in class_names)
-            return Expr(checks, Type("bool"))
+        union = value.type.args[0] if value.type.name == "optional" else value.type
+        if union.name == "union":
+            from .union_emission import nullable
+
+            stored = compiler.local_read(node.args[0]) or value
+            checks = (
+                " || ".join(
+                    f"__value.is::<{symbol_name(*name.rsplit('.', 1))}>()"
+                    for name in class_names
+                    if name != "builtins.NoneType"
+                )
+                or "false"
+            )
+            if value.type.name == "optional" or nullable(union):
+                none_matches = "builtins.NoneType" in class_names
+                checks = f"({stored.code}).as_ref().map_or({str(none_matches).lower()}, |__value| {checks})"
+            else:
+                checks = f"{{ let __value = &({stored.code}); {checks} }}"
+            return Expr(checks if operation in {"is", "in"} else f"!({checks})", Type("bool"))
         matches = any(value.type.name == name or value.type.name == name.rsplit(".", 1)[-1] for name in class_names)
         return Expr(str(matches).lower(), Type("bool"))
     if name == "__set_union":
@@ -657,10 +672,8 @@ def emit_call(compiler: ServiceCompiler, node: ast.Call, expected: Type | None =
         ):
             key_type, item_type = value.type.args[0].args
             result = Type("dict", (key_type, item_type))
-            return Expr(
-                f"({value.code}).into_iter().map(|__pair| (__pair.0, __pair.1))" f".collect::<{result.rust()}>()",
-                result,
-            )
+            iterator = "iter().cloned()" if value.borrowed else "into_iter()"
+            return Expr(f"({value.code}).{iterator}.collect::<{result.rust()}>()", result)
         compiler.error(
             f"dict(value) requires another dictionary or key/value pairs, got {value.type} at "
             f"{getattr(node, 'source_path', '<unknown>')}:{node.lineno}",
@@ -696,6 +709,8 @@ def emit_call(compiler: ServiceCompiler, node: ast.Call, expected: Type | None =
         return emit_length(compiler, node)
     if name == "bool" and len(node.args) == 1:
         value = compiler.expr(node.args[0])
+        if value.type.name == "optional":
+            return compiler.convert(value, Type("bool"), node.args[0])
         expressions = {
             "bool": value.code,
             "int": f"({value.code}) != 0",
@@ -707,7 +722,6 @@ def emit_call(compiler: ServiceCompiler, node: ast.Call, expected: Type | None =
             "set": f"!({value.code}).is_empty()",
             "dict": f"!({value.code}).is_empty()",
             "tuple_var": f"!({value.code}).is_empty()",
-            "optional": f"({value.code}).is_some()",
         }
         if value.type.name not in expressions:
             compiler.error(f"bool conversion does not support {value.type}", node)

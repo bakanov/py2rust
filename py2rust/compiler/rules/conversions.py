@@ -18,6 +18,8 @@ def select_conversion(target: str, source: str) -> ConversionRule:
             return ConversionRule("str.float", "runtime_value", "float_to_string", "str", True)
         if source == "str" or source == "int" or source == "Exception":
             return ConversionRule("str." + source, "display", "to_string", "str", False)
+    if target == "int" and source == "int":
+        return ConversionRule("int.identity", "identity", "", "int", False)
     if target == "int" and source == "str":
         return ConversionRule("int.decimal", "runtime_reference", "int_from_decimal", "int", True)
     if target == "float":

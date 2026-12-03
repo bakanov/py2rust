@@ -463,6 +463,29 @@ def test_typed_project_discovers_namespace_packages(tmp_path: Path) -> None:
     assert not (package / "__init__.py").exists()
 
 
+def test_decimal_f_string_sign_and_padding(tmp_path: Path, monkeypatch) -> None:
+    from py2rust.compiler.service import ServiceCompiler
+
+    from .test_services import parity
+
+    monkeypatch.setattr(
+        ServiceCompiler, "compile", lambda self, source: compile_typed({"main": (tmp_path / "main.py", source)})
+    )
+    parity(
+        tmp_path,
+        """
+def display(value: int) -> None:
+    print(f"|{value:+d}|{value:+6d}|{value:+06d}|{value: d}|{value: 06d}|{value:-06d}|{value:04d}|")
+
+if __name__ == "__main__":
+    display(0)
+    display(7)
+    display(-7)
+    display(-9223372036854775807 - 1)
+""",
+    )
+
+
 def test_typed_record_methods_and_properties_run(tmp_path: Path, monkeypatch) -> None:
     from py2rust.compiler.service import ServiceCompiler
 
@@ -850,12 +873,13 @@ if __name__ == "__main__":
     print(int.from_bytes(b"\\x00\\x80", "little", signed=True))
     print(int.from_bytes(b"\\xff", "big", signed=False))
     print(b"\\x80".decode("cp1252", errors="replace"))
+    print(b"\\xc0\\xff\\xa8\\x98".decode("cp1251", errors="replace"))
     print(b"a\\xffb".decode("utf-8", errors="replace"))
     print(struct.unpack("<f", struct.pack("<f", 1.0))[0])
 """
     result = run(tmp_path, source, "rust")
     assert result.returncode == 0, result.stderr
-    assert result.stdout == "-1\n-32768\n-32768\n255\n€\na�b\n1.0\n"
+    assert result.stdout == "-1\n-32768\n-32768\n255\n€\nАяЁ�\na�b\n1.0\n"
 
 
 def test_counter_construction_counts_typed_items(tmp_path: Path, monkeypatch) -> None:
@@ -900,6 +924,42 @@ if __name__ == "__main__":
     result = run(tmp_path, source, "rust")
     assert result.returncode == 0, result.stderr
     assert result.stdout == "2\n4\n0\n0\n2\n2\n1\n1\n3\n2\n2\n3\n1\n"
+
+
+def test_delete_updates_record_collections(tmp_path: Path, monkeypatch) -> None:
+    from py2rust.compiler.service import ServiceCompiler
+
+    from .test_services import run
+
+    monkeypatch.setattr(
+        ServiceCompiler, "compile", lambda self, source: compile_typed({"main": (tmp_path / "main.py", source)})
+    )
+    source = """from dataclasses import dataclass
+
+@dataclass
+class Roster:
+    members: list[int]
+    lookup: dict[str, int]
+
+def main() -> None:
+    roster = Roster([8, 3, 13, 5], {"present": 1, "gone": 2})
+    del roster.members[3:1]
+    print(len(roster.members))
+    del roster.members[-2:]
+    del roster.members[0]
+    del roster.lookup["gone"]
+    print(roster.members[0])
+    print("gone" in roster.lookup)
+    ordinary = [4, 5]
+    del ordinary[1:0]
+    print(len(ordinary))
+
+if __name__ == "__main__":
+    main()
+"""
+    result = run(tmp_path, source, "rust")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "4\n3\nFalse\n2\n"
 
 
 def test_typed_callable_parameters_run(tmp_path: Path, monkeypatch) -> None:
@@ -1055,6 +1115,7 @@ class CitizenMood(IntEnum):
 class UnitOrder(IntFlag):
     MOVE = 1 << 0
     BOMB = 1 << 1
+    SPECIAL = 1 << 63
 
 def selected(orders: UnitOrder) -> str:
     if orders & UnitOrder.BOMB:
@@ -1072,6 +1133,11 @@ def present(value: EntryIntent | None) -> bool:
 if __name__ == "__main__":
     print(selected(UnitOrder.MOVE))
     print(selected(UnitOrder.BOMB))
+    flags = UnitOrder.SPECIAL | UnitOrder.MOVE
+    print(bool(flags & UnitOrder.SPECIAL))
+    print(bool(flags & UnitOrder.BOMB))
+    print(selected(flags))
+    print(UnitOrder.SPECIAL.name)
     print(mood(CitizenMood.HAPPY))
     print(mood(CitizenMood.CONTENT))
     print(mood(CitizenMood.UNHAPPY))
@@ -1091,7 +1157,7 @@ if __name__ == "__main__":
     assert result.returncode == 0, result.stderr
     assert (
         result.stdout
-        == "move\nbomb\nhappy\ncontent\ncontent\ncontent\nhappy\nTrue\nTrue\nTrue\nMOVE\nUNHAPPY\nTrue\nFalse\nTrue\nTrue\n"
+        == "move\nbomb\nTrue\nFalse\nmove\nSPECIAL\nhappy\ncontent\ncontent\ncontent\nhappy\nTrue\nTrue\nTrue\nMOVE\nUNHAPPY\nTrue\nFalse\nTrue\nTrue\n"
     )
 
 
@@ -1117,6 +1183,10 @@ def optional_length(values: list[int] | None) -> int:
 def optional_number(value: int | None) -> int:
     return 1 if value else 0
 
+def explicit_truth(values: tuple[int, ...] | None, count: int | None) -> None:
+    print(bool(values))
+    print(bool(count))
+
 if __name__ == "__main__":
     print(select([], 0))
     print(select([1], 1))
@@ -1128,10 +1198,13 @@ if __name__ == "__main__":
     print(optional_number(None))
     print(optional_number(0))
     print(optional_number(2))
+    explicit_truth(None, None)
+    explicit_truth((), 0)
+    explicit_truth((0,), 2)
 """
     result = run(tmp_path, source, "rust")
     assert result.returncode == 0, result.stderr
-    assert result.stdout == "zero\nnonempty\n0\n0\n1\n0\n0\n1\n"
+    assert result.stdout == "zero\nnonempty\n0\n0\n1\n0\n0\n1\nFalse\nFalse\nFalse\nFalse\nTrue\nTrue\n"
 
 
 def test_optional_values_and_narrowed_record_fields_run(tmp_path: Path, monkeypatch) -> None:

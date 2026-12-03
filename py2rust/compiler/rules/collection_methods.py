@@ -38,6 +38,8 @@ def select_collection_method(receiver: str, method: str, arity: int, named: bool
             return CollectionMethodRule("list.extend", "extend", "", "receiver", "", "None")
         if method == "append" and arity == 1:
             return CollectionMethodRule("list.append", "add", "push", "item", "", "None")
+    if receiver == "dict" and method == "update" and arity == 1:
+        return CollectionMethodRule("dict.update", "extend", "", "receiver", "", "None")
     if receiver == "set" and method == "add" and arity == 1:
         return CollectionMethodRule("set.add", "add", "insert", "item", "", "None")
     if receiver == "bytearray":

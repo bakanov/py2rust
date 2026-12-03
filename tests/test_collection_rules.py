@@ -43,6 +43,15 @@ def check() -> None:
     groups.setdefault(1, []).append(2)
     groups.setdefault(1, []).extend([3, 4])
     assert groups == {1: [2, 3, 4]}
+    borders: dict[int, set[tuple[int, int]]] = {}
+    borders.setdefault(1, {(2, 4)}).add((3, 5))
+    borders.setdefault(1, {(9, 9)}).add((2, 4))
+    borders.setdefault(2, set()).add((6, 8))
+    assert borders == {1: {(2, 4), (3, 5)}, 2: {(6, 8)}}
+    sizes: dict[int, set[int]] = {}
+    sizes.setdefault(1, set()).add(len(sizes))
+    sizes.setdefault(2, set()).add(len(sizes))
+    assert sizes == {1: {1}, 2: {2}}
     assert LOOKUP["values"][1] == 2
     assert tuple(original) == (1, 2, 3)
     print("collections passed")

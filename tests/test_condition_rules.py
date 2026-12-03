@@ -80,3 +80,26 @@ if __name__ == "__main__":
         lambda self, text: compile_typed({"main": (tmp_path / "main.py", text)}),
     )
     assert parity(tmp_path, source) == ""
+
+
+def test_optional_collection_membership_borrows_the_container(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    source = """def visible(values: set[tuple[int, int]] | None, key: tuple[int, int]) -> bool:
+    return values is not None and key in values
+
+def missing(values: list[int] | None, key: int) -> bool:
+    return values is not None and key not in values
+
+def check() -> None:
+    assert visible({(2, 4), (3, 5)}, (3, 5))
+    assert not visible(None, (3, 5))
+    assert missing([5, 6], 7)
+    assert not missing(None, 7)
+    assert not missing([7], 7)
+
+if __name__ == "__main__":
+    check()
+"""
+    rust = compile_typed({"main": (tmp_path / "main.py", source)})
+    assert rust.count('let __container = (values).as_ref().ok_or("expected a value")?;') == 2
+    monkeypatch.setattr(ServiceCompiler, "compile", lambda self, text: rust)
+    assert parity(tmp_path, source) == ""

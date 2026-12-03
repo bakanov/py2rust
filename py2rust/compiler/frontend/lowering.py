@@ -20,6 +20,16 @@ from ..libraries.web import FIELDS
 from ..rules.conditions import condition_problem
 from .mypy import FrontendError, TypedModule, TypedProgram
 
+MESSAGE_EXCEPTIONS = frozenset(
+    {
+        "builtins.ValueError",
+        "builtins.RuntimeError",
+        "builtins.TypeError",
+        "builtins.AssertionError",
+        "builtins.OSError",
+    }
+)
+
 
 def class_method(member: n.Statement) -> n.FuncDef | None:
     if isinstance(member, n.FuncDef):
@@ -126,18 +136,15 @@ def integer_constant(node: n.Expression) -> int | None:
     return None
 
 
-def value_type(typ: t.Type | None, seen: frozenset[int] = frozenset()) -> ir.ValueType:
+def value_type(typ: t.Type | None, seen: frozenset[int | t.TypeAliasType] = frozenset()) -> ir.ValueType:
     proper = t.get_proper_type(typ)
-    scalar = isinstance(proper, t.Instance) and proper.type.fullname in {
-        "builtins.int",
-        "builtins.float",
-        "builtins.bool",
-        "builtins.str",
-        "builtins.bytes",
-    }
-    if id(proper) in seen or len(seen) > 4 and not scalar:
+    identity = typ if isinstance(typ, t.TypeAliasType) else id(proper)
+    if identity in seen:
         return ir.ValueType("py2rust.stdlib.Json")
-    seen = seen | {id(proper)}
+    # Generic recursion that changes its arguments never repeats a type identity.
+    if len(seen) > 64:
+        raise FrontendError(["IR type expansion exceeded the supported recursion depth"])
+    seen = seen | {identity}
     if isinstance(proper, t.Overloaded):
         results = tuple(dict.fromkeys(value_type(item.ret_type, seen) for item in proper.items))
         return results[0] if len(results) == 1 else ir.ValueType("union", results)
@@ -157,7 +164,7 @@ def value_type(typ: t.Type | None, seen: frozenset[int] = frozenset()) -> ir.Val
             return ir.ValueType("builtins.int")
         if name == "random.Random":
             return ir.ValueType("py2rust.stdlib.Random")
-        if name == "builtins.frozenset":
+        if name in {"builtins.frozenset", "collections.abc.Set", "typing.AbstractSet"}:
             return ir.ValueType("builtins.set", tuple(value_type(arg, seen) for arg in proper.args))
         if name in {"collections.abc.Mapping", "typing.Mapping", "types.MappingProxyType"}:
             return ir.ValueType("builtins.dict", tuple(value_type(arg, seen) for arg in proper.args))
@@ -238,8 +245,11 @@ class Lowering:
                     value = next_auto if automatic else integer_constant(member.rvalue)
                     if value is None:
                         self.reject(member, "integer enum members require integer constant expressions")
-                    self.enum_members[f"{node.fullname}.{member.lvalues[0].name}"] = value
                     next_auto = value + 1
+                    # IntFlag uses all 64 bits. Keep the bit pattern in the signed Rust representation.
+                    if node.info.has_base("enum.IntFlag") and 1 << 63 <= value < 1 << 64:
+                        value -= 1 << 64
+                    self.enum_members[f"{node.fullname}.{member.lvalues[0].name}"] = value
         self.enum_member_names = {
             node.fullname: {
                 member.lvalues[0].name
@@ -260,7 +270,21 @@ class Lowering:
             elif values and all(isinstance(value, n.StrExpr) for value in values):
                 self.enum_value_types[node.fullname] = ir.ValueType("builtins.str")
         classes = [node for item in program.modules.values() for node in item.tree.defs if isinstance(node, n.ClassDef)]
-        self.records = {node.fullname for node in classes if not node.info.is_enum}
+        self.message_exceptions = {
+            node.fullname
+            for node in classes
+            if len(node.base_type_exprs) == 1
+            and isinstance(node.base_type_exprs[0], n.RefExpr)
+            and node.base_type_exprs[0].fullname in MESSAGE_EXCEPTIONS
+            and not node.decorators
+            and all(
+                isinstance(member, n.PassStmt)
+                or isinstance(member, n.ExpressionStmt)
+                and isinstance(member.expr, n.StrExpr)
+                for member in node.defs.body
+            )
+        }
+        self.records = {node.fullname for node in classes if not node.info.is_enum} - self.message_exceptions
         self.frozen_records = {
             node.fullname
             for node in classes
@@ -982,7 +1006,7 @@ class Lowering:
                         enum_metadata.expr.fullname,
                         (
                             node.operators[0],
-                            *(name for name in self.enum_member_names.get(enum_metadata.expr.fullname, {})),
+                            *sorted(self.enum_member_names.get(enum_metadata.expr.fullname, ())),
                         ),
                     )
             # A chain evaluates its middle operands once and later operands lazily.
@@ -1218,21 +1242,8 @@ class Lowering:
             symbol = self.member_symbol(node.callee) if isinstance(node.callee, n.MemberExpr) else node.callee.fullname
             if isinstance(node.callee.node, n.FuncDef):
                 symbol = self.function_symbols.get(node.callee.node, symbol)
-            if symbol in {
-                "builtins.ValueError",
-                "builtins.RuntimeError",
-                "builtins.TypeError",
-                "builtins.AssertionError",
-                "builtins.OSError",
-            }:
-                if len(node.args) > 1 or any(kind != n.ARG_POS for kind in node.arg_kinds):
-                    self.reject(node, "exception constructors accept at most one positional string")
-                if not node.args:
-                    return ir.Expression("literal", ir.ValueType("builtins.str"), source, value="")
-                message = self.expression(node.args[0])
-                if message.type != ir.ValueType("builtins.str"):
-                    self.reject(node, "exception messages must be strings")
-                return message
+            if symbol in MESSAGE_EXCEPTIONS:
+                return self.exception_message(node)
             receiver_type = (
                 t.get_proper_type(self.program.expression_types.get(node.callee.expr))
                 if isinstance(node.callee, n.MemberExpr)
@@ -1727,6 +1738,16 @@ class Lowering:
             )
         self.reject(node, f"IR expression lowering is not implemented for {type(node).__name__}")
 
+    def exception_message(self, node: n.CallExpr) -> ir.Expression:
+        if len(node.args) > 1 or any(kind != n.ARG_POS for kind in node.arg_kinds):
+            self.reject(node, "exception constructors accept at most one positional string")
+        if not node.args:
+            return ir.Expression("literal", ir.ValueType("builtins.str"), self.source(node), value="")
+        message = self.expression(node.args[0])
+        if message.type != ir.ValueType("builtins.str"):
+            self.reject(node, "exception messages must be strings")
+        return message
+
     def block(self, block: n.Block) -> tuple[ir.Statement, ...]:
         return tuple(self.statement(node) for node in block.body)
 
@@ -2080,6 +2101,9 @@ class Lowering:
         if isinstance(node, n.RaiseStmt):
             if node.from_expr is not None:
                 self.reject(node, "exception chaining is outside the supported subset")
+            if isinstance(node.expr, n.CallExpr) and isinstance(node.expr.callee, n.RefExpr):
+                if node.expr.callee.fullname in self.message_exceptions:
+                    return ir.Statement("raise", source, (self.exception_message(node.expr),))
             if node.expr is not None:
                 return ir.Statement("raise", source, (self.expression(node.expr),))
             return ir.Statement("reraise", source)
@@ -2407,6 +2431,37 @@ class Lowering:
             defaults,
         )
 
+    def cached_mapping(self, node: n.Decorator) -> tuple[ir.Function, ir.Function, ir.Statement]:
+        signature = t.get_proper_type(node.func.type)
+        result = t.get_proper_type(signature.ret_type) if isinstance(signature, t.CallableType) else None
+        scalar = {"builtins.str", "builtins.int", "builtins.bool", "builtins.bytes", "builtins.float"}
+        if (
+            node.func.arguments
+            or not isinstance(result, t.Instance)
+            or result.type.fullname not in {"collections.abc.Mapping", "typing.Mapping"}
+            or any(value_type(item).name not in scalar for item in result.args)
+        ):
+            self.reject(node, "@cache requires a parameterless function returning a read-only mapping of scalar values")
+        function = self.function(node.func)
+        initializer_name = function.name + ".$cache_initializer"
+        cache_name = function.name + ".$cache"
+        source = function.source
+        initializer = ir.Function(initializer_name, (), function.result, function.body, source)
+        # Reuse the backend's lazy module constants. A failed initialization
+        # leaves the cache empty so the next call can retry.
+        initialize = ir.Expression("call", function.result, source, value=initializer_name)
+        storage = ir.Statement(
+            "assign",
+            source,
+            (initialize,),
+            target=cache_name,
+            target_type=function.result,
+            declaration=True,
+        )
+        cached = ir.Expression("cached_mapping", function.result, source, (initialize,), cache_name)
+        wrapper = ir.Function(function.name, (), function.result, (ir.Statement("return", source, (cached,)),), source)
+        return initializer, wrapper, storage
+
 
 def lower(
     program: TypedProgram, *, native_functions: frozenset[str] = frozenset(), python_scope: bool = False
@@ -2426,7 +2481,7 @@ def lower(
         enums = []
         body = []
         for node in module.tree.defs:
-            if isinstance(node, n.TypeAliasStmt) and not python_scope:
+            if isinstance(node, n.TypeAliasStmt) and node.type_args and not python_scope:
                 adapter.reject(node, "general type variables require a concrete signature")
             if isinstance(node, n.ExpressionStmt) and isinstance(node.expr, n.StrExpr):
                 continue  # Module documentation has no executable behavior.
@@ -2440,6 +2495,8 @@ def lower(
             ):
                 continue  # Static typing branches are never runtime imports.
             if isinstance(node, n.ClassDef):
+                if node.fullname in adapter.message_exceptions:
+                    continue
                 if node.info.is_enum:
                     if node.fullname not in adapter.int_flags:
                         enums.append(adapter.enum(node))
@@ -2456,19 +2513,38 @@ def lower(
                             for member in node.defs.body
                             if (method := user_class_method(node, member)) is not None
                         )
+            elif (
+                isinstance(node, n.Decorator)
+                and len(node.decorators) == 1
+                and isinstance(node.decorators[0], n.RefExpr)
+                and node.decorators[0].fullname == "functools.cache"
+            ):
+                initializer, wrapper, storage = adapter.cached_mapping(node)
+                functions.extend((initializer, wrapper))
+                body.append(storage)
             elif isinstance(node, n.FuncDef):
                 if node.name == "__getattr__":
                     continue  # Static imports never invoke Python's dynamic module hook.
                 functions.append(adapter.function(node))
-            elif isinstance(node, n.AssignmentStmt) and (
-                node.is_alias_def
-                or isinstance(node.rvalue, n.CallExpr)
+            elif isinstance(node, n.AssignmentStmt) and node.is_alias_def:
+                target = node.lvalues[0]
+                if (
+                    not python_scope
+                    and isinstance(target, n.NameExpr)
+                    and isinstance(target.node, n.TypeAlias)
+                    and target.node.alias_tvars
+                ):
+                    adapter.reject(node, "general type variables require a concrete signature")
+                continue  # Mypy has resolved concrete aliases at their use sites.
+            elif (
+                isinstance(node, n.AssignmentStmt)
+                and isinstance(node.rvalue, n.CallExpr)
                 and isinstance(node.rvalue.callee, n.RefExpr)
                 and node.rvalue.callee.name == "TypeVar"
             ):
                 if not python_scope:
                     adapter.reject(node, "general type variables require a concrete signature")
-                continue  # Type aliases and variables have no runtime representation.
+                continue  # Type variables have no runtime representation.
             else:
                 statement = adapter.statement(node)
                 body.append(statement)

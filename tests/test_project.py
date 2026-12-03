@@ -155,12 +155,37 @@ else:
     assert set(project.modules) == {"main", "helper"}
 
 
-@pytest.mark.skipif(sys.version_info < (3, 12), reason="PEP 695 type aliases require Python 3.12")
-def test_type_alias_discovery(tmp_path):
-    root = sources(tmp_path, {"main.py": "import helper\n", "helper.py": "type Identifier = int\n"})
+@pytest.mark.parametrize(
+    "declaration",
+    [
+        "Identifier = int",
+        pytest.param(
+            "type Identifier = int",
+            marks=pytest.mark.skipif(sys.version_info < (3, 12), reason="PEP 695 type aliases require Python 3.12"),
+        ),
+    ],
+)
+def test_type_alias_discovery(tmp_path, declaration: str) -> None:
+    root = sources(
+        tmp_path,
+        {
+            "main.py": """from helper import Identifier
+
+def next_id(value: Identifier) -> Identifier:
+    return value + 1
+
+if __name__ == "__main__":
+    print(next_id(41))
+""",
+            "helper.py": declaration + "\n",
+        },
+    )
     project = Project(root)
     project.load("main")
     assert project.modules["helper"].bindings["Identifier"].kind == "constant"
+    result = run_project(root, tmp_path / "rust")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "42\n"
 
 
 def test_python_packages_aliases_scopes_and_enums(tmp_path):
@@ -560,3 +585,376 @@ def test_invalid_binary_name_is_rejected_before_writing(tmp_path, name):
     with pytest.raises(ProjectError, match="binary name"):
         create_project(root, output, binary_name=name)
     assert not output.exists()
+
+
+def test_read_only_mapping_cache_initializes_once(tmp_path):
+    root = sources(
+        tmp_path,
+        {
+            "catalog.py": """
+from collections.abc import Mapping
+from functools import cache
+
+@cache
+def labels() -> Mapping[str, str]:
+    print("load catalog")
+    return {"a": "Athens", "r": "Rome"}
+""",
+            "main.py": """
+from catalog import labels
+
+def run() -> None:
+    print("start")
+    print(labels()["r"])
+    print(labels()["a"])
+
+if __name__ == "__main__":
+    run()
+""",
+        },
+    )
+    result = run_project(root, tmp_path / "output")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["start", "load catalog", "Rome", "Athens"]
+
+
+def test_message_only_exception_subclass(tmp_path):
+    root = sources(
+        tmp_path,
+        {
+            "orders.py": """
+class AlreadyMoved(ValueError):
+    \"""A spent unit cannot move again.\"""
+
+def move() -> None:
+    raise AlreadyMoved("This unit has already moved.")
+""",
+            "main.py": """
+from orders import move
+
+def run() -> None:
+    try:
+        move()
+    except ValueError as error:
+        print(str(error))
+
+if __name__ == "__main__":
+    run()
+""",
+        },
+    )
+    result = run_project(root, tmp_path / "output")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["This unit has already moved."]
+
+
+def test_abstract_set_annotation_accepts_frozen_set(tmp_path):
+    root = sources(
+        tmp_path,
+        {
+            "main.py": """
+from typing import AbstractSet
+
+def contains_origin(covered: AbstractSet[tuple[int, int]]) -> bool:
+    return (0, 0) in covered
+
+def run() -> None:
+    print(contains_origin(frozenset({(0, 0)})))
+    print(contains_origin({(1, 2)}))
+
+if __name__ == "__main__":
+    run()
+""",
+        },
+    )
+    result = run_project(root, tmp_path / "output")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["True", "False"]
+
+
+def test_deep_optional_tuple_keeps_concrete_types(tmp_path):
+    root = sources(
+        tmp_path,
+        {
+            "main.py": """
+def turn() -> tuple[int, tuple[tuple[tuple[int, int], list[str]], tuple[tuple[int, int], list[str]] | None] | None]:
+    lead = ((2, 4), ["attack"])
+    other = ((6, 8), ["defend"])
+    return 7, (lead, other)
+
+def run() -> None:
+    number, battle = turn()
+    if battle is not None:
+        attacker, defender = battle
+        print(number)
+        print(attacker[0][1])
+        print(attacker[1][0])
+        if defender is not None:
+            print(defender[0][0])
+            print(defender[1][0])
+
+if __name__ == "__main__":
+    run()
+""",
+        },
+    )
+    result = run_project(root, tmp_path / "output")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["7", "4", "attack", "6", "defend"]
+
+
+def test_dictionary_update_keeps_existing_key_order(tmp_path):
+    root = sources(
+        tmp_path,
+        {
+            "main.py": """
+def run() -> None:
+    owners: dict[str, int] = {"old": 1, "center": 2}
+    additions: dict[str, int] = {"center": 3, "new": 4}
+    owners.update(additions)
+    owners.update(owners)
+    for tile, owner in owners.items():
+        print(tile)
+        print(int(owner))
+
+if __name__ == "__main__":
+    run()
+""",
+        },
+    )
+    result = run_project(root, tmp_path / "output")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["old", "1", "center", "3", "new", "4"]
+
+
+def test_splitlines_handles_python_line_boundaries(tmp_path):
+    root = sources(
+        tmp_path,
+        {
+            "main.py": r"""
+def run() -> None:
+    for text in ["", "\n", "a\r\nb\rc\n\v\f\x1c\x1d\x1e\x85\u2028\u2029"]:
+        lines = text.splitlines()
+        print(len(lines))
+        for line in lines:
+            print(line)
+
+if __name__ == "__main__":
+    run()
+""",
+        },
+    )
+    expected = subprocess.run(
+        [sys.executable, str(root / "main.py")], capture_output=True, text=True, timeout=10, check=True
+    )
+    result = run_project(root, tmp_path / "output")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == expected.stdout
+
+
+def test_optional_list_mutation_and_comparison_grouping(tmp_path):
+    root = sources(
+        tmp_path,
+        {
+            "main.py": """
+def append(values: list[int] | None) -> list[int] | None:
+    if values is not None:
+        values.append(len(values))
+    return values
+
+def run() -> None:
+    values = append([5])
+    if values is not None:
+        for value in values:
+            print(value)
+    print(append(None) is None)
+    print(bool(1 & 2) == bool(2 & 2))
+    print(bool(4 & 2) == bool(0 & 2))
+
+if __name__ == "__main__":
+    run()
+""",
+        },
+    )
+    result = run_project(root, tmp_path / "output")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["5", "1", "True", "False", "True"]
+
+
+def test_defaultdict_metadata_is_local_to_each_function(tmp_path):
+    root = sources(
+        tmp_path,
+        {
+            "main.py": """
+from collections import defaultdict
+
+def index() -> None:
+    units: dict[str, list[int]] = defaultdict(list)
+    units["archer"].append(3)
+    print(units["archer"][0])
+
+def show() -> None:
+    units: list[int] = [7]
+    print(units[0])
+
+if __name__ == "__main__":
+    index()
+    show()
+""",
+        },
+    )
+    result = run_project(root, tmp_path / "output")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["3", "7"]
+
+
+def test_optional_collections_keep_their_types(tmp_path):
+    root = sources(
+        tmp_path,
+        {
+            "main.py": """
+def check(values: list[int] | None, lookup: dict[str, int] | None) -> int:
+    if values is None:
+        values = [value * 2 for value in [1, 2]]
+    present: list[int] = values
+    result = sum(present)
+    if lookup is not None:
+        result += lookup.get("extra", 0)
+    return result
+
+def run() -> None:
+    print(check(None, {"extra": 4}))
+    print(check([7], None))
+
+if __name__ == "__main__":
+    run()
+""",
+        },
+    )
+    result = run_project(root, tmp_path / "output")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["10", "7"]
+
+
+def test_nullable_union_type_checks_and_dictionary_from_borrowed_pairs(tmp_path):
+    root = sources(
+        tmp_path,
+        {
+            "main.py": """
+from dataclasses import dataclass
+
+@dataclass
+class Label:
+    title: str
+
+@dataclass
+class Settings:
+    pairs: tuple[tuple[str, str], ...]
+
+def check(value: Label | Settings | None) -> str:
+    if isinstance(value, Settings):
+        settings: Settings = value
+        pairs = dict(settings.pairs)
+        return pairs["language"]
+    if isinstance(value, Label):
+        label: Label = value
+        return label.title
+    return "missing"
+
+def run() -> None:
+    print(check(Settings((("language", "Rust"),))))
+    print(check(Label("Python")))
+    print(check(None))
+
+if __name__ == "__main__":
+    run()
+""",
+        },
+    )
+    result = run_project(root, tmp_path / "output")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["Rust", "Python", "missing"]
+
+
+def test_optional_boolean_preserves_false_in_conditional_values(tmp_path):
+    root = sources(
+        tmp_path,
+        {
+            "main.py": """
+from dataclasses import dataclass
+
+@dataclass
+class Building:
+    wall: bool | None
+
+def has_wall(building: Building) -> bool:
+    return True if building.wall is None else building.wall
+
+def run() -> None:
+    print(int(has_wall(Building(False))))
+    print(int(has_wall(Building(None))))
+    print(int(bool(Building(False).wall)))
+
+if __name__ == "__main__":
+    run()
+""",
+        },
+    )
+    result = run_project(root, tmp_path / "output")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["0", "1", "0"]
+
+
+def test_mixed_tuple_assignment_updates_outer_locals(tmp_path):
+    root = sources(
+        tmp_path,
+        {
+            "main.py": """
+def advance(position: int) -> tuple[int, int, int]:
+    return position + 1, position + 2, position + 3
+
+def run() -> None:
+    position = 0
+    total = 0
+    for step in range(3):
+        position, checkpoint, score = advance(position)
+        total += checkpoint + score
+    print(position, total)
+
+if __name__ == "__main__":
+    run()
+""",
+        },
+    )
+    result = run_project(root, tmp_path / "output")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["3 21"]
+
+
+def test_forwarded_callback_is_reusable(tmp_path):
+    root = sources(
+        tmp_path,
+        {
+            "main.py": """
+from collections.abc import Callable
+
+def transform(value: int) -> int:
+    return value * 2
+
+def apply(callback: Callable[[int], int], value: int) -> int:
+    return callback(value)
+
+def repeat(callback: Callable[[int], int]) -> int:
+    total = 0
+    for value in range(3):
+        total += apply(callback, value)
+    return total
+
+if __name__ == "__main__":
+    print(repeat(transform))
+""",
+        },
+    )
+    result = run_project(root, tmp_path / "output")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["6"]

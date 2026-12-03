@@ -42,6 +42,16 @@ def render_delete(kind: str, name: str, key: str) -> str:
     return ""
 
 
+def render_list_slice_delete(place: str, start: str, stop: str) -> str:
+    return (
+        f"{{ let __start_arg = {start}; let __stop_arg = {stop}; "
+        f"let __len = ({place}).len(); "
+        "let __start = rt::clamp_index(__len, __start_arg); "
+        "let __stop = rt::clamp_index(__len, __stop_arg).max(__start); "
+        f"({place}).drain(__start..__stop); }}"
+    )
+
+
 def render_string_append(target: str, suffix: str, literal: bool) -> str:
     if literal:
         return target + ".push_str(" + suffix + ");"

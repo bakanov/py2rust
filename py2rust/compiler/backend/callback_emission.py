@@ -96,6 +96,8 @@ def emit_function_call(compiler: ServiceCompiler, node: ast.Call, name: str) -> 
                     ),
                 ]
                 return f"|{', '.join(names)}| {arg.id}({', '.join(arguments)})"
+        if typ.name == "callable" and isinstance(arg, ast.Name) and compiler.locals.get(arg.id) == typ:
+            return f"&{arg.id}"
         stateful_turn_controller = (
             (
                 name.startswith("py__openciv3__turn_controller__TurnController__")
@@ -107,18 +109,28 @@ def emit_function_call(compiler: ServiceCompiler, node: ast.Call, name: str) -> 
                 and not name.endswith("__pending_trade")
                 and target == 0
             )
-            or (name.startswith("py__civ3_console__session__ConsoleSession__") and target == 0)
+            or (
+                name.startswith("py__civ3_console__session__ConsoleSession__")
+                and compiler.function_parameters[name][target] == "self_"
+            )
+            or (
+                name.startswith("py__civ3_console__native_api__")
+                and compiler.function_parameters[name][target] == "session"
+            )
             or (
                 name
                 in {
                     "py__openciv3__human_units__HumanUnits__confirm_founding",
                     "py__openciv3__human_research__HumanResearch__choose",
+                    "py__openciv3__human_research__HumanResearch__prepare_prompt",
                     "py__openciv3__human_economy__HumanEconomy__apply",
                 }
                 and target == 0
             )
         )
         if stateful_turn_controller:
+            if isinstance(arg, ast.Name) and compiler.locals.get(arg.id) == typ:
+                return f"&mut {arg.id}"
             place = compiler.local_read(arg)
             value = place if place is not None and place.type == typ else compiler.expr(arg, typ)
             code = value.code[1:] if value.code.startswith("&(") else value.code
@@ -135,8 +147,6 @@ def emit_function_call(compiler: ServiceCompiler, node: ast.Call, name: str) -> 
             elif code.startswith("&"):
                 code = code[1:]
             return f"&mut {code}"
-        if name.endswith("__continue_routes") and target == 0 and isinstance(arg, ast.Name):
-            return f"&{arg.id}"
         if decisions and decisions[target].mode == "borrow":
             use = runtime_argument_use(RuntimeParameter(str(typ), "shared"), sources, index)
             place = compiler.argument_place(arg, allow_place=use.mode == "borrow")

@@ -35,6 +35,8 @@ def select_string_rule(receiver: str, method: str, arity: int) -> StringRule:
         return StringRule("str.upper", "method", "to_uppercase", "str", "", False)
     if method == "encode" and arity == 0:
         return StringRule("str.encode.utf8", "method", "as_bytes().to_vec", "bytes", "", False)
+    if method == "splitlines" and arity == 0:
+        return StringRule("str.splitlines", "runtime", "str_split_lines", "list[str]", "", False)
     if method == "split" and arity == 0:
         return StringRule("str.split.whitespace", "runtime", "str_split_whitespace", "list[str]", "", False)
     if method == "split" and arity == 1:

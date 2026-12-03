@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass
 from pathlib import Path
+import re
 import subprocess
 
 from ..compiler.pipeline import compile_loaded_project
@@ -78,7 +79,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 godot = {{ version = "{project.godot_version}", default-features = true }}
 """ + (
-        'openciv3_engine = { path = "engine" }\npy2rust_service_runtime = { path = "engine/runtime", package = "py2rust-service-runtime" }\nflate2 = "1"\nserde_json = "1"\nindexmap = "2"\n'
+        'openciv3_engine = { path = "engine" }\npy2rust_service_runtime = { path = "engine/runtime", package = "py2rust-service-runtime" }\nflate2 = "1"\nserde = { version = "1", features = ["derive"] }\nserde_json = "1"\nindexmap = "2"\nbase64 = "0.22"\nnum-bigint = "0.4"\ntempfile = "3"\n'
         if project.root.joinpath("civ3_console/native_api.py").is_file()
         else ""
     )
@@ -113,7 +114,7 @@ def _manifest() -> str:
         "openciv3.legacy_sav": ("binary.rs", "legacy_sav"),
         "openciv3.savegame": ("savegame.rs", "savegame"),
         "openciv3.save_codec": ("savegame.rs", "save_codec"),
-        "openciv3.godot_media": ("media_native.rs", "godot_media"),
+        "Textures.godot_media": ("media_native.rs", "godot_media"),
         "openciv3.media": ("media_native.rs", "media"),
         "openciv3.unit_media": ("media_native.rs", "unit_media"),
         "openciv3.sprites": ("media_native.rs", "sprites"),
@@ -232,6 +233,7 @@ use openciv3_engine::{
     py__civ3_console__native_api__debug_recurring_deal, py__civ3_console__native_api__debug_spawn,
     py__civ3_console__native_api__debug_units, py__civ3_console__native_api__debug_unlock_government,
     py__civ3_console__native_api__debug_unlock_passage, py__civ3_console__native_api__debug_war_refusal,
+    py__civ3_console__native_api__campaign_focus, py__civ3_console__native_api__capital_focus,
     py__civ3_console__native_api__execute, py__civ3_console__native_api__map_data,
     py__civ3_console__native_api__minimap_data, py__civ3_console__native_api__render_data,
     py__civ3_console__native_api__select_tile, py__civ3_console__native_api__selected_unit_id,
@@ -239,34 +241,259 @@ use openciv3_engine::{
     py__civ3_console__native_api__status,
 };
 use crate::binary::{biq_map_dimensions, decode_biq_map, load_biq_bytes};
-use crate::map_nodes::{PythonMapView, PythonMiniMap};
-use crate::savegame::{inspect_python_save, load_python_session, SaveEnvelope, SAVE_VERSION};
+use crate::map_nodes::{city_camera, PythonMapView, PythonMiniMap};
+use crate::savegame::{inspect_python_save, load_python_session, write_checkpoint, SaveEnvelope, SAVE_VERSION,
+    IMPORTED_SAVE_VERSION};
 
 type ConsoleSession = openciv3_engine::py__civ3_console__session__ConsoleSession;
+type GameState = openciv3_engine::py__openciv3__game_state__GameState;
+type ScenarioDefinition = openciv3_engine::py__openciv3__scenario_model__ScenarioDefinition;
+type PediaIcons = openciv3_engine::py__openciv3__pedia__PediaIcons;
+type MapData = (i64, i64, Vec<i64>, Vec<i64>, Vec<i64>, Vec<i64>, i64);
+type MinimapData = (Vec<i64>, Vec<i64>, Vec<i64>, Vec<i64>, Vec<i64>, bool, bool);
+type RenderFrame = (Vec<f64>, Vec<String>);
+use crate::map_nodes::{BombardPlayback, MeleePlayback, MoveReplay, RebasePreview, RoutePreview, TurnBattle, TurnRoute, UnitAudioCue, UnitMotion, UnitOrderMotion};
+
+use serde_json::{json, Value};
+use std::cell::RefCell;
+use std::io::{BufRead, BufReader, Write};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+
+#[derive(Clone)]
+struct AuthoredCampaign {
+    definition: ScenarioDefinition,
+    install: std::path::PathBuf,
+    path: String,
+}
+
+#[derive(serde::Deserialize, serde::Serialize)]
+struct WorldPlan {
+    civilization: String,
+    difficulty: String,
+    size_id: i64,
+    seed: i64,
+    landform: i64,
+    ocean: i64,
+    age: i64,
+    climate: i64,
+    temperature: i64,
+    barbarians: i64,
+    opponents: Vec<String>,
+    domination: bool,
+    conquest: bool,
+}
+
+enum GeneratedWorldStart {
+    Native {
+        game: Box<GameState>,
+        media: ScenarioMedia,
+        plan: WorldPlan,
+    },
+    Reference { engine: ReferenceEngine, message: String },
+}
+
+enum PreparedCampaign {
+    Reference(ReferenceEngine),
+    Authored(AuthoredCampaign),
+}
+
+struct NativeCampaignStart {
+    session: ConsoleSession,
+    media: Option<ScenarioMedia>,
+    message: String,
+}
+
+struct ScenarioMedia {
+    assets: crate::config_native::ScenarioAssetPaths,
+    pedia: PediaIcons,
+    resolved: RefCell<std::collections::HashMap<(bool, String), String>>,
+}
+
+struct AtlasSheet {
+    path: String,
+    size: Option<(u32, u32)>,
+}
+
+impl AtlasSheet {
+    fn new(path: std::path::PathBuf) -> Self {
+        use std::io::Read;
+        let size = (|| {
+            let mut header = [0; 128];
+            std::fs::File::open(&path).ok()?.read_exact(&mut header).ok()?;
+            if header[0] != 10 || header[2] != 1 || header[3] != 8 || header[65] != 1 {
+                return None;
+            }
+            let bounds = |offset| u32::from(u16::from_le_bytes([header[offset], header[offset + 1]]));
+            Some((bounds(8).checked_sub(bounds(4))? + 1, bounds(10).checked_sub(bounds(6))? + 1))
+        })();
+        Self { path: path.to_string_lossy().into_owned(), size }
+    }
+
+    fn contains_crop(&self, right: f64, bottom: f64) -> bool {
+        self.size.is_some_and(|(width, height)| right <= f64::from(width) && bottom <= f64::from(height))
+    }
+}
+
+impl ScenarioMedia {
+    fn open(install: std::path::PathBuf, definition: &ScenarioDefinition) -> Result<Self, String> {
+        let encoding = crate::config_native::configured_scenario_encoding();
+        let assets = crate::config_native::ScenarioAssetPaths::new(install, &definition.options.mod_paths, encoding.clone());
+        let paths = assets.find_all("Text/PediaIcons.txt")
+            .into_iter().map(|path| path.to_string_lossy().into_owned()).collect::<Vec<_>>();
+        let pedia = openciv3_engine::py__civ3_console__native_api__read_scenario_pedia(&paths, &encoding)
+            .map_err(|error| error.to_string())?;
+        Ok(Self { assets, pedia, resolved: RefCell::new(std::collections::HashMap::new()) })
+    }
+
+    fn resolve(&self, source: &str, unit: bool) -> String {
+        if source.is_empty() || std::path::Path::new(source).is_absolute() || source.starts_with("res://") {
+            return source.to_owned();
+        }
+        let key = (unit, source.to_owned());
+        self.resolved.borrow_mut().entry(key).or_insert_with(|| {
+            let path = if unit { self.assets.unit_clip(source) } else { self.assets.find(source) };
+            path.map(|path| path.to_string_lossy().into_owned()).unwrap_or_else(|| source.to_owned())
+        }).clone()
+    }
+
+    fn city_art(&self, data: &str) -> Result<String, String> {
+        let mut city: serde_json::Value = serde_json::from_str(data).map_err(|error| error.to_string())?;
+        let resolve = |option: &mut serde_json::Value| {
+            let Some(name) = option["art"].as_str().filter(|name| !name.is_empty()) else { return };
+            let key = format!("{name}|DEFAULT");
+            let path = self.resolve(&key, true);
+            if path != key {
+                option["art"] = path.into();
+            }
+        };
+        resolve(&mut city["production"]);
+        if let Some(choices) = city["production_choices"].as_array_mut() {
+            for choice in choices {
+                resolve(choice);
+            }
+        }
+        Ok(city.to_string())
+    }
+
+    fn frame(&self, (commands, mut strings): RenderFrame) -> RenderFrame {
+        for command in commands.chunks_exact(16) {
+            if matches!(command[0], 1.0 | 6.0) {
+                let index = command[9] as usize;
+                if let Some(source) = strings.get_mut(index) {
+                    *source = self.resolve(source, command[0] == 1.0);
+                }
+            }
+        }
+        (commands, strings)
+    }
+}
+
+fn read_raw_biq(path: &std::path::Path) -> Result<Vec<u8>, String> {
+    let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
+    if bytes.len() >= 2 && bytes[0] <= 1 && matches!(bytes[1], 4..=6) {
+        return crate::binary::decompress_dcl(&bytes).map_err(|error| error.to_string());
+    }
+    Ok(bytes)
+}
+
+struct ReferenceEngine {
+    child: Child,
+    input: ChildStdin,
+    output: BufReader<ChildStdout>,
+}
+
+impl ReferenceEngine {
+    fn start(root: std::ffi::OsString) -> Result<Self, String> {
+        Self::start_with_media(root, crate::config_native::classic_media_root().as_deref())
+    }
+
+    fn start_with_media(root: std::ffi::OsString, media: Option<&std::path::Path>) -> Result<Self, String> {
+        let python = std::env::var_os("OPENCIV3_REFERENCE_PYTHON").unwrap_or_else(|| "python3".into());
+        let mut command = Command::new(python);
+        command.args(["-m", "civ3_console.reference_host"])
+            .current_dir(root)
+            .env("PYTHONIOENCODING", "utf-8")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped());
+        if let Some(media) = media {
+            command.env("OPENCIV3_SELECTED_MEDIA_ROOT", media);
+        }
+        let mut child = command.spawn().map_err(|error| error.to_string())?;
+        let input = child.stdin.take().expect("piped stdin");
+        let output = BufReader::new(child.stdout.take().expect("piped stdout"));
+        Ok(Self { child, input, output })
+    }
+
+    fn request(&mut self, operation: &str, args: Value) -> Result<Value, String> {
+        serde_json::to_writer(&mut self.input, &json!({"op": operation, "args": args}))
+            .map_err(|error| error.to_string())?;
+        self.input.write_all(b"\n").map_err(|error| error.to_string())?;
+        self.input.flush().map_err(|error| error.to_string())?;
+        let mut line = String::new();
+        if self.output.read_line(&mut line).map_err(|error| error.to_string())? == 0 {
+            return Err("Python reference process closed its output".into());
+        }
+        let mut response: Value = serde_json::from_str(&line).map_err(|error| error.to_string())?;
+        if let Some(error) = response["error"].as_str() {
+            return Err(error.into());
+        }
+        response.as_object_mut().and_then(|object| object.remove("ok"))
+            .ok_or_else(|| "Python reference process returned no result".into())
+    }
+}
+
+impl Drop for ReferenceEngine {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
 
 fn execute(session: ConsoleSession, command: &str) -> Result<(ConsoleSession, String), String> {
     let mut session = session;
     py__civ3_console__native_api__execute(&mut session, command).map_err(|error| error.to_string())
 }
 
+type TurnNotice = (String, String, i64, i64, Option<(i64, i64)>);
+
 #[derive(GodotClass)]
 #[class(base=Node)]
 pub struct PythonGame {
     base: Base<Node>,
     session: Option<ConsoleSession>,
+    reference: Option<RefCell<ReferenceEngine>>,
+    prepared_scenario: Option<PreparedCampaign>,
+    scenario_media: Option<ScenarioMedia>,
+    atlas_sheets: RefCell<std::collections::HashMap<String, Vec<AtlasSheet>>>,
+    reference_unit: String,
+    campaign_summary: String,
+    display_revision: i64,
     map: Option<Gd<PythonMapView>>,
     minimap: Option<Gd<PythonMiniMap>>,
     history: Vec<String>,
     message: String,
+    turn_notices: Vec<TurnNotice>,
     civilization: String,
     difficulty: String,
     scenario_path: String,
+    world_plan: Option<WorldPlan>,
+    imported_snapshot: Option<Vec<u8>>,
+    world_job: Option<std::thread::JoinHandle<Result<GeneratedWorldStart, String>>>,
+}
+
+impl Drop for PythonGame {
+    fn drop(&mut self) {
+        if let Some(job) = self.world_job.take() {
+            // The thread runs code from this extension. Finish it before the extension can unload.
+            let _ = job.join();
+        }
+    }
 }
 
 #[godot_api]
 impl INode for PythonGame {
     fn init(base: Base<Node>) -> Self {
-        Self { base, session: None, map: None, minimap: None, history: vec![], message: String::new(), civilization: "Rome".into(), difficulty: "Chieftain".into(), scenario_path: String::new() }
+        Self { base, session: None, reference: None, prepared_scenario: None, scenario_media: None, atlas_sheets: RefCell::default(), reference_unit: String::new(), campaign_summary: String::new(), display_revision: 0, map: None, minimap: None, history: vec![], message: String::new(), turn_notices: vec![], civilization: "Rome".into(), difficulty: "Chieftain".into(), scenario_path: String::new(), world_plan: None, imported_snapshot: None, world_job: None }
     }
 
     fn ready(&mut self) {
@@ -274,16 +501,83 @@ impl INode for PythonGame {
         map.set_name("Map");
         self.base_mut().add_child(&map);
         self.map = Some(map);
-        let mut minimap = PythonMiniMap::new_alloc();
-        minimap.set_position(Vector2::new(942.0, 591.0));
+        let minimap = PythonMiniMap::new_alloc();
         self.base_mut().add_child(&minimap);
         self.minimap = Some(minimap);
+        if let Some(mut viewport) = self.base().get_viewport() {
+            viewport.connect("size_changed", &self.base().callable("resize_map_viewport"));
+        }
         godot_print!("OpenCiv3 native game host ready");
     }
 }
 
 #[godot_api]
 impl PythonGame {
+    #[func]
+    pub fn resolve_classic_asset(&self, path: GString) -> GString {
+        crate::config_native::classic_asset_file(&path.to_string())
+            .map(|path| path.to_string_lossy().into_owned()).unwrap_or_default().into()
+    }
+
+    #[func]
+    pub fn resolve_campaign_asset(&self, path: GString) -> GString {
+        let relative = path.to_string();
+        if self.reference.is_some() {
+            if let Ok(resolved) = self.reference_text("campaign_asset", json!([relative])) {
+                if !resolved.is_empty() {
+                    return resolved.into();
+                }
+            }
+        } else if let Some(media) = &self.scenario_media {
+            if let Some(resolved) = media.assets.find(&relative) {
+                return resolved.to_string_lossy().as_ref().into();
+            }
+        }
+        self.resolve_classic_asset(path)
+    }
+
+    #[func]
+    pub fn detected_media_directory(&self) -> GString {
+        let project = ProjectSettings::singleton().globalize_path("res://").to_string();
+        crate::config_native::civ3_install_root(std::path::Path::new(&project))
+            .map(|path| path.to_string_lossy().into_owned()).unwrap_or_default().into()
+    }
+
+    #[func]
+    pub fn configured_save_directory(&self) -> GString {
+        let settings = ProjectSettings::singleton();
+        let project = settings.globalize_path("res://").to_string();
+        let user = settings.globalize_path("user://").to_string();
+        crate::config_native::configured_save_directory(
+            std::path::Path::new(&project), std::path::Path::new(&user),
+        ).map(|path| path.to_string_lossy().into_owned()).unwrap_or_default().into()
+    }
+
+    #[func]
+    pub fn select_media_directory(&mut self, directory: GString) -> GString {
+        let directory = directory.to_string();
+        if directory.is_empty() {
+            crate::config_native::set_classic_media_root(None);
+            self.atlas_sheets.get_mut().clear();
+            if let Some(minimap) = &mut self.minimap {
+                minimap.bind_mut().refresh_media();
+            }
+            return GString::new();
+        }
+        let textures = godot::classes::FileAccess::get_file_as_string("res://GameModes/civ3/textures.json");
+        match crate::config_native::validate_classic_media(std::path::Path::new(&directory), &textures.to_string()) {
+            Ok(path) => {
+                crate::config_native::set_classic_media_root(Some(path));
+                self.atlas_sheets.get_mut().clear();
+                if let Some(minimap) = &mut self.minimap {
+                    minimap.bind_mut().refresh_media();
+                }
+                GString::new()
+            }
+            Err(error) => error.into(),
+        }
+    }
+
     fn show_message(&mut self, message: GString) {
         self.message = message.to_string();
     }
@@ -293,48 +587,325 @@ impl PythonGame {
         message
     }
 
+    fn reference_request(&self, operation: &str, args: Value) -> Result<Value, String> {
+        self.reference.as_ref().ok_or_else(|| "Start a campaign first".to_owned())?
+            .borrow_mut().request(operation, args)
+    }
+
+    fn reference_text(&self, operation: &str, args: Value) -> Result<String, String> {
+        serde_json::from_value(self.reference_request(operation, args)?)
+            .map_err(|error| error.to_string())
+    }
+
+    fn reference_change(&mut self, operation: &str, args: Value) -> GString {
+        match self.reference_text(operation, args) {
+            Ok(message) => {
+                if let Err(error) = self.refresh_map() {
+                    return self.remember(format!("Reference display error: {error}")).into();
+                }
+                self.remember(message).into()
+            }
+            Err(error) => format!("Native command error: {error}").into(),
+        }
+    }
+
+    fn map_data(&self) -> Result<MapData, String> {
+        if self.reference.is_some() {
+            let value = self.reference_request("snapshot", json!([]))?;
+            return serde_json::from_value(value[0].clone()).map_err(|error| error.to_string());
+        }
+        let session = self.session.as_ref().ok_or_else(|| "Start a campaign first".to_owned())?;
+        py__civ3_console__native_api__map_data(&mut session.clone()).map_err(|error| error.to_string())
+    }
+
+    fn render_frame(&self, camera: [f32; 6], city: i64, inspect_terrain: bool) -> Result<RenderFrame, String> {
+        let [x, y, zoom, width, height, selected] = camera;
+        let (grid, resources, bombard_mode, inspection) = if city < 0 {
+            self.map.as_ref().map(|map| {
+                let map = map.bind();
+                let inspection = if inspect_terrain { map.terrain_inspection } else { None };
+                (map.grid_visible || map.tile_coordinates, map.resources_revealed, map.bombard_active(), inspection)
+            }).unwrap_or_default()
+        } else {
+            (false, false, false, None)
+        };
+        let frame = if self.reference.is_some() {
+            serde_json::from_value(self.reference_request(
+                "frame", json!([x as f64, y as f64, zoom as f64, width as f64, height as f64, selected as i64,
+                    city, grid, resources, bombard_mode, inspection])
+            )?).map_err(|error| error.to_string())?
+        } else {
+            self.native_render_frame(camera, city, grid, resources, bombard_mode, &inspection)?
+        };
+        Ok(self.resolve_atlas_crops(frame))
+    }
+
+    fn native_render_frame(&self, camera: [f32; 6], city: i64, grid: bool, resources: bool,
+        bombard_mode: bool, inspection: &Option<((i64, i64), (f64, f64))>,
+    ) -> Result<RenderFrame, String> {
+        let [x, y, zoom, width, height, selected] = camera;
+        let session = self.session.as_ref().ok_or_else(|| "Start a campaign first".to_owned())?;
+        if let Some(media) = &self.scenario_media {
+            return openciv3_engine::py__civ3_console__native_api__render_data_with_art(
+                &mut session.clone(), x as f64, y as f64, zoom as f64, width as f64, height as f64,
+                selected as i64, city, &media.pedia, false, grid, resources, bombard_mode, inspection,
+            ).map(|frame| media.frame(frame)).map_err(|error| error.to_string());
+        }
+        py__civ3_console__native_api__render_data(
+            &mut session.clone(), x as f64, y as f64, zoom as f64, width as f64, height as f64,
+            selected as i64, city, grid, resources, bombard_mode, inspection
+        ).map_err(|error| error.to_string())
+    }
+
+    fn atlas_paths(&self, source: &str) -> Vec<std::path::PathBuf> {
+        if self.reference.is_some() {
+            let paths = self.reference_request("campaign_assets", json!([source])).ok()
+                .and_then(|value| serde_json::from_value::<Vec<std::path::PathBuf>>(value).ok())
+                .unwrap_or_default();
+            if !paths.is_empty() {
+                return paths;
+            }
+        } else if let Some(media) = &self.scenario_media {
+            return media.assets.find_all(source);
+        }
+        crate::config_native::classic_media_root().map_or_else(Vec::new, |root| {
+            crate::config_native::find_media_files(&root, &crate::config_native::CLASSIC_MEDIA_LAYERS, source)
+        })
+    }
+
+    fn resolve_atlas_crops(&self, frame: RenderFrame) -> RenderFrame {
+        let (mut commands, mut strings) = frame;
+        let mut sheets_by_source = self.atlas_sheets.borrow_mut();
+        let mut indices = std::collections::HashMap::<String, usize>::new();
+        for command in commands.chunks_exact_mut(16).filter(|command| command[0] == 0.0) {
+            let Some(source) = strings.get(command[9] as usize) else { continue };
+            if std::path::Path::new(source).is_absolute() || source.starts_with("res://") {
+                continue;
+            }
+            if !sheets_by_source.contains_key(source) {
+                let sheets = self.atlas_paths(source).into_iter().map(AtlasSheet::new).collect();
+                sheets_by_source.insert(source.clone(), sheets);
+            }
+            let sheets = &sheets_by_source[source];
+            let right = command[3] + command[5];
+            let bottom = command[4] + command[6];
+            // A higher-priority sheet can contain some sprites and omit others.
+            if let Some(sheet) = sheets.iter().find(|sheet| sheet.contains_crop(right, bottom)).or(sheets.first()) {
+                let index = if let Some(index) = indices.get(&sheet.path) {
+                    *index
+                } else {
+                    let index = strings.len();
+                    strings.push(sheet.path.clone());
+                    indices.insert(sheet.path.clone(), index);
+                    index
+                };
+                command[9] = index as f64;
+            }
+        }
+        (commands, strings)
+    }
+
+    #[func]
+    pub fn trade_options(&self, civilization: GString) -> GString {
+        let civilization = civilization.to_string();
+        let result = if self.reference.is_some() {
+            self.reference_text("trade_options", json!([civilization]))
+        } else {
+            self.session.as_ref().ok_or_else(|| "Start a campaign first".to_owned()).and_then(|session| {
+                openciv3_engine::py__civ3_console__native_api__trade_options(&mut session.clone(), &civilization)
+                    .map_err(|error| error.to_string())
+            })
+        };
+        result.unwrap_or_else(|error| json!({"error": error}).to_string()).into()
+    }
+
+    #[func]
+    pub fn quote_trade(&self, command: GString, suggest: bool) -> GString {
+        let command = command.to_string();
+        let result = if self.reference.is_some() {
+            self.reference_text("quote_trade", json!([command, suggest]))
+        } else {
+            self.session.as_ref().ok_or_else(|| "Start a campaign first".to_owned()).and_then(|session| {
+                openciv3_engine::py__civ3_console__native_api__quote_trade(&mut session.clone(), &command, suggest)
+                    .map_err(|error| error.to_string())
+            })
+        };
+        result.unwrap_or_else(|error| json!({"error": error}).to_string()).into()
+    }
+
+    #[func]
+    pub fn advisor_interface(&self, page: GString, tab: GString) -> GString {
+        let page = page.to_string();
+        let tab = tab.to_string();
+        let result = if self.reference.is_some() {
+            self.reference_text("advisor_interface", json!([page, tab]))
+        } else if let Some(mut session) = self.session.clone() {
+            if let Some(media) = &self.scenario_media {
+                openciv3_engine::py__civ3_console__native_api__advisor_interface_with_art(
+                    &mut session, &page, &tab, &media.pedia,
+                ).map_err(|error| error.to_string())
+            } else {
+                openciv3_engine::py__civ3_console__native_api__advisor_interface(&mut session, &page, &tab)
+                    .map_err(|error| error.to_string())
+            }
+        } else {
+            Err("Start a campaign first".into())
+        };
+        result.unwrap_or_else(|error| json!({"error": error}).to_string()).into()
+    }
+
+    #[func]
+    pub fn science_article(&self, key: GString) -> GString {
+        let relative = "Text/Civilopedia.txt";
+        let mut sources = if self.reference.is_some() {
+            self.reference_request("campaign_assets", json!([relative]))
+                .ok().and_then(|value| serde_json::from_value::<Vec<String>>(value).ok()).unwrap_or_default()
+        } else if let Some(media) = &self.scenario_media {
+            media.assets.find_all(relative)
+                .iter().map(|path| path.to_string_lossy().into_owned()).collect()
+        } else {
+            Vec::new()
+        };
+        if sources.is_empty() {
+            let project = ProjectSettings::singleton().globalize_path("res://").to_string();
+            if let Some(root) = crate::config_native::civ3_install_root(std::path::Path::new(&project)) {
+                let layers = ["Conquests/", "civ3PTW/", ""].map(str::to_owned);
+                sources = crate::config_native::find_media_files(&root, &layers, relative)
+                    .iter().map(|path| path.to_string_lossy().into_owned()).collect();
+            }
+        }
+        openciv3_engine::py__civ3_console__native_api__civilopedia_article(&sources, &key.to_string())
+            .unwrap_or_else(|_| "{}".to_owned()).into()
+    }
+
+    #[func]
+    pub fn victory_interface(&self) -> GString {
+        let result = if self.reference.is_some() {
+            self.reference_text("victory_interface", json!([]))
+        } else {
+            self.session.as_ref().ok_or_else(|| "Start a campaign first".to_owned()).and_then(|session| {
+                openciv3_engine::py__civ3_console__native_api__victory_interface(&mut session.clone())
+                    .map_err(|error| error.to_string())
+            })
+        };
+        result.unwrap_or_else(|error| json!({"error": error}).to_string()).into()
+    }
+
+    #[func]
+    pub fn riot_warning(&self) -> GString {
+        let result = if self.reference.is_some() {
+            self.reference_text("riot_warning", json!([]))
+        } else {
+            self.session.as_ref().map_or_else(|| Ok("{}".to_owned()), |session| {
+                openciv3_engine::py__civ3_console__native_api__riot_warning(&mut session.clone())
+                    .map_err(|error| error.to_string())
+            })
+        };
+        result.unwrap_or_else(|error| json!({"error": error}).to_string()).into()
+    }
+
+    #[func]
+    pub fn map_options_report(&self) -> GString {
+        if self.reference.is_some() {
+            return self.reference_text("map_options_report", json!([])).unwrap_or_else(|error| error).into();
+        }
+        self.session.as_ref().map(|session| {
+            openciv3_engine::py__civ3_console__native_api__map_options_report(&mut session.clone())
+                .unwrap_or_else(|error| error.to_string())
+        }).unwrap_or_default().into()
+    }
+
     fn refresh_map(&mut self) -> Result<(), String> {
-        let Some(session) = self.session.as_ref() else {
+        self.refresh_map_at(None)
+    }
+
+    fn refresh_map_at(&mut self, focus: Option<(i64, i64)>) -> Result<(), String> {
+        let (map, minimap, selected) = if self.reference.is_some() {
+            let (map, minimap, selected, unit, summary): (MapData, MinimapData, i64, String, String) =
+                serde_json::from_value(self.reference_request("snapshot", json!([]))?)
+                    .map_err(|error| error.to_string())?;
+            self.reference_unit = unit;
+            self.campaign_summary = summary;
+            (map, minimap, selected)
+        } else if let Some(session) = self.session.as_ref() {
+            let map = self.map_data()?;
+            let minimap = py__civ3_console__native_api__minimap_data(&mut session.clone())
+                .map_err(|error| error.to_string())?;
+            let selected = py__civ3_console__native_api__selected_unit_id(&mut session.clone())
+                .map_err(|error| error.to_string())?;
+            self.campaign_summary = py__civ3_console__native_api__status(&mut session.clone())
+                .map_err(|error| error.to_string())?;
+            (map, minimap, selected)
+        } else {
             return Ok(());
         };
-        let (width, height, terrain, cities, units, known, _) = py__civ3_console__native_api__map_data(&mut session.clone())
-            .map_err(|error| error.to_string())?;
-        self.map.as_mut().expect("map initialized").bind_mut().set_map_data(
-            width,
-            height,
-            terrain.iter().copied().collect(),
-            cities.iter().copied().collect(),
-            units.iter().copied().collect(),
-            known.iter().copied().collect(),
-        );
-        let selected = py__civ3_console__native_api__selected_unit_id(&mut session.clone())
-            .map_err(|error| error.to_string())?;
-        self.map.as_mut().expect("map initialized").bind_mut().sync_selected(selected);
-        let camera = self.map.as_ref().expect("map initialized").bind().camera_values();
-        let (mini_terrain, mini_cities, mini_known, ownership, colors, wrap_x, wrap_y) =
-            py__civ3_console__native_api__minimap_data(&mut session.clone()).map_err(|error| error.to_string())?;
+        self.display_revision += 1;
+        let (width, height, terrain, cities, units, known, _) = map;
+        let (mini_terrain, mini_cities, mini_visibility, ownership, colors, wrap_x, wrap_y) = minimap;
+        let mut view = self.map.as_mut().expect("map initialized").bind_mut();
+        view.set_route_wrap(wrap_x, wrap_y);
+        view.set_map_data(width, height, terrain.iter().copied().collect(),
+            cities.iter().copied().collect(), units.iter().copied().collect(), known.iter().copied().collect());
+        view.sync_selected(selected);
+        if let Some((x, y)) = focus {
+            view.position_camera(x, y);
+        }
+        drop(view);
         self.minimap.as_mut().expect("minimap initialized").bind_mut().set_map_data(
             width,
             height,
             mini_terrain.iter().copied().collect(),
             mini_cities.iter().copied().collect(),
-            mini_known.iter().copied().collect(),
+            mini_visibility.iter().copied().collect(),
             ownership.iter().copied().collect(),
             colors.iter().copied().collect(),
         );
+        self.refresh_viewport()
+    }
+
+    fn refresh_viewport(&mut self) -> Result<(), String> {
+        let map = self.map.as_ref().expect("map initialized").bind();
+        let (width, height, wrap_x, wrap_y) = map.world_geometry();
+        if width <= 0 || height <= 0 {
+            return Ok(());
+        }
+        let camera = map.camera_values();
+        drop(map);
         let world_width = width as f32 * 64.0 * camera[2];
         let world_height = height as f32 * 32.0 * camera[2];
         let left = if wrap_x { (camera[0] / world_width).rem_euclid(1.0) } else { camera[0] / world_width };
         let top = if wrap_y { (camera[1] / world_height).rem_euclid(1.0) } else { camera[1] / world_height };
         self.minimap.as_mut().expect("minimap initialized").bind_mut().set_view(
             left, top, camera[3] / world_width, camera[4] / world_height, wrap_x, wrap_y);
-        let (commands, strings) = py__civ3_console__native_api__render_data(&mut session.clone(),
-            camera[0] as f64, camera[1] as f64, camera[2] as f64,
-            camera[3] as f64, camera[4] as f64, camera[5] as i64, -1)
-            .map_err(|error| error.to_string())?;
+        let (commands, strings) = self.render_frame(camera, -1, true)?;
         self.map.as_mut().expect("map initialized").bind_mut().set_render_data(
-            commands.iter().copied().collect(), strings.iter().map(|value| GString::from(value)).collect());
+            commands.iter().copied().collect(),
+            strings.iter().map(|value| GString::from(value)).collect(),
+        );
         Ok(())
+    }
+
+    #[func]
+    fn resize_map_viewport(&mut self) {
+        if let (Some(mut map), Some(viewport)) = (self.map.clone(), self.base().get_viewport()) {
+            let size = viewport.get_visible_rect().size;
+            map.bind_mut().set_view_size(size.x, size.y);
+        }
+    }
+
+    #[func]
+    fn flush_viewport_update(&mut self) {
+        let queued = self.map.as_mut().expect("map initialized").bind_mut().take_viewport_update();
+        if queued {
+            if let Err(error) = self.refresh_viewport() {
+                self.remember(error);
+            }
+        }
+    }
+
+    #[func]
+    pub fn display_revision(&self) -> i64 {
+        self.display_revision
     }
 
     #[func]
@@ -346,6 +917,9 @@ impl PythonGame {
 
     #[func]
     pub fn civilization_pedia(&self, civilization: GString) -> GString {
+        if self.reference.is_some() {
+            return self.reference_text("pedia", json!([civilization.to_string()])).unwrap_or_default().into();
+        }
         self.session.as_ref()
             .and_then(|session| py__civ3_console__native_api__civilization_pedia(
                 &mut session.clone(), &civilization.to_string()).ok())
@@ -355,40 +929,60 @@ impl PythonGame {
 
     #[func]
     pub fn city_interface(&self, city_id: i64) -> GString {
-        match self.session.as_ref() {
-            Some(session) => match py__civ3_console__native_api__city_interface_data(&mut session.clone(), city_id) {
-                Ok(data) => data.into(),
-                Err(error) => {
-                    godot_print!("City interface error: {error}");
-                    GString::new()
-                }
-            },
-            None => GString::new(),
+        if self.reference.is_some() {
+            return self.reference_text("city", json!([city_id])).unwrap_or_else(|error| {
+                godot_print!("City interface error: {error}");
+                String::new()
+            }).into();
+        }
+        let Some(mut session) = self.session.clone() else { return GString::new() };
+        let result = if let Some(media) = &self.scenario_media {
+            openciv3_engine::py__civ3_console__native_api__city_interface_with_art(
+                &mut session, city_id, &media.pedia, false,
+            )
+            .map_err(|error| error.to_string())
+            .and_then(|data| media.city_art(&data))
+        } else {
+            py__civ3_console__native_api__city_interface_data(&mut session, city_id)
+                .map_err(|error| error.to_string())
+        };
+        match result {
+            Ok(data) => data.into(),
+            Err(error) => {
+                godot_print!("City interface error: {error}");
+                GString::new()
+            }
         }
     }
 
     #[func]
     pub fn city_map_data(&mut self, city_id: i64) -> Array<Variant> {
-        let mut result = Array::<Variant>::new();
-        let Some(session) = self.session.as_ref() else { return result; };
         let data = (|| {
-            let (_, _, _, cities, _, _, _) = py__civ3_console__native_api__map_data(&mut session.clone())
-                .map_err(|error| error.to_string())?;
+            let (_, _, _, cities, _, _, _) = self.map_data()?;
             let city = cities.chunks_exact(4).find(|city| city[0] == city_id)
                 .ok_or_else(|| format!("Unknown city: {city_id}"))?;
-            let camera_x = (city[2] + 1) as f64 * 64.0 - 1024.0 / 2.0;
-            let camera_y = (city[3] + 1) as f64 * 32.0 - 419.0 / 2.0;
-            py__civ3_console__native_api__render_data(&mut session.clone(), camera_x, camera_y, 1.0,
-                1024.0, 419.0, -1, city_id).map_err(|error| error.to_string())
+            let center = Vector2i::new(city[2] as i32, city[3] as i32);
+            let plots = if self.reference.is_some() {
+                self.reference_text("city_plots", json!([city_id]))?
+            } else {
+                let mut session = self.session.as_ref().ok_or("Start a campaign first")?.clone();
+                openciv3_engine::py__civ3_console__native_api__city_plot_data(&mut session, city_id)
+                    .map_err(|error| error.to_string())?
+            };
+            let (commands, strings) = self.render_frame(city_camera(center), -1, false)?;
+            let commands = commands.iter().copied().collect::<PackedFloat64Array>();
+            let strings = strings.iter().map(|value| GString::from(value)).collect::<PackedStringArray>();
+            let mut result = Array::<Variant>::new();
+            result.push(&commands.to_variant());
+            result.push(&strings.to_variant());
+            result.push(&center.to_variant());
+            result.push(&GString::from(plots).to_variant());
+            Ok::<_, String>(result)
         })();
-        match data {
-            Ok((commands, strings)) => {
-                result.push(&commands.iter().copied().collect::<PackedFloat64Array>().to_variant());
-                result.push(&strings.iter().map(|value| GString::from(value)).collect::<PackedStringArray>().to_variant());
-            }
-            Err(error) => { self.remember(error); }
-        }
-        result
+        data.unwrap_or_else(|error| {
+            self.remember(error);
+            Array::new()
+        })
     }
 
     #[func]
@@ -403,23 +997,21 @@ impl PythonGame {
 
     #[func]
     pub fn start_with_options(&mut self, civilization: GString, difficulty: GString) -> GString {
+        if let Some(root) = std::env::var_os("OPENCIV3_REFERENCE_ROOT") {
+            let result = (|| {
+                let mut reference = ReferenceEngine::start(root)?;
+                let response = reference.request("start", json!([civilization.to_string(), difficulty.to_string()]))?;
+                let message: String = serde_json::from_value(response).map_err(|error| error.to_string())?;
+                self.activate_reference_engine(reference, message)
+            })();
+            return match result {
+                Ok(message) => message.into(),
+                Err(error) => format!("Reference startup error: {error}").into(),
+            };
+        }
         let result: Result<String, String> = (|| {
-            let session = py__civ3_console__native_api__create_session(&civilization.to_string(), &difficulty.to_string()).map_err(|error| error.to_string())?;
-            let (session, _) = py__civ3_console__native_api__advance(&mut session.clone()).map_err(|error| error.to_string())?;
-            let (session, _) = execute(session, "select 0")?;
-            let (session, founded) = execute(session, &format!("found {civilization}"))?;
-            let (session, research) = execute(session, "research Pottery")?;
-            let (session, _) = execute(session, "economy 10 0")?;
-            let (session, status) = execute(session, "status")?;
-            self.session = Some(session);
-            self.civilization = civilization.to_string();
-            self.difficulty = difficulty.to_string();
-            self.scenario_path.clear();
-            self.history.clear();
-            self.map.as_mut().expect("map initialized").bind_mut().reset_camera();
-            self.refresh_map()?;
-            let message = format!("{founded}\n{research}\n{status}");
-            Ok(self.remember(message))
+            let start = Self::prepare_quick_start(&civilization.to_string(), &difficulty.to_string())?;
+            self.display_native_start(start, String::new(), None)
         })();
         match result {
             Ok(status) => status.into(),
@@ -427,20 +1019,280 @@ impl PythonGame {
         }
     }
 
+    fn prepare_quick_start(civilization: &str, difficulty: &str) -> Result<NativeCampaignStart, String> {
+        let mut session = py__civ3_console__native_api__create_session(civilization, difficulty)
+            .map_err(|error| error.to_string())?;
+        let (session, _) = py__civ3_console__native_api__advance(&mut session).map_err(|error| error.to_string())?;
+        let (session, _) = execute(session, "select 0")?;
+        let (session, founded) = execute(session, &format!("found {civilization}"))?;
+        let (session, research) = execute(session, "research Pottery")?;
+        let (session, _) = execute(session, "economy 10 0")?;
+        let (session, status) = execute(session, "status")?;
+        Ok(NativeCampaignStart { session, media: None, message: format!("{founded}\n{research}\n{status}") })
+    }
+
+    #[func]
+    pub fn choose_city_production(&mut self, city_id: i64, option: GString) -> GString {
+        let option = option.to_string();
+        if option.trim().is_empty() {
+            return "Native command error: Choose a production option".into();
+        }
+        // Keep the existing command and checkpoint replay path for production orders.
+        self.command(format!("produce {city_id} {option}").into())
+    }
+
+    fn visible_unit_motion(&self) -> Result<Vec<UnitMotion>, String> {
+        if self.reference.is_some() {
+            return serde_json::from_value(self.reference_request("unit_motion", json!([]))?)
+                .map_err(|error| error.to_string());
+        }
+        let session = self.session.as_ref().ok_or("Start a campaign first")?;
+        if let Some(media) = &self.scenario_media {
+            return openciv3_engine::py__civ3_console__native_api__unit_motion_data_with_art(
+                &mut session.clone(), &media.pedia, false,
+            ).map_err(|error| error.to_string());
+        }
+        openciv3_engine::py__civ3_console__native_api__unit_motion_data(&mut session.clone())
+            .map_err(|error| error.to_string())
+    }
+
+    #[func]
+    pub fn bombard_tile(&mut self, x: i64, y: i64) -> GString {
+        self.bombard_with_playback(x, y, "")
+    }
+
+    fn bombard_with_playback(&mut self, x: i64, y: i64, token: &str) -> GString {
+        let result = (|| {
+            let (message, replay): (String, Option<BombardPlayback>) = if self.reference.is_some() {
+                serde_json::from_value(self.reference_request("bombard_replay", json!([x, y, token]))?)
+                    .map_err(|error| error.to_string())?
+            } else {
+                let mut session = self
+                    .session
+                    .as_ref()
+                    .ok_or("Start a campaign first")?
+                    .clone();
+                let (next, message, replay) = if let Some(media) = &self.scenario_media {
+                    openciv3_engine::py__civ3_console__native_api__bombard_replay_with_art(
+                        &mut session, x, y, &media.pedia, false, &token.to_owned(),
+                    ).map_err(|error| error.to_string())?
+                } else {
+                    openciv3_engine::py__civ3_console__native_api__bombard_replay(&mut session, x, y, &token.to_owned())
+                        .map_err(|error| error.to_string())?
+                };
+                self.session = Some(next);
+                let command = if token.is_empty() { format!("bombard {x} {y}") }
+                    else { format!("war-bombard {x} {y} {token}") };
+                self.history.push(command);
+                (message, replay)
+            };
+            self.refresh_map()?;
+            if let Some(replay) = replay {
+                self.map
+                    .as_mut()
+                    .expect("map initialized")
+                    .bind_mut()
+                    .play_bombardment(replay);
+            }
+            Ok::<_, String>(message)
+        })();
+        match result {
+            Ok(message) => self.remember(message).into(),
+            Err(error) => self
+                .remember(format!("Native command error: {error}"))
+                .into(),
+        }
+    }
+
     #[func]
     pub fn command(&mut self, command: GString) -> GString {
-        let Some(session) = self.session.take() else {
+        let line = command.to_string();
+        let mut words = line.split_whitespace();
+        if let (Some("bombard"), Some(x), Some(y), None) =
+            (words.next(), words.next(), words.next(), words.next())
+        {
+            if let (Ok(x), Ok(y)) = (x.parse(), y.parse()) {
+                return self.bombard_tile(x, y);
+            }
+        }
+        match line.split_whitespace().collect::<Vec<_>>().as_slice() {
+            ["explore"] => self.automation_order("explore"),
+            ["automate"] => self.automation_order("automate"),
+            ["end"] => self.finish_turn("end"),
+            ["end", "interactive"] => self.finish_turn("end interactive"),
+            ["trade", "accept"] => self.finish_turn("trade accept"),
+            ["trade", "decline"] => self.finish_turn("trade decline"),
+            _ => self.apply_command(command),
+        }
+    }
+
+    #[func]
+    pub fn take_turn_notices(&mut self) -> GString {
+        json!(std::mem::take(&mut self.turn_notices)).to_string().into()
+    }
+
+    fn collect_unit_audio(&self, session: &mut ConsoleSession) -> Vec<UnitAudioCue> {
+        let game = &mut session.controller.game;
+        let Some(pending) = game.unit_sound_cues.take().filter(|pending| !pending.is_empty()) else {
+            return vec![];
+        };
+        if let Some(media) = &self.scenario_media {
+            openciv3_engine::py__civ3_console__native_api__unit_audio_with_art(
+                game, &pending, &media.pedia, false,
+            ).unwrap_or_default()
+        } else {
+            openciv3_engine::py__civ3_console__native_api__unit_audio(game, &pending).unwrap_or_default()
+        }
+    }
+
+    fn automation_order(&mut self, action: &str) -> GString {
+        self.turn_notices.clear();
+        let result = (|| {
+            let (message, (movement, battle), notices, audio): (String, TurnRoute, Vec<TurnNotice>, Vec<UnitAudioCue>) =
+                if self.reference.is_some() {
+                    serde_json::from_value(self.reference_request("automation_replay", json!([action]))?)
+                        .map_err(|error| error.to_string())?
+                } else {
+                    let mut session = self.session.as_ref().ok_or("Start a campaign first")?.clone();
+                    session.controller.game.unit_sound_cues = Some(vec![]);
+                    let (mut next, message, route, notices) = if let Some(media) = &self.scenario_media {
+                        openciv3_engine::py__civ3_console__native_api__automation_replay_with_art(
+                            &mut session, action, &media.pedia, false,
+                        ).map_err(|error| error.to_string())?
+                    } else {
+                        openciv3_engine::py__civ3_console__native_api__automation_replay(&mut session, action)
+                            .map_err(|error| error.to_string())?
+                    };
+                    let audio = self.collect_unit_audio(&mut next);
+                    self.session = Some(next);
+                    self.history.push(action.to_owned());
+                    (message, route, notices, audio)
+                };
+            self.refresh_map()?;
+            if let Some(map) = self.map.as_mut() {
+                let mut map = map.bind_mut();
+                map.play_order(movement, battle);
+                map.queue_unit_audio(audio);
+            }
+            self.turn_notices = notices;
+            Ok::<_, String>(message)
+        })();
+        match result {
+            Ok(message) => self.remember(message).into(),
+            Err(error) => self.remember(format!("Native command error: {error}")).into(),
+        }
+    }
+
+    fn finish_turn(&mut self, command: &str) -> GString {
+        self.turn_notices.clear();
+        let before = self.visible_unit_motion().unwrap_or_default();
+        let result = (|| {
+            let (message, battles, routes, notices, audio):
+                (String, Vec<TurnBattle>, Vec<TurnRoute>, Vec<TurnNotice>, Vec<UnitAudioCue>) = if self.reference.is_some() {
+                serde_json::from_value(self.reference_request("turn_playback", json!([command]))?)
+                    .map_err(|error| error.to_string())?
+            } else {
+                let mut session = self.session.as_ref().ok_or("Start a campaign first")?.clone();
+                session.controller.game.unit_sound_cues = Some(vec![]);
+                let (mut next, message, battles, routes, notices) = if let Some(media) = &self.scenario_media {
+                    openciv3_engine::py__civ3_console__native_api__turn_playback_with_art(
+                        &mut session, command, &media.pedia, false,
+                    ).map_err(|error| error.to_string())?
+                } else {
+                    openciv3_engine::py__civ3_console__native_api__turn_playback(&mut session, command)
+                        .map_err(|error| error.to_string())?
+                };
+                let audio = self.collect_unit_audio(&mut next);
+                let (next, status) = execute(next, "status")?;
+                let (next, cities) = execute(next, "cities")?;
+                self.session = Some(next);
+                self.history.push(command.to_owned());
+                (format!("{message}\n{status}\n{cities}"), battles, routes, notices, audio)
+            };
+            self.refresh_map()?;
+            let mut after = self.visible_unit_motion().unwrap_or_default();
+            after.retain(|(id, _, _, _)| {
+                !battles.iter().any(|(melee, bombard)| {
+                    melee.as_ref().is_some_and(|(_, attacker, defender, _, _, defensive_bombard, _, _)| {
+                        *id == attacker.0 || *id == defender.0
+                            || defensive_bombard.as_ref().is_some_and(|(bombarder, _)| *id == bombarder.0)
+                    })
+                        || bombard.as_ref().is_some_and(|battle| {
+                            *id == battle.0.0 || battle.1.as_ref().is_some_and(|unit| *id == unit.0)
+                        })
+                }) && !routes.iter().any(|(_, melee)| {
+                    melee.as_ref().is_some_and(|(_, _, defender, _, _, defensive_bombard, _, _)| {
+                        *id == defender.0
+                            || defensive_bombard.as_ref().is_some_and(|(bombarder, _)| *id == bombarder.0)
+                    })
+                })
+            });
+            if let Some(map) = self.map.as_mut() {
+                let mut map = map.bind_mut();
+                map.play_turn_movements(before, after);
+                map.play_turn_events(battles, routes);
+                map.queue_unit_audio(audio);
+            }
+            self.turn_notices = notices;
+            Ok::<_, String>(message)
+        })();
+        match result {
+            Ok(message) => self.remember(message).into(),
+            Err(error) => self.remember(format!("Native command error: {error}")).into(),
+        }
+    }
+
+    fn apply_command(&mut self, command: GString) -> GString {
+        self.apply_command_impl(command, false)
+    }
+
+    fn apply_command_impl(&mut self, command: GString, confirmed_order: bool) -> GString {
+        let command = command.to_string();
+        let capture_audio = confirmed_order
+            || matches!(command.split_whitespace().next(), Some("fortify" | "work" | "mapstack"));
+        if self.reference.is_some() {
+            if !capture_audio {
+                return self.reference_change("command", json!([command]));
+            }
+            let result = (|| {
+                let operation = if confirmed_order { "unit_order" } else { "command_audio" };
+                let (message, notices, audio): (String, Vec<TurnNotice>, Vec<UnitAudioCue>) = serde_json::from_value(
+                    self.reference_request(operation, json!([command]))?
+                ).map_err(|error| error.to_string())?;
+                self.refresh_map().map_err(|error| format!("Reference display error: {error}"))?;
+                self.turn_notices.extend(notices);
+                if let Some(map) = &mut self.map {
+                    map.bind_mut().queue_unit_audio(audio);
+                }
+                Ok::<_, String>(self.remember(message))
+            })();
+            return result.unwrap_or_else(|error| format!("Native command error: {error}")).into();
+        }
+        let Some(mut session) = self.session.take() else {
             return "Start a campaign first".into();
         };
         let backup = session.clone();
         let result: Result<String, String> = (|| {
-            let command = command.to_string();
-            let (session, output) = execute(session, &command)?;
+            if capture_audio {
+                session.controller.game.unit_sound_cues = Some(vec![]);
+            }
+            let (mut session, output, notices) = if confirmed_order {
+                openciv3_engine::py__civ3_console__native_api__execute_unit_order(&mut session, &command)
+                    .map_err(|error| error.to_string())?
+            } else {
+                let (session, output) = execute(session, &command)?;
+                (session, output, vec![])
+            };
+            let audio = if capture_audio { self.collect_unit_audio(&mut session) } else { vec![] };
             let (session, status) = execute(session, "status")?;
             let (session, cities) = execute(session, "cities")?;
             self.session = Some(session);
-            self.history.push(command);
             self.refresh_map()?;
+            self.history.push(command);
+            self.turn_notices.extend(notices);
+            if let Some(map) = &mut self.map {
+                map.bind_mut().queue_unit_audio(audio);
+            }
             let message = format!("{output}\n{status}\n{cities}");
             Ok(self.remember(message))
         })();
@@ -454,10 +1306,15 @@ impl PythonGame {
     }
 
     fn cycle_selection(&mut self, wait: bool) -> GString {
+        if self.reference.is_some() {
+            return self.reference_change("cycle", json!([wait]));
+        }
         let Some(session) = self.session.as_ref() else { return "Start a campaign first".into(); };
         match py__civ3_console__native_api__cycle_unit(&mut session.clone(), wait) {
             Ok((session, message)) => {
                 self.session = Some(session);
+                let selection = if wait { "wait" } else { "next" };
+                self.history.push(format!("cycle-selection {selection}"));
                 if let Err(error) = self.refresh_map() { self.remember(error); }
                 self.remember(message).into()
             }
@@ -476,7 +1333,33 @@ impl PythonGame {
     }
 
     #[func]
+    pub fn campaign_status(&self) -> GString {
+        self.campaign_summary.as_str().into()
+    }
+
+    #[func]
+    pub fn unit_portrait(&mut self, unit: i64, x: i64, y: i64) -> Dictionary {
+        if let Some(map) = self.map.as_mut() {
+            let portrait = map.bind_mut().portrait_for_visible_unit(unit);
+            if !portrait.is_empty() {
+                return portrait;
+            }
+        }
+        // The player can select a unit outside the current view. Generate a small
+        // draw list around it without moving the real camera.
+        let camera = [(x + 1) as f32 * 64.0 - 128.0, (y + 1) as f32 * 32.0 - 96.0,
+                      1.0, 256.0, 192.0, unit as f32];
+        let Ok((commands, strings)) = self.render_frame(camera, -1, false) else {
+            return Dictionary::new();
+        };
+        self.map.as_mut().expect("map initialized").bind_mut().portrait_from_frame(&commands, &strings, unit)
+    }
+
+    #[func]
     pub fn unit_interface(&self) -> GString {
+        if self.reference.is_some() {
+            return self.reference_unit.as_str().into();
+        }
         self.session.as_ref()
             .and_then(|session| py__civ3_console__native_api__unit_interface_data(&mut session.clone()).ok())
             .unwrap_or_else(|| "{}".into())
@@ -484,51 +1367,323 @@ impl PythonGame {
     }
 
     #[func]
+    pub fn apply_confirmed_unit_order(&mut self, command: GString) -> GString {
+        let line = command.to_string();
+        let mut words = line.split_whitespace();
+        let action = match (words.next(), words.next()) {
+            (Some("unit-order"), Some(action @ ("found" | "disband"))) => Some(action),
+            _ => None,
+        };
+        let motion = action.and_then(|action| self.unit_order_motion(action));
+        let result = self.apply_command_impl(command, true);
+        if let (Some(motion), Some(mut map)) = (motion, self.map.clone()) {
+            let failed = result.to_string().lines().next().is_some_and(|line| line.contains(" error:"));
+            if !failed {
+                map.bind_mut().play_unit_order(motion, if action == Some("found") { "build" } else { "death" });
+            }
+        }
+        result
+    }
+
+    fn unit_order_motion(&self, action: &str) -> Option<UnitOrderMotion> {
+        if self.reference.is_some() {
+            return serde_json::from_value(self.reference_request("unit_order_motion", json!([action])).ok()?)
+                .ok().flatten();
+        }
+        let mut session = self.session.clone()?;
+        if let Some(media) = &self.scenario_media {
+            return openciv3_engine::py__civ3_console__native_api__unit_order_motion(
+                &mut session, &action.to_owned(), &media.pedia, false,
+            ).ok().flatten();
+        }
+        openciv3_engine::py__civ3_console__native_api__standalone_unit_order_motion(&mut session, &action.to_owned())
+            .ok().flatten()
+    }
+
+    fn notify_selected_worker(&self, message: &str) {
+        if message.starts_with("Selected ") {
+            if let Some(mut shell) = self.base().get_parent() {
+                shell.call_deferred("selected_worker_clicked", &[]);
+            }
+        }
+    }
+
+    #[func]
+    pub fn begin_rebase(&mut self) -> GString {
+        let data = self.advisor_interface("rebase".into(), "".into()).to_string();
+        let preview: RebasePreview = match serde_json::from_str(&data) {
+            Ok(preview) => preview,
+            Err(_) => return "Select an aircraft that can rebase during your turn".into(),
+        };
+        if preview.targets.is_empty() {
+            return "No friendly air base is in rebase range".into();
+        }
+        let Some(map) = self.map.as_mut() else { return "Start a campaign first".into() };
+        map.bind_mut().show_rebase_targets(preview);
+        "Choose a marked air base".into()
+    }
+
+    #[func]
+    pub fn commit_rebase(&mut self, turn: i64, unit: i64, x: i64, y: i64) -> GString {
+        self.apply_command(format!("rebase-order {turn} {unit} {x} {y}").into())
+    }
+
+    #[func]
+    pub fn preview_route(&mut self, x: i64, y: i64) {
+        let map = self.map.as_ref().expect("map initialized");
+        if !map.bind().wants_route(x, y) {
+            return;
+        }
+        let route = self.plan_route(x, y);
+        let mut map = self.map.as_mut().expect("map initialized").bind_mut();
+        match route {
+            Ok(preview) => map.set_route_preview(preview),
+            Err(error) => {
+                map.set_route_preview(None);
+                godot_print!("Could not preview route: {error}");
+            }
+        }
+    }
+
+    fn plan_route(&self, x: i64, y: i64) -> Result<Option<RoutePreview>, String> {
+        if self.reference.is_some() {
+            return serde_json::from_value(self.reference_request("route_preview", json!([x, y]))?)
+                .map_err(|error| error.to_string());
+        }
+        let Some(session) = self.session.as_ref() else { return Ok(None) };
+        openciv3_engine::py__civ3_console__native_api__route_preview(&mut session.clone(), x, y)
+            .map_err(|error| error.to_string())
+    }
+
+    fn move_with_playback(&mut self, x: i64, y: i64, token: &str, direct: bool) -> GString {
+        let result = (|| {
+            let (message, replay, battle, notice): (String, MoveReplay, Option<MeleePlayback>, String) = if self
+                .reference
+                .is_some()
+            {
+                serde_json::from_value(self.reference_request("move_replay", json!([x, y, token, direct]))?)
+                    .map_err(|error| error.to_string())?
+            } else {
+                let mut session = self
+                    .session
+                    .as_ref()
+                    .ok_or("Start a campaign first")?
+                    .clone();
+                let (next, message, replay, battle, notice) = if let Some(media) = &self.scenario_media {
+                    openciv3_engine::py__civ3_console__native_api__move_replay_with_art(
+                        &mut session, x, y, &media.pedia, false, &token.to_owned(), direct,
+                    ).map_err(|error| error.to_string())?
+                } else {
+                    openciv3_engine::py__civ3_console__native_api__move_replay(&mut session, x, y, &token.to_owned(), direct)
+                        .map_err(|error| error.to_string())?
+                };
+                self.session = Some(next);
+                let command = if !token.is_empty() { format!("war-move {x} {y} {token}") }
+                    else if direct { format!("step {x} {y}") }
+                    else { format!("move {x} {y}") };
+                self.history.push(command);
+                (message, replay, battle, notice)
+            };
+            self.refresh_map()?;
+            self.map
+                .as_mut()
+                .expect("map initialized")
+                .bind_mut()
+                .play_order(replay, battle);
+            self.notify_map_order(&notice, x, y);
+            Ok::<_, String>(message)
+        })();
+        match result {
+            Ok(message) => self.remember(message).into(),
+            Err(error) => {
+                if token.is_empty() {
+                    self.notify_map_order(&error, x, y);
+                }
+                format!("Native command error: {error}").into()
+            }
+        }
+    }
+
+    fn notify_map_order(&self, message: &str, x: i64, y: i64) {
+        if !message.is_empty() {
+            if let Some(mut shell) = self.base().get_parent() {
+                shell.call_deferred("queue_map_order_notice", &[
+                    GString::from(message).to_variant(), x.to_variant(), y.to_variant(),
+                ]);
+            }
+        }
+    }
+
+    fn request_map_order(&mut self, action: &str, x: i64, y: i64) {
+        let quote_action = if action == "step" { "move" } else { action };
+        let response = self.advisor_interface("war-order".into(), format!("{quote_action} {x} {y}").into());
+        let quote: Value = match serde_json::from_str(&response.to_string()) {
+            Ok(quote) => quote,
+            Err(error) => {
+                let message = format!("Could not check the order: {error}");
+                self.notify_map_order(&message, x, y);
+                self.remember(message);
+                return;
+            }
+        };
+        if let Some(error) = quote["error"].as_str() {
+            self.notify_map_order(error, x, y);
+            self.remember(error.to_owned());
+            return;
+        }
+        if quote["token"].is_string() {
+            if action == "bombard" {
+                self.end_bombard_targeting();
+            }
+            if let Some(mut shell) = self.base().get_parent() {
+                shell.call_deferred("show_war_order", &[
+                    GString::from(quote_action).to_variant(), x.to_variant(), y.to_variant(), response.to_variant(),
+                ]);
+            }
+            return;
+        }
+        let message = if action == "bombard" { self.bombard_with_playback(x, y, "") }
+            else { self.move_with_playback(x, y, "", action == "step") };
+        if action == "bombard" {
+            let text = message.to_string();
+            if let Some(error) = text.strip_prefix("Native command error: ") {
+                self.notify_map_order(error, x, y);
+            } else {
+                self.end_bombard_targeting();
+                self.notify_map_order(&text, x, y);
+            }
+        }
+        self.show_message(message);
+    }
+
+    fn end_bombard_targeting(&mut self) {
+        if let Some(map) = self.map.as_mut() {
+            map.bind_mut().set_bombard_mode(false);
+        }
+    }
+
+    #[func]
+    pub fn request_step(&mut self, x: i64, y: i64) {
+        self.request_map_order("step", x, y);
+    }
+
+    #[func]
+    pub fn request_bombardment(&mut self, x: i64, y: i64) {
+        if self.map.as_ref().is_some_and(|map| map.bind().bombard_active()) {
+            self.request_map_order("bombard", x, y);
+        }
+    }
+
+    #[func]
+    pub fn confirm_war_order(&mut self, action: GString, x: i64, y: i64, token: GString) -> GString {
+        let token = token.to_string();
+        if token.is_empty() {
+            return "Native command error: The order needs confirmation".into();
+        }
+        match action.to_string().as_str() {
+            "move" => self.move_with_playback(x, y, &token, true),
+            "bombard" => {
+                let message = self.bombard_with_playback(x, y, &token);
+                let text = message.to_string();
+                if !text.starts_with("Native command error: ") {
+                    self.notify_map_order(&text, x, y);
+                }
+                message
+            }
+            _ => "Native command error: Unknown war order".into(),
+        }
+    }
+
+    #[func]
+    pub fn commit_route(&mut self, x: i64, y: i64) {
+        let map = self.map.as_ref().expect("map initialized");
+        if !map.bind().route_active() {
+            return;
+        }
+        // A click can arrive without a prior mouse-motion event. Validate against
+        // current state either way before passing the destination to movement.
+        match self.plan_route(x, y) {
+            Ok(Some((target, steps, _, _, _))) if !steps.is_empty() => {
+                self.map.as_mut().expect("map initialized").bind_mut().set_route_mode(false);
+                self.request_map_order("move", target.0, target.1);
+                return;
+            }
+            Ok(_) => {
+                let message = "Choose a reachable destination.";
+                self.notify_map_order(message, x, y);
+                self.remember(message.into());
+            }
+            Err(error) => {
+                self.notify_map_order(&error, x, y);
+                self.remember(error);
+            }
+        };
+    }
+
+    #[func]
     pub fn map_clicked(&mut self, x: i64, y: i64, button: i64) {
         if button == 1 {
+            if self.reference.is_some() {
+                let message = self.reference_change("select", json!([x, y]));
+                self.notify_selected_worker(&message.to_string());
+                self.show_message(message);
+                return;
+            }
             let Some(session) = self.session.as_ref() else { return; };
             match py__civ3_console__native_api__select_tile(&mut session.clone(), x, y) {
                 Ok((session, message)) => {
                     self.session = Some(session);
+                    self.history.push(format!("map-select {x} {y}"));
                     if let Err(error) = self.refresh_map() { self.remember(error); }
+                    self.notify_selected_worker(&message);
                     self.remember(message);
                 }
                 Err(error) => { self.show_message(format!("Native command error: {error}").into()); }
             }
         } else if button == 2 {
-            let message = self.command(format!("move {x} {y}").into());
-            self.show_message(message);
+            self.request_map_order("move", x, y);
+        }
+    }
+
+    #[func]
+    pub fn map_context_data(&self, x: i64, y: i64) -> GString {
+        let data = if self.reference.is_some() {
+            self.reference_text("map_context", json!([x, y]))
+        } else if let Some(session) = self.session.as_ref() {
+            openciv3_engine::py__civ3_console__native_api__map_context_data(&mut session.clone(), x, y)
+                .map_err(|error| error.to_string())
+        } else {
+            return "{}".into();
+        };
+        data.unwrap_or_else(|error| {
+            godot_print!("Map inspection error: {error}");
+            "{}".to_owned()
+        }).into()
+    }
+
+    #[func]
+    pub fn map_context_clicked(&mut self, x: i64, y: i64, point: Vector2, shift: bool, alt: bool) {
+        if let Some(mut shell) = self.base().get_parent() {
+            shell.call_deferred("open_map_context", &[x.to_variant(), y.to_variant(),
+                point.to_variant(), shift.to_variant(), alt.to_variant()]);
         }
     }
 
     #[func]
     pub fn city_clicked(&mut self, x: i64, y: i64, screen_x: f32, screen_y: f32) {
-        let Some(session) = self.session.as_ref() else {
+        let observing = if self.reference.is_some() {
+            serde_json::from_str::<Value>(&self.reference_unit)
+                .is_ok_and(|unit| unit["observer"].as_bool() == Some(true))
+        } else {
+            self.session.as_ref().is_some_and(|session| session.controller.game.observer_mode)
+        };
+        if observing {
+            self.map_context_clicked(x, y, Vector2::new(screen_x, screen_y), false, true);
             return;
-        };
-        let (_, _, _, cities, _, _, _) = match py__civ3_console__native_api__map_data(&mut session.clone()) {
-            Ok(data) => data,
-            Err(_) => return,
-        };
-        let mut selected = cities.chunks_exact(4).find(|city| city[2] == x && city[3] == y).map(|city| city[0]);
-        if screen_x >= 0.0 {
-            let camera = self.map.as_ref().expect("map initialized").bind().camera_values();
-            let mut best = f32::MAX;
-            for city in cities.chunks_exact(4) {
-                let city_x = (city[2] + 1) as f32 * 64.0 * camera[2] - camera[0];
-                let city_y = (city[3] + 1) as f32 * 32.0 * camera[2] - camera[1];
-                let score = ((screen_x - city_x) / (96.0 * camera[2])).powi(2)
-                    + ((screen_y - city_y) / (90.0 * camera[2])).powi(2);
-                if score < best {
-                    best = score;
-                    selected = Some(city[0]);
-                }
-            }
-            if best > 1.0 {
-                selected = None;
-            }
         }
-        if let Some(identifier) = selected {
+        let context = self.map_context_data(x, y).to_string();
+        let Ok(tile) = serde_json::from_str::<Value>(&context) else { return };
+        if let Some(identifier) = tile["city"]["id"].as_i64() {
             if let Some(mut parent) = self.base().get_parent() {
                 parent.set("selected_city", &identifier.to_variant());
                 parent.call_deferred("show_production", &[]);
@@ -538,14 +1693,38 @@ impl PythonGame {
 
     #[func]
     pub fn center_on_tile(&mut self, x: i64, y: i64) {
-        self.map.as_mut().expect("map initialized").bind_mut().center_tile(x, y);
-        if let Err(error) = self.refresh_map() {
+        self.map.as_mut().expect("map initialized").bind_mut().position_camera(x, y);
+        if let Err(error) = self.refresh_viewport() {
             self.remember(error);
         }
     }
 
     #[func]
+    pub fn center_on_capital(&mut self) {
+        let focus = if self.reference.is_some() {
+            self.reference_request("capital_focus", json!([])).and_then(|value| {
+                serde_json::from_value(value).map_err(|error| error.to_string())
+            })
+        } else if let Some(session) = &self.session {
+            py__civ3_console__native_api__capital_focus(&session.controller.game)
+                .map_err(|error| error.to_string())
+        } else {
+            return;
+        };
+        match focus {
+            Ok(Some((x, y))) => self.center_on_tile(x, y),
+            Ok(None) => {}
+            Err(error) => {
+                self.remember(error);
+            }
+        }
+    }
+
+    #[func]
     pub fn auto_play(&mut self, turns: i64) -> GString {
+        if self.reference.is_some() {
+            return self.reference_change("command", json!([format!("auto {turns}")]));
+        }
         let Some(session) = self.session.take() else {
             return "Start a campaign first".into();
         };
@@ -597,40 +1776,342 @@ impl PythonGame {
         }
     }
 
+    fn prepare_biq(&mut self, path: &GString) -> Result<Value, String> {
+        self.prepared_scenario = None;
+        let path = ProjectSettings::singleton().globalize_path(path).to_string();
+        if let Some(root) = std::env::var_os("OPENCIV3_REFERENCE_ROOT") {
+            let mut reference = ReferenceEngine::start(root)?;
+            let choices = reference.request("prepare_scenario", json!([path]))?;
+            self.prepared_scenario = Some(PreparedCampaign::Reference(reference));
+            return Ok(choices);
+        }
+        let campaign = Self::read_authored_campaign(&path)?
+            .ok_or("Configure the Civilization III media directory before loading a scenario")?;
+        let definition = &campaign.definition;
+        let media = ScenarioMedia::open(campaign.install.clone(), definition)?;
+        let choices = openciv3_engine::py__civ3_console__native_api__scenario_choices(definition, &media.pedia)
+            .map_err(|error| error.to_string())?;
+        let mut choices: Value = serde_json::from_str(&choices).map_err(|error| error.to_string())?;
+        if let Some(profiles) = choices["profiles"].as_array_mut() {
+            for profile in profiles {
+                if let Some(path) = profile["portrait"].as_str().filter(|path| !path.is_empty()) {
+                    let resolved = media.resolve(&path.replace('\\', "/"), false);
+                    profile["portrait"] = json!(if std::path::Path::new(&resolved).is_file() { resolved } else { String::new() });
+                }
+            }
+        }
+        self.prepared_scenario = Some(PreparedCampaign::Authored(campaign));
+        Ok(choices)
+    }
+
+    fn activate_prepared_biq(&mut self, civilization: &str, difficulty: &str) -> Result<String, String> {
+        if let Some(PreparedCampaign::Authored(campaign)) = &self.prepared_scenario {
+            let message = self.start_authored_campaign(campaign.clone(), civilization, difficulty)?;
+            self.prepared_scenario = None;
+            return Ok(message);
+        }
+        let Some(PreparedCampaign::Reference(reference)) = &mut self.prepared_scenario else {
+            return Err("Choose a scenario first".into());
+        };
+        let message: String = serde_json::from_value(
+            reference.request("start_scenario", json!([civilization, difficulty]))?
+        ).map_err(|error| error.to_string())?;
+        let Some(PreparedCampaign::Reference(reference)) = self.prepared_scenario.take() else {
+            return Err("Choose a scenario first".into());
+        };
+        self.activate_reference_engine(reference, message)
+    }
+
+    fn activate_reference_engine(
+        &mut self, mut reference: ReferenceEngine, message: String,
+    ) -> Result<String, String> {
+        let focus = serde_json::from_value(reference.request("focus", json!([]))?)
+            .map_err(|error| error.to_string())?;
+        let media: Option<(Vec<String>, Option<String>)> =
+            serde_json::from_value(reference.request("unit_media_settings", json!([]))?)
+                .map_err(|error| error.to_string())?;
+        let assets = media.zip(crate::config_native::classic_media_root())
+            .map(|((mods, encoding), root)| crate::config_native::ScenarioAssetPaths::new(root, &mods, encoding));
+        let previous = self.reference.replace(RefCell::new(reference));
+        let previous_assets = self.begin_campaign_playback(assets);
+        if let Err(error) = self.refresh_map_at(focus) {
+            self.reference = previous;
+            self.begin_campaign_playback(previous_assets);
+            let _ = self.refresh_map();
+            return Err(error);
+        }
+        Ok(self.remember(message))
+    }
+
+    #[func]
+    pub fn prepare_scenario(&mut self, path: GString) -> GString {
+        self.reference_biq_options(path)
+    }
+
+    #[func]
+    pub fn discard_prepared_scenario(&mut self) {
+        self.prepared_scenario = None;
+    }
+
+    #[func]
+    pub fn reference_biq_options(&mut self, path: GString) -> GString {
+        match self.prepare_biq(&path) {
+            Ok(choices) => choices.to_string().into(),
+            Err(error) => json!({"error": error}).to_string().into(),
+        }
+    }
+
+    #[func]
+    pub fn start_reference_biq(&mut self, civilization: GString, difficulty: GString) -> GString {
+        match self.activate_prepared_biq(&civilization.to_string(), &difficulty.to_string()) {
+            Ok(status) => status.into(),
+            Err(error) => format!("BIQ load error: {error}").into(),
+        }
+    }
+
+    fn read_authored_campaign(path: &str) -> Result<Option<AuthoredCampaign>, String> {
+        let Some(install) = crate::config_native::classic_media_root() else {
+            return Ok(None);
+        };
+        Self::decode_classic_campaign(install, path).map(Some)
+    }
+
+    fn decode_classic_campaign(install: std::path::PathBuf, path: &str) -> Result<AuthoredCampaign, String> {
+        let Some(defaults) = crate::config_native::case_insensitive_file(&install, "Conquests/conquests.biq") else {
+            return Err("Could not find Conquests/conquests.biq".into());
+        };
+        let data = read_raw_biq(std::path::Path::new(path))?;
+        let defaults = read_raw_biq(&defaults)?;
+        let definition = openciv3_engine::py__civ3_console__native_api__decode_campaign_scenario(
+            path, &data, &Some(defaults), 0, &None,
+        ).map_err(|error| error.to_string())?;
+        Ok(AuthoredCampaign { definition, install, path: path.to_owned() })
+    }
+
+    fn start_authored_campaign(
+        &mut self, campaign: AuthoredCampaign, civilization: &str, difficulty: &str,
+    ) -> Result<String, String> {
+        let path = campaign.path.clone();
+        let start = Self::prepare_authored_start(campaign, civilization, difficulty)?;
+        self.display_native_start(start, path, None)
+    }
+
+    fn prepare_authored_start(
+        campaign: AuthoredCampaign, civilization: &str, difficulty: &str,
+    ) -> Result<NativeCampaignStart, String> {
+        let AuthoredCampaign { definition, install, .. } = campaign;
+        let media = ScenarioMedia::open(install, &definition)?;
+        let session = openciv3_engine::py__civ3_console__native_api__create_scenario_session(
+            definition, civilization, difficulty,
+        ).map_err(|error| error.to_string())?;
+        Self::prepare_classic_start(session, media)
+    }
+
+    fn display_native_start(
+        &mut self, start: NativeCampaignStart, path: String, world_plan: Option<WorldPlan>,
+    ) -> Result<String, String> {
+        let NativeCampaignStart { session, media, message } = start;
+        let definition = &session.controller.game.scenario;
+        let civilization = definition.selected_civilization.clone();
+        let difficulty = definition.selected_difficulty.clone();
+        self.display_session(session, media)?;
+        self.civilization = civilization;
+        self.difficulty = difficulty;
+        self.scenario_path = path;
+        self.world_plan = world_plan;
+        self.imported_snapshot = None;
+        self.history.clear();
+        Ok(self.remember(message))
+    }
+
+    fn prepare_classic_start(
+        mut session: ConsoleSession, media: ScenarioMedia,
+    ) -> Result<NativeCampaignStart, String> {
+        let (mut session, message) = py__civ3_console__native_api__advance(&mut session)
+            .map_err(|error| error.to_string())?;
+        let status = py__civ3_console__native_api__status(&mut session).map_err(|error| error.to_string())?;
+        Ok(NativeCampaignStart { session, media: Some(media), message: format!("{message}\n{status}") })
+    }
+
+    fn display_session(&mut self, session: ConsoleSession, media: Option<ScenarioMedia>) -> Result<(), String> {
+        let focus = py__civ3_console__native_api__campaign_focus(&session.controller.game)
+            .map_err(|error| error.to_string())?;
+        let assets = media.as_ref().map(|media| media.assets.clone());
+        let previous = self.session.replace(session);
+        let previous_media = std::mem::replace(&mut self.scenario_media, media);
+        let previous_assets = self.begin_campaign_playback(assets);
+        if let Err(error) = self.refresh_map_at(focus) {
+            self.session = previous;
+            self.scenario_media = previous_media;
+            self.begin_campaign_playback(previous_assets);
+            let _ = self.refresh_map();
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    fn begin_campaign_playback(
+        &mut self, assets: Option<crate::config_native::ScenarioAssetPaths>,
+    ) -> Option<crate::config_native::ScenarioAssetPaths> {
+        self.atlas_sheets.get_mut().clear();
+        let mut map = self.map.as_mut().expect("map initialized").bind_mut();
+        map.reset_camera();
+        map.replace_playback_assets(assets)
+    }
+
+    fn world_rules(install: std::path::PathBuf) -> Result<AuthoredCampaign, String> {
+        let path = crate::config_native::case_insensitive_file(&install, "Conquests/conquests.biq")
+            .ok_or("Could not find Conquests/conquests.biq")?;
+        Self::decode_classic_campaign(install, &path.to_string_lossy())
+    }
+
+    #[func]
+    pub fn new_world_options(&self) -> GString {
+        let result = if let Some(root) = std::env::var_os("OPENCIV3_REFERENCE_ROOT") {
+            ReferenceEngine::start(root).and_then(|mut engine| {
+                serde_json::from_value(engine.request("world_options", json!([]))?).map_err(|error| error.to_string())
+            })
+        } else {
+            crate::config_native::classic_media_root().ok_or_else(|| "Select a Civilization III installation".to_owned())
+                .and_then(Self::world_rules).and_then(|rules| {
+                openciv3_engine::py__civ3_console__native_api__new_world_options(&rules.definition)
+                    .map_err(|error| error.to_string())
+            })
+        };
+        result.unwrap_or_else(|error| json!({"error": error}).to_string()).into()
+    }
+
+    fn prepare_world(
+        plan: WorldPlan, install: std::path::PathBuf, reference_root: Option<std::ffi::OsString>,
+    ) -> Result<GeneratedWorldStart, String> {
+        if let Some(root) = reference_root {
+            let mut reference = ReferenceEngine::start_with_media(root, Some(&install))?;
+            let message: String = serde_json::from_value(reference.request("start_world", json!([plan]))?)
+                .map_err(|error| error.to_string())?;
+            return Ok(GeneratedWorldStart::Reference { engine: reference, message });
+        }
+        let (game, media) = Self::prepare_native_world(&plan, install)?;
+        Ok(GeneratedWorldStart::Native { game: Box::new(game), media, plan })
+    }
+
+    fn prepare_native_world(
+        plan: &WorldPlan, install: std::path::PathBuf,
+    ) -> Result<(GameState, ScenarioMedia), String> {
+        let rules = Self::world_rules(install)?;
+        let media = ScenarioMedia::open(rules.install, &rules.definition)?;
+        let game = openciv3_engine::py__civ3_console__native_api__create_world_game(
+            &rules.definition, &plan.civilization, &plan.difficulty, plan.size_id, plan.seed,
+            plan.landform, plan.ocean, plan.age, plan.climate, plan.temperature, plan.barbarians,
+            &plan.opponents, plan.domination, plan.conquest,
+        ).map_err(|error| error.to_string())?;
+        Ok((game, media))
+    }
+
+    fn activate_generated_world(&mut self, world: GeneratedWorldStart) -> Result<String, String> {
+        let (game, media, plan) = match world {
+            GeneratedWorldStart::Reference { engine, message } => {
+                return self.activate_reference_engine(engine, message);
+            }
+            GeneratedWorldStart::Native { game, media, plan } => (game, media, plan),
+        };
+        let start = Self::prepare_world_start(&game, media)?;
+        self.display_native_start(start, String::new(), Some(plan))
+    }
+
+    fn prepare_world_start(game: &GameState, media: ScenarioMedia) -> Result<NativeCampaignStart, String> {
+        let session = openciv3_engine::py__civ3_console__native_api__session_from_world(game)
+            .map_err(|error| error.to_string())?;
+        Self::prepare_classic_start(session, media)
+    }
+
+    #[func]
+    pub fn begin_world_generation(&mut self, request: GString) -> GString {
+        let result: Result<(), String> = (|| {
+            if self.world_job.is_some() {
+                return Err("A world is already being generated".into());
+            }
+            let plan = serde_json::from_str(&request.to_string()).map_err(|error| error.to_string())?;
+            let install = crate::config_native::classic_media_root().ok_or("Select a Civilization III installation")?;
+            let reference_root = std::env::var_os("OPENCIV3_REFERENCE_ROOT");
+            let job = std::thread::Builder::new().name("openciv3-world".into()).stack_size(8 * 1024 * 1024)
+                .spawn(move || Self::prepare_world(plan, install, reference_root))
+                .map_err(|error| error.to_string())?;
+            self.world_job = Some(job);
+            Ok(())
+        })();
+        result.err().map(|error| format!("New game error: {error}")).unwrap_or_default().into()
+    }
+
+    #[func]
+    pub fn finish_world_generation(&mut self) -> GString {
+        if !self.world_job.as_ref().is_some_and(std::thread::JoinHandle::is_finished) {
+            return GString::new();
+        }
+        let result = self.world_job.take().expect("world generation was started").join()
+            .map_err(|_| "World generation stopped unexpectedly".to_owned())
+            .and_then(|result| result)
+            .and_then(|world| self.activate_generated_world(world));
+        result.unwrap_or_else(|error| format!("New game error: {error}")).into()
+    }
+
     #[func]
     pub fn load_biq(&mut self, path: GString) -> GString {
+        if std::env::var_os("OPENCIV3_REFERENCE_ROOT").is_some() {
+            let result = (|| {
+                let choices = self.prepare_biq(&path)?;
+                let first = |key| -> Result<&str, String> {
+                    choices[key][0].as_str().ok_or_else(|| format!("No scenario options for {key}"))
+                };
+                self.activate_prepared_biq(first("civilizations")?, first("difficulties")?)
+            })();
+            return match result {
+                Ok(status) => status.into(),
+                Err(error) => format!("BIQ load error: {error}").into(),
+            };
+        }
         let result: Result<String, String> = (|| {
             let path = ProjectSettings::singleton().globalize_path(&path).to_string();
-            let bytes = std::fs::read(&path).map_err(|error| error.to_string())?;
-            let document = load_biq_bytes(&bytes).map_err(|error| error.to_string())?;
-            let map = decode_biq_map(&document).map_err(|error| error.to_string())?;
-            let session = py__civ3_console__native_api__create_biq_session(
-                &self.civilization, &self.difficulty, map.width, map.height,
-                map.wrap_x, map.wrap_y, map.polar_ice, map.seed, map.civilization_count, map.civilization_distance,
-                &map.resources, &map.tiles, &map.starts, &map.cities, &map.units,
-                &map.civilization_names, &map.civilization_rules, &map.civilization_city_names,
-                &map.difficulty_names, &map.difficulty_rules,
-                &map.government_names, &map.government_rules, &map.government_relations, &map.government_titles,
-                &map.experience_names, &map.experience_rules,
-                &map.citizen_names, &map.citizen_rules, &map.prototype_names, &map.prototype_rules, &map.prototype_advanced,
-                &map.building_names, &map.building_rules,
-                &map.terrain_names, &map.terrain_rules, &map.resource_names, &map.resource_rules, &map.global_rules,
-                &map.technology_names, &map.technology_rules, &map.slots, &map.options,
-            ).map_err(|error| error.to_string())?;
-            let (session, _) = py__civ3_console__native_api__advance(&mut session.clone()).map_err(|error| error.to_string())?;
-            let (session, research) = execute(session, "research Pottery")?;
-            let (session, status) = execute(session, "status")?;
-            self.session = Some(session);
-            self.scenario_path = path;
-            self.history.clear();
-            self.map.as_mut().expect("map initialized").bind_mut().reset_camera();
-            self.refresh_map()?;
-            Ok(self.remember(format!("Loaded BIQ map {}x{}\n{research}\n{status}", map.width, map.height)))
+            let start = Self::prepare_native_biq(&path, &self.civilization, &self.difficulty)?;
+            self.display_native_start(start, path, None)
         })();
         match result {
             Ok(status) => status.into(),
             Err(error) => format!("BIQ load error: {error}").into(),
         }
+    }
+
+    fn prepare_native_biq(path: &str, civilization: &str, difficulty: &str) -> Result<NativeCampaignStart, String> {
+        if let Some(campaign) = Self::read_authored_campaign(path)? {
+            let definition = &campaign.definition;
+            let civilization = definition.playable.iter()
+                .find(|item| item.name == civilization).or_else(|| definition.playable.first())
+                .ok_or("No playable civilization")?.name.clone();
+            let difficulty = definition.difficulties.iter()
+                .find(|item| item.name == difficulty).or_else(|| definition.difficulties.first())
+                .ok_or("No available difficulty")?.name.clone();
+            return Self::prepare_authored_start(campaign, &civilization, &difficulty);
+        }
+        let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
+        let document = load_biq_bytes(&bytes).map_err(|error| error.to_string())?;
+        let map = decode_biq_map(&document).map_err(|error| error.to_string())?;
+        let session = py__civ3_console__native_api__create_biq_session(
+            civilization, difficulty, map.width, map.height,
+            map.wrap_x, map.wrap_y, map.polar_ice, map.seed, map.civilization_count, map.civilization_distance,
+            &map.resources, &map.tiles, &map.starts, &map.cities, &map.units,
+            &map.civilization_names, &map.civilization_rules, &map.civilization_city_names,
+            &map.difficulty_names, &map.difficulty_rules,
+            &map.government_names, &map.government_rules, &map.government_relations, &map.government_titles,
+            &map.experience_names, &map.experience_rules,
+            &map.citizen_names, &map.citizen_rules, &map.prototype_names, &map.prototype_rules, &map.prototype_advanced,
+            &map.building_names, &map.building_rules,
+            &map.terrain_names, &map.terrain_rules, &map.resource_names, &map.resource_rules, &map.global_rules,
+            &map.technology_names, &map.technology_rules, &map.slots, &map.options,
+        ).map_err(|error| error.to_string())?;
+        let (session, _) = py__civ3_console__native_api__advance(&mut session.clone()).map_err(|error| error.to_string())?;
+        let (session, research) = execute(session, "research Pottery")?;
+        let (session, status) = execute(session, "status")?;
+        let message = format!("Loaded BIQ map {}x{}\n{research}\n{status}", map.width, map.height);
+        Ok(NativeCampaignStart { session, media: None, message })
     }
 
     #[func]
@@ -648,6 +2129,13 @@ impl PythonGame {
 
     #[func]
     pub fn save_game(&mut self, path: GString) -> GString {
+        if std::env::var_os("OPENCIV3_REFERENCE_ROOT").is_some() {
+            let path = ProjectSettings::singleton().globalize_path(&path).to_string();
+            return match self.reference_text("save", json!([path])) {
+                Ok(message) => self.remember(message).into(),
+                Err(error) => format!("Python save error: {error}").into(),
+            };
+        }
         let result: Result<String, String> = (|| {
             if self.session.is_none() {
                 return Err("Start a campaign first".into());
@@ -655,12 +2143,26 @@ impl PythonGame {
             if self.history.iter().any(|command| command.contains(['\n', '\r'])) || self.scenario_path.contains(['\n', '\r']) {
                 return Err("Commands and scenario paths containing newlines cannot be checkpointed".into());
             }
-            let source = if self.scenario_path.is_empty() { String::new() } else { format!("@biq:{}\n", self.scenario_path) };
-            let payload = format!("{source}{}\n{}\n{}", self.civilization, self.difficulty, self.history.join("\n"));
-            let bytes = SaveEnvelope::encode(SAVE_VERSION, payload.as_bytes())
-                .map_err(|error| error.to_string())?;
+            let source = if let Some(plan) = &self.world_plan {
+                let json = serde_json::to_string(plan).map_err(|error| error.to_string())?;
+                format!("@world:{json}\n")
+            } else if self.scenario_path.is_empty() {
+                String::new()
+            } else {
+                format!("@biq:{}\n", self.scenario_path)
+            };
+            let mut commands = self.history.join("\n");
+            if self.session.as_ref().is_some_and(|session| session.controller.game.observer_mode) {
+                commands.push_str("\nobserver off");
+            }
+            let payload = format!("{source}{}\n{}\n{commands}", self.civilization, self.difficulty);
+            let bytes = if let Some(snapshot) = &self.imported_snapshot {
+                SaveEnvelope::encode_imported(snapshot, &commands)
+            } else {
+                SaveEnvelope::encode(SAVE_VERSION, payload.as_bytes())
+            }.map_err(|error| error.to_string())?;
             let path = ProjectSettings::singleton().globalize_path(&path).to_string();
-            std::fs::write(path, bytes).map_err(|error| error.to_string())?;
+            write_checkpoint(std::path::Path::new(&path), &bytes).map_err(|error| error.to_string())?;
             let message = format!(
                 "Saved native checkpoint with {} command{}",
                 self.history.len(),
@@ -674,78 +2176,135 @@ impl PythonGame {
         }
     }
 
+    fn replay_checkpoint(mut session: ConsoleSession, commands: &[String]) -> Result<ConsoleSession, String> {
+        let mut trade_pending = false;
+        for command in commands {
+            if trade_pending && (command == "auto" || command.starts_with("auto ")) {
+                continue;
+            }
+            let (next, output) = execute(session, command)?;
+            trade_pending = output.contains(" proposed a trade; respond");
+            session = next;
+        }
+        Ok(session)
+    }
+
+    fn load_imported_checkpoint(
+        &mut self, snapshot: Vec<u8>, commands: Vec<String>, message: &str,
+    ) -> Result<String, String> {
+        let mut session = load_python_session(&snapshot).map_err(|error| error.to_string())?;
+        let (session, _) = py__civ3_console__native_api__cycle_unit(&mut session, false)
+            .map_err(|error| error.to_string())?;
+        let session = Self::replay_checkpoint(session, &commands)?;
+        let definition = &session.controller.game.scenario;
+        let civilization = definition.selected_civilization.clone();
+        let difficulty = definition.selected_difficulty.clone();
+        let media = if definition.source.to_ascii_lowercase().ends_with(".biq") {
+            crate::config_native::classic_media_root().map(|install| ScenarioMedia::open(install, definition)).transpose()?
+        } else {
+            None
+        };
+        let (session, status) = execute(session, "status")?;
+        self.display_session(session, media)?;
+        self.civilization = civilization;
+        self.difficulty = difficulty;
+        self.scenario_path.clear();
+        self.world_plan = None;
+        self.imported_snapshot = Some(snapshot);
+        self.history = commands;
+        Ok(self.remember(format!("{message}\n{status}")))
+    }
+
     #[func]
     pub fn load_game(&mut self, path: GString) -> GString {
         if path.to_string().to_ascii_lowercase().ends_with(".biq") {
             return self.load_biq(path);
         }
+        if let Some(root) = std::env::var_os("OPENCIV3_REFERENCE_ROOT") {
+            let path = ProjectSettings::singleton().globalize_path(&path).to_string();
+            let result = (|| {
+                let mut reference = ReferenceEngine::start(root)?;
+                let response = reference.request("load", json!([path]))?;
+                let message: String = serde_json::from_value(response).map_err(|error| error.to_string())?;
+                self.activate_reference_engine(reference, message)
+            })();
+            return match result {
+                Ok(message) => message.into(),
+                Err(error) => format!("Python load error: {error}").into(),
+            };
+        }
         let result: Result<String, String> = (|| {
             let path = ProjectSettings::singleton().globalize_path(&path).to_string();
             let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
             if bytes.starts_with(&[0x1f, 0x8b]) {
-                let session = load_python_session(&bytes).map_err(|error| error.to_string())?;
-                self.civilization = session.controller.game.scenario.selected_civilization.clone();
-                self.difficulty = session.controller.game.scenario.selected_difficulty.clone();
-                self.scenario_path.clear();
-                self.history.clear();
-                let (session, status) = execute(session, "status")?;
-                self.session = Some(session);
-                self.refresh_map()?;
-                return Ok(self.remember(format!("Loaded Python .c7py save\n{status}")));
+                return self.load_imported_checkpoint(bytes, Vec::new(), "Loaded Python .c7py save");
             }
             let envelope = SaveEnvelope::decode(&bytes).map_err(|error| error.to_string())?;
+            if envelope.version == IMPORTED_SAVE_VERSION {
+                let (snapshot, commands) = envelope.imported_parts().map_err(|error| error.to_string())?;
+                let commands = commands.lines().filter(|line| !line.is_empty()).map(str::to_owned).collect();
+                return self.load_imported_checkpoint(snapshot.to_vec(), commands, "Loaded native checkpoint");
+            }
             let payload = String::from_utf8(envelope.payload).map_err(|error| error.to_string())?;
             let mut lines = payload.lines();
-            let mut first = lines.next().unwrap_or("Rome");
+            let first = lines.next().unwrap_or("Rome");
+            let world = first.strip_prefix("@world:");
             let scenario = first.strip_prefix("@biq:").map(str::to_owned);
-            if scenario.is_some() {
-                first = lines.next().unwrap_or("Rome");
-            }
-            let civilization = match first {
-                "Rome" | "China" | "Carthage" | "Korea" => first,
-                _ => "Rome",
-            };
-            let second = lines.next().unwrap_or("");
-            let difficulty = match second {
-                "Chieftain" | "Warlord" | "Regent" | "Monarch" | "Emperor" | "Deity" => second,
-                _ => "Chieftain",
-            };
             let mut commands: Vec<String> = Vec::new();
-            if civilization != first {
-                commands.push(first.to_string());
-            }
-            if difficulty != second {
-                commands.push(second.to_string());
-            }
+            let (civilization, difficulty) = if scenario.is_some() || world.is_some() {
+                let civilization = lines.next().filter(|line| !line.is_empty())
+                    .ok_or("Missing checkpoint civilization")?;
+                let difficulty = lines.next().filter(|line| !line.is_empty())
+                    .ok_or("Missing checkpoint difficulty")?;
+                (civilization, difficulty)
+            } else {
+                // Older Quick Start checkpoints can start with commands instead of setup fields.
+                let civilization = match first {
+                    "Rome" | "China" | "Carthage" | "Korea" => first,
+                    _ => {
+                        commands.push(first.to_string());
+                        "Rome"
+                    }
+                };
+                let second = lines.next().unwrap_or("");
+                let difficulty = match second {
+                    "Chieftain" | "Warlord" | "Regent" | "Monarch" | "Emperor" | "Deity" => second,
+                    _ => {
+                        commands.push(second.to_string());
+                        "Chieftain"
+                    }
+                };
+                (civilization, difficulty)
+            };
             commands.extend(lines.map(str::to_owned));
             commands.retain(|command| !command.is_empty());
-            if let Some(scenario) = scenario {
-                self.civilization = civilization.into();
-                self.difficulty = difficulty.into();
-                let loaded = self.load_biq(scenario.into()).to_string();
-                if loaded.starts_with("BIQ load error:") {
-                    return Err(loaded);
+            let world_plan = world.map(serde_json::from_str::<WorldPlan>).transpose()
+                .map_err(|error| error.to_string())?;
+            let scenario_path = scenario.map(|path| {
+                ProjectSettings::singleton().globalize_path(&GString::from(path.as_str())).to_string()
+            });
+            let mut start = if let Some(plan) = &world_plan {
+                let install = crate::config_native::classic_media_root().ok_or("Select a Civilization III installation")?;
+                let (game, media) = Self::prepare_native_world(plan, install)?;
+                Self::prepare_world_start(&game, media)?
+            } else if let Some(path) = &scenario_path {
+                let start = Self::prepare_native_biq(path, civilization, difficulty)?;
+                let definition = &start.session.controller.game.scenario;
+                if definition.selected_civilization != civilization || definition.selected_difficulty != difficulty {
+                    return Err(format!("The scenario no longer offers {civilization} on {difficulty}"));
                 }
+                start
             } else {
-                self.start_with_options(civilization.into(), difficulty.into());
-            }
-            let mut session = self.session.take().ok_or("Could not initialize campaign")?;
-            let mut trade_pending = false;
-            for command in &commands {
-                if trade_pending && (command == "auto" || command.starts_with("auto ")) {
-                    continue;
-                }
-                let (next, output) = execute(session, command)?;
-                trade_pending = output.contains(" proposed a trade; respond");
-                session = next;
-            }
+                Self::prepare_quick_start(civilization, difficulty)?
+            };
+            let session = Self::replay_checkpoint(start.session, &commands)?;
             let (session, status) = execute(session, "status")?;
             let (session, cities) = execute(session, "cities")?;
-            self.session = Some(session);
+            start.session = session;
+            start.message = format!("Loaded native checkpoint\n{status}\n{cities}");
+            let message = self.display_native_start(start, scenario_path.unwrap_or_default(), world_plan)?;
             self.history = commands;
-            self.refresh_map()?;
-            let message = format!("Loaded native checkpoint\n{status}\n{cities}");
-            Ok(self.remember(message))
+            Ok(message)
         })();
         match result {
             Ok(status) => status.into(),
@@ -836,6 +2395,9 @@ impl PythonGame {
 
     #[func]
     pub fn debug_move_barbarian(&mut self, x: i64, y: i64) -> GString {
+        if self.reference.is_some() {
+            return self.reference_change("debug_move_barbarian", json!([x, y]));
+        }
         match &mut self.session {
             Some(session) => py__civ3_console__native_api__debug_move_barbarian(session, x, y)
                 .unwrap_or_else(|error| error.to_string()).into(),
@@ -862,7 +2424,19 @@ impl PythonGame {
     }
 
     #[func]
+    fn debug_render_inputs(&mut self) -> GString {
+        self.flush_viewport_update();
+        let map = self.map.as_ref().map(|map| map.bind().render_inputs());
+        let minimap = self.minimap.as_ref().map(|map| map.bind().render_inputs());
+        json!({"map": map, "minimap": minimap}).to_string().into()
+    }
+
+    #[func]
     pub fn debug_units(&self) -> GString {
+        if self.reference.is_some() {
+            return self.reference_text("debug_units", json!([]))
+                .unwrap_or_else(|error| error).into();
+        }
         match &self.session {
             Some(session) => py__civ3_console__native_api__debug_units(&mut session.clone())
                 .unwrap_or_else(|error| error.to_string()).into(),
@@ -909,18 +2483,17 @@ impl MapCamera {
     }
 }
 
-const CLASSIC_ROOT: &str = "/home/dima/experimental/OpenCiv3-Development/Civ3-Evolution-assets/Conquests";
+fn classic_asset_file(relative: &str) -> Option<std::path::PathBuf> {
+    crate::config_native::classic_asset_file(relative)
+}
 
 fn classic_asset_path(relative: &str) -> String {
-    let root = std::path::Path::new(CLASSIC_ROOT);
-    if let Some(path) = crate::config_native::case_insensitive_file(root, relative) {
-        return path.to_string_lossy().to_string();
+    if std::path::Path::new(relative).is_absolute() || relative.starts_with("res://") {
+        return relative.to_owned();
     }
-    let parent = root.parent().expect("classic asset root parent");
-    crate::config_native::case_insensitive_file(parent, relative)
-        .unwrap_or_else(|| parent.join(relative))
-        .to_string_lossy()
-        .to_string()
+    classic_asset_file(relative)
+        .map(|path| path.to_string_lossy().into_owned())
+        .unwrap_or_else(|| format!("res://Assets/{relative}"))
 }
 struct FlicReader<'a> {
     data: &'a [u8],
@@ -975,7 +2548,13 @@ fn flic_pixels(kind: u16, data: &[u8], pixels: &mut [u8], width: usize, height: 
                     if count == 0 {
                         return None;
                     }
-                    let values = if count < 0 { reader.take((-count as i16) as usize)? } else { reader.take(1)?.repeat(count as usize).leak() };
+                    let repeated;
+                    let values = if count < 0 {
+                        reader.take((-count as i16) as usize)?
+                    } else {
+                        repeated = reader.take(1)?.repeat(count as usize);
+                        &repeated
+                    };
                     write(x, y, values)?;
                     x += values.len();
                 }
@@ -1002,7 +2581,13 @@ fn flic_pixels(kind: u16, data: &[u8], pixels: &mut [u8], width: usize, height: 
                     packets -= 1;
                     x += reader.u8()? as usize;
                     let count = reader.i8()?;
-                    let values = if count >= 0 { reader.take(count as usize * 2)? } else { reader.take(2)?.repeat((-count as i16) as usize).leak() };
+                    let repeated;
+                    let values = if count >= 0 {
+                        reader.take(count as usize * 2)?
+                    } else {
+                        repeated = reader.take(2)?.repeat((-count as i16) as usize);
+                        &repeated
+                    };
                     write(x, y, values)?;
                     x += values.len();
                 }
@@ -1016,9 +2601,17 @@ fn flic_pixels(kind: u16, data: &[u8], pixels: &mut [u8], width: usize, height: 
 
 fn load_pcx_texture(path: &str, shadows: bool, pure_alpha: bool, border_transparent: bool,
                     border_color: Option<(u8, u8, u8)>) -> Option<Gd<Texture2D>> {
-    let requested = std::path::Path::new(path);
-    let path = crate::config_native::case_insensitive_file(requested.parent()?, requested.file_name()?.to_str()?)?;
-    let bytes = FileAccess::get_file_as_bytes(&path.to_string_lossy().to_string()).to_vec();
+    let resolved = if path.starts_with("res://") {
+        path.to_owned()
+    } else {
+        let requested = std::path::Path::new(path);
+        crate::config_native::case_insensitive_file(requested.parent()?, requested.file_name()?.to_str()?)?
+            .to_string_lossy().into_owned()
+    };
+    if !FileAccess::file_exists(&resolved) {
+        return None;
+    }
+    let bytes = FileAccess::get_file_as_bytes(&resolved).to_vec();
     if bytes.len() < 128 + 769 || bytes[2] != 1 || bytes[3] != 8 || bytes[65] != 1 {
         return None;
     }
@@ -1054,6 +2647,7 @@ fn load_pcx_texture(path: &str, shadows: bool, pure_alpha: bool, border_transpar
     ImageTexture::create_from_image(&image).map(|texture| texture.upcast::<Texture2D>())
 }
 
+#[derive(Clone)]
 struct UnitFrame {
     base: Gd<Texture2D>,
     clothing: Gd<Texture2D>,
@@ -1063,28 +2657,422 @@ struct UnitFrame {
     height: f32,
 }
 
+struct WorkerAnimation {
+    frames: Vec<UnitFrame>,
+    seconds_per_frame: f64,
+}
+
+impl WorkerAnimation {
+    fn frame_index(&self, time: f64) -> usize {
+        (time / self.seconds_per_frame) as usize % self.frames.len()
+    }
+}
+
+fn classic_unit_ini(replacement: &str) -> Option<std::path::PathBuf> {
+    use std::collections::HashMap;
+    use std::sync::OnceLock;
+
+    static ORIGINAL_NAMES: OnceLock<HashMap<String, String>> = OnceLock::new();
+    let names = ORIGINAL_NAMES.get_or_init(|| {
+        let read = |path| -> Option<serde_json::Value> {
+            serde_json::from_slice(&std::fs::read(path).ok()?).ok()
+        };
+        let Some(replacements) = read("GameModes/standalone/unit-art.json") else {
+            return HashMap::new();
+        };
+        let Some(rules) = read("GameModes/civ3/ruleset.json") else {
+            return HashMap::new();
+        };
+        rules["unitPrototypes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|unit| {
+                let replacement = replacements[unit["name"].as_str()?].as_str()?;
+                let original = unit["art"]["mainArt"]["defaultName"].as_str()?;
+                Some((replacement.to_owned(), original.to_owned()))
+            })
+            .collect()
+    });
+    let name = names.get(replacement)?;
+    classic_asset_file(&format!("Art/Units/{name}/{name}.ini"))
+}
+
+fn resolve_unit_clip(name: &str, action: &str) -> Option<std::path::PathBuf> {
+    let packaged = godot::classes::ProjectSettings::singleton().globalize_path("res://Assets").to_string();
+    let relative = format!("Art/Units/{name}/{name}.ini");
+    for ini_path in [classic_asset_file(&relative),
+                     crate::config_native::case_insensitive_file(std::path::Path::new(&packaged), &relative)]
+        .into_iter()
+        .chain(std::iter::once_with(|| classic_unit_ini(name)))
+        .flatten()
+    {
+        let ini = FileAccess::get_file_as_string(&ini_path.to_string_lossy().to_string()).to_string();
+        let animation = |key: &str| ini.lines().find_map(|line| {
+            let (name, value) = line.split_once('=')?;
+            let value = value.trim();
+            (name.trim().eq_ignore_ascii_case(key) && !value.is_empty()).then(|| value.replace('\\', "/"))
+        });
+        let default = animation("DEFAULT").unwrap_or_else(|| "Default.flc".into());
+        let Some(directory) = ini_path.parent() else { continue };
+        for file in [animation(action), Some(default)].into_iter().flatten() {
+            if let Some(path) = crate::config_native::case_insensitive_file(directory, &file) {
+                return Some(path);
+            }
+        }
+    }
+    None
+}
+
+#[derive(Clone)]
+struct UnitSound {
+    path: String,
+    delay: f64,
+    pitch: (f64, f64),
+    volume: (f64, f64),
+}
+
+fn related_unit_file(directory: &std::path::Path, relative: &str) -> Option<std::path::PathBuf> {
+    use std::path::{Component, PathBuf};
+
+    let mut path = PathBuf::new();
+    for part in directory.join(relative).components() {
+        if part == Component::ParentDir {
+            path.pop();
+        } else {
+            path.push(part);
+        }
+    }
+    let file = path.file_name()?.to_str()?;
+    let parent = path.parent()?;
+    if let Some(local) = crate::config_native::case_insensitive_file(parent, file) {
+        return Some(local);
+    }
+
+    // Packaged replacement units reference samples in the external Civ III installation.
+    let units = parent.parent()?;
+    if !units.file_name()?.to_str()?.eq_ignore_ascii_case("units") {
+        return None;
+    }
+    let relative = format!("Art/Units/{}/{file}", parent.file_name()?.to_str()?);
+    classic_asset_file(&relative)
+}
+
+fn unit_sound_cues(clip: &std::path::Path, action: &str) -> Option<Vec<UnitSound>> {
+    let directory = clip.parent()?;
+    let unit = directory.file_name()?.to_str()?;
+    let ini = crate::config_native::case_insensitive_file(directory, &format!("{unit}.ini"))?;
+    let source = FileAccess::get_file_as_string(ini.to_string_lossy().as_ref());
+    let values = crate::config_native::parse_ini(&source.to_string());
+    let (_, relative) = values.iter().find(|((section, key), _)| {
+        section.eq_ignore_ascii_case("sound effects") && key.eq_ignore_ascii_case(action)
+    })?;
+    let sound = related_unit_file(directory, &relative.replace('\\', "/"))?;
+    let directory = sound.parent()?;
+    decode_unit_sound(&sound, |name| related_unit_file(directory, name))
+}
+
+fn decode_unit_sound(
+    sound: &std::path::Path,
+    resolve_sample: impl Fn(&str) -> Option<std::path::PathBuf>,
+) -> Option<Vec<UnitSound>> {
+    match sound.extension()?.to_str()?.to_ascii_lowercase().as_str() {
+        "wav" => Some(vec![UnitSound {
+            path: sound.to_string_lossy().into(),
+            delay: 0.0,
+            pitch: (1.0, 1.0),
+            volume: (1.0, 1.0),
+        }]),
+        "amb" => {
+            let bytes = std::fs::read(sound).ok()?;
+            let cues = crate::media_native::decode_amb(&bytes, sound.file_name()?.to_str()?)?;
+            Some(
+                cues.into_iter()
+                    .filter_map(|cue| {
+                        let path = resolve_sample(&cue.sample.replace('\\', "/"))?;
+                        if !path.extension()?.to_str()?.eq_ignore_ascii_case("wav") {
+                            return None;
+                        }
+                        Some(UnitSound {
+                            path: path.to_string_lossy().into(),
+                            delay: cue.delay,
+                            pitch: cue.pitch,
+                            volume: cue.volume,
+                        })
+                    })
+                    .collect(),
+            )
+        }
+        _ => None,
+    }
+}
+
 fn load_unit_frame(name: &str, action: &str, requested_direction: i64) -> Option<UnitFrame> {
-    let ini_path = crate::config_native::case_insensitive_file(std::path::Path::new(CLASSIC_ROOT),
-        &format!("Art/Units/{name}/{name}.ini"))?;
-    let ini = FileAccess::get_file_as_string(&ini_path.to_string_lossy().to_string()).to_string();
-    let default = ini.lines().find_map(|line| {
-        let (key, value) = line.split_once('=')?;
-        (key.trim().eq_ignore_ascii_case("default")).then(|| value.trim().to_string())
-    }).unwrap_or_else(|| "Default.flc".into());
-    let filename = ini.lines().find_map(|line| {
-        let (key, value) = line.split_once('=')?;
-        (key.trim().eq_ignore_ascii_case(action)).then(|| value.trim().to_string())
-    }).unwrap_or_else(|| default.clone());
-    let path = crate::config_native::case_insensitive_file(std::path::Path::new(CLASSIC_ROOT),
-        &format!("Art/Units/{name}/{filename}"))
-        .or_else(|| crate::config_native::case_insensitive_file(std::path::Path::new(CLASSIC_ROOT),
-            &format!("Art/Units/{name}/{default}")))?;
+    let absolute = std::path::Path::new(name);
+    let path = if absolute.is_absolute() {
+        absolute.to_path_buf()
+    } else {
+        resolve_unit_clip(name, action)?
+    };
+    load_flic_frame(&path, requested_direction, Some(0))
+}
+
+type PalaceBuilding = openciv3_engine::py__openciv3__palace__PalaceBuilding;
+type PalaceCulture = openciv3_engine::py__openciv3__palace__PalaceCulture;
+
+#[derive(GodotClass)]
+#[class(base=Control)]
+pub struct PalaceCanvas {
+    base: Base<Control>,
+    media: Option<Gd<godot::classes::Node>>,
+    background: Option<Gd<Texture2D>>,
+    cultures: Vec<PalaceCulture>,
+    active: usize,
+    placed: std::collections::BTreeMap<i64, PalaceBuilding>,
+    available: Vec<PalaceBuilding>,
+    pending: Option<PalaceBuilding>,
+    textures: std::collections::BTreeMap<String, Option<Gd<Texture2D>>>,
+}
+
+impl PalaceCanvas {
+    fn asset(&self, relative: &str) -> String {
+        self.media.as_ref().and_then(|host| {
+            host.clone().call("resolve_campaign_asset", &[relative.to_variant()])
+                .try_to::<GString>().ok().map(|path| path.to_string())
+        }).filter(|path| !path.is_empty()).unwrap_or_else(|| classic_asset_path(relative))
+    }
+
+    fn texture(&mut self, relative: &str) -> Option<Gd<Texture2D>> {
+        if !self.textures.contains_key(relative) {
+            let path = self.asset(relative);
+            self.textures.insert(relative.to_owned(), load_pcx_texture(&path, false, false, false, None));
+        }
+        self.textures.get(relative).cloned().flatten()
+    }
+
+    fn update_choices(&mut self) {
+        let occupied = self.placed.keys().copied().collect::<Vec<_>>();
+        self.available = openciv3_engine::py__civ3_console__native_api__palace_choices(
+            &self.cultures[self.active], &occupied,
+        ).unwrap_or_default();
+        self.pending = None;
+        self.base_mut().queue_redraw();
+    }
+
+    fn canvas_rect(&self) -> Rect2 {
+        let available = self.base().get_size();
+        let native = self.background.as_ref().map_or(Vector2::new(1024.0, 768.0), |texture| texture.get_size());
+        let scale = (available.x / native.x).min(available.y / native.y);
+        let size = native * scale;
+        Rect2::new((available - size) / 2.0, size)
+    }
+
+    fn piece_rect(&mut self, piece: &PalaceBuilding, canvas: Rect2, scale: f32)
+        -> Option<(Gd<Texture2D>, Rect2)> {
+        let texture = self.texture(&piece.texture)?;
+        let position = canvas.position + Vector2::new(piece.x as f32, piece.y as f32) * scale;
+        let size = texture.get_size() * scale;
+        Some((texture, Rect2::new(position, size)))
+    }
+
+    fn preview_at(&mut self, point: Vector2) {
+        let canvas = self.canvas_rect();
+        let scale = self.background.as_ref().map_or(0.0, |texture| canvas.size.x / texture.get_width() as f32);
+        self.pending = None;
+        for piece in self.available.clone() {
+            if self.piece_rect(&piece, canvas, scale).is_some_and(|(_, rect)| rect.contains_point(point)) {
+                self.pending = Some(piece);
+                break;
+            }
+        }
+        self.base_mut().queue_redraw();
+    }
+}
+
+#[godot_api]
+impl IControl for PalaceCanvas {
+    fn init(base: Base<Control>) -> Self {
+        Self { base, media: None, background: None, cultures: vec![], active: 0,
+            placed: Default::default(), available: vec![], pending: None, textures: Default::default() }
+    }
+
+    fn gui_input(&mut self, event: Gd<InputEvent>) {
+        if let Ok(motion) = event.clone().try_cast::<InputEventMouseMotion>() {
+            self.preview_at(motion.get_position());
+        } else if let Ok(mouse) = event.try_cast::<InputEventMouseButton>() {
+            if mouse.is_pressed() && mouse.get_button_index() == MouseButton::LEFT {
+                self.preview_at(mouse.get_position());
+                if let Some(piece) = self.pending.take() {
+                    self.placed.insert(piece.index, piece);
+                    self.update_choices();
+                }
+            }
+        }
+    }
+
+    fn draw(&mut self) {
+        let Some(background) = self.background.clone() else { return; };
+        let canvas = self.canvas_rect();
+        let scale = canvas.size.x / background.get_width() as f32;
+        self.base_mut().draw_texture_rect(&background, canvas, false);
+        for piece in self.placed.values().cloned().collect::<Vec<_>>() {
+            if let Some((texture, rect)) = self.piece_rect(&piece, canvas, scale) {
+                self.base_mut().draw_texture_rect(&texture, rect, false);
+            }
+        }
+        if let Some(piece) = self.pending.clone() {
+            if let Some((texture, rect)) = self.piece_rect(&piece, canvas, scale) {
+                self.base_mut().draw_texture_rect_ex(&texture, rect, false)
+                    .modulate(Color::from_rgba(1.0, 1.0, 1.0, 0.45)).done();
+            }
+        }
+        self.base_mut().draw_rect_ex(canvas, Color::BLACK).filled(false).width(1.0).done();
+        let inner = Rect2::new(canvas.position + Vector2::ONE, canvas.size - 2.0 * Vector2::ONE);
+        self.base_mut().draw_rect_ex(inner, Color::WHITE).filled(false).width(1.0).done();
+    }
+}
+
+#[godot_api]
+impl PalaceCanvas {
+    #[func]
+    pub fn configure(&mut self, media: Gd<godot::classes::Node>) -> GString {
+        self.media = Some(media);
+        let path = self.asset("Text/PalaceView.txt");
+        if !FileAccess::file_exists(&path) {
+            return "Text/PalaceView.txt was not found in the Civilization III media.".into();
+        }
+        let contents = FileAccess::get_file_as_bytes(&path).to_vec();
+        let cultures = match openciv3_engine::py__civ3_console__native_api__palace_catalog(&contents) {
+            Ok(cultures) => cultures,
+            Err(error) => return error.to_string().into(),
+        };
+        let Some(background) = self.texture("Art/PalaceView/bkgr.pcx") else {
+            return "The classic Palace background could not be loaded.".into();
+        };
+        for culture in &cultures {
+            for path in [&culture.normal, &culture.hover, &culture.pressed] {
+                if self.texture(path).is_none() {
+                    return format!("The Palace style icon {path} could not be loaded.").into();
+                }
+            }
+        }
+        self.background = Some(background);
+        self.cultures = cultures;
+        self.active = 0;
+        self.placed.clear();
+        self.update_choices();
+        GString::new()
+    }
+
+    #[func]
+    pub fn styles(&mut self) -> VariantArray {
+        let mut rows = VariantArray::new();
+        for culture in self.cultures.clone() {
+            let mut row = Dictionary::new();
+            row.set("name", culture.name);
+            row.set("normal", self.texture(&culture.normal));
+            row.set("hover", self.texture(&culture.hover));
+            row.set("pressed", self.texture(&culture.pressed));
+            rows.push(&row.to_variant());
+        }
+        rows
+    }
+
+    #[func]
+    pub fn activate_style(&mut self, index: i64) {
+        if index >= 0 && (index as usize) < self.cultures.len() {
+            self.active = index as usize;
+            self.update_choices();
+        }
+    }
+
+    #[func]
+    pub fn clear_preview(&mut self) {
+        self.pending = None;
+        self.base_mut().queue_redraw();
+    }
+
+    #[func]
+    pub fn preview_index(&self) -> i64 {
+        self.pending.as_ref().map_or(-1, |piece| piece.index)
+    }
+
+    #[func]
+    pub fn placed_count(&self) -> i64 {
+        self.placed.len() as i64
+    }
+
+    #[func]
+    pub fn palace_bounds(&self) -> Rect2 {
+        self.canvas_rect()
+    }
+}
+
+fn load_flic_frame(path: &std::path::Path, requested_direction: i64, requested_frame: Option<usize>) -> Option<UnitFrame> {
     let bytes = FileAccess::get_file_as_bytes(&path.to_string_lossy().to_string()).to_vec();
+    decode_flic_frame(&bytes, requested_direction, requested_frame)
+}
+
+fn render_clip_path(key: &str) -> Option<std::path::PathBuf> {
+    let path = std::path::Path::new(key);
+    if path.is_absolute() {
+        return Some(path.to_path_buf());
+    }
+    let (asset, action) = key.split_once('|')?;
+    resolve_unit_clip(asset, action)
+}
+
+fn load_worker_animation(key: &str, direction: i64) -> Option<WorkerAnimation> {
+    let path = render_clip_path(key)?;
+    let bytes = FileAccess::get_file_as_bytes(path.to_string_lossy().as_ref()).to_vec();
     let header = bytes.get(..128)?;
+    let width = usize::from(u16::from_le_bytes(header[8..10].try_into().ok()?));
+    let height = usize::from(u16::from_le_bytes(header[10..12].try_into().ok()?));
+    let (_, count, _) = flic_layout(header);
+    if count == 0 || count > 128 || width.saturating_mul(height).saturating_mul(count) > 4_000_000 {
+        return None;
+    }
+    let speed = f64::from(u32::from_le_bytes(header[16..20].try_into().ok()?));
+    let speed = if (10.0..=1000.0).contains(&speed) { speed } else { 67.0 };
+    let frames = (0..count)
+        .map(|index| decode_flic_frame(&bytes, direction, Some(index)))
+        .collect::<Option<Vec<_>>>()?;
+    Some(WorkerAnimation { frames, seconds_per_frame: speed / 1000.0 })
+}
+
+fn load_map_animation(path: &str) -> Vec<Gd<Texture2D>> {
+    let bytes = FileAccess::get_file_as_bytes(path).to_vec();
+    let Some(header) = bytes.get(..128) else { return Vec::new(); };
+    let width = usize::from(u16::from_le_bytes([header[8], header[9]]));
+    let height = usize::from(u16::from_le_bytes([header[10], header[11]]));
+    let (_, count, _) = flic_layout(header);
+    if count > 128 || width.saturating_mul(height).saturating_mul(count) > 4_000_000 {
+        return Vec::new();
+    }
+    (0..count)
+        .map(|index| decode_flic_frame(&bytes, 0, Some(index)).map(|frame| frame.base))
+        .collect::<Option<Vec<_>>>()
+        .unwrap_or_default()
+}
+
+fn flic_layout(header: &[u8]) -> (usize, usize, bool) {
+    let directions = usize::from(u16::from_le_bytes([header[96], header[97]]));
+    if directions == 0 {
+        (1, usize::from(u16::from_le_bytes([header[6], header[7]])), false)
+    } else {
+        (directions, usize::from(u16::from_le_bytes([header[98], header[99]])), true)
+    }
+}
+
+fn decode_flic_frame(bytes: &[u8], requested_direction: i64, requested_frame: Option<usize>) -> Option<UnitFrame> {
+    let header = bytes.get(..128)?;
+    if u16::from_le_bytes([header[4], header[5]]) != 0xaf12 || header[12] != 8 || header[13] != 0 {
+        return None;
+    }
+    let declared_size = u32::from_le_bytes(header[..4].try_into().ok()?) as usize;
     let width = u16::from_le_bytes(header[8..10].try_into().ok()?) as usize;
     let height = u16::from_le_bytes(header[10..12].try_into().ok()?) as usize;
-    let directions = u16::from_le_bytes(header[96..98].try_into().ok()?) as usize;
-    let frames = u16::from_le_bytes(header[98..100].try_into().ok()?) as usize;
+    let (directions, frames, has_ring_frames) = flic_layout(header);
     let offset_left = u16::from_le_bytes(header[100..102].try_into().ok()?) as f32;
     let offset_top = u16::from_le_bytes(header[102..104].try_into().ok()?) as f32;
     let original_width = u16::from_le_bytes(header[104..106].try_into().ok()?) as usize;
@@ -1092,15 +3080,22 @@ fn load_unit_frame(name: &str, action: &str, requested_direction: i64) -> Option
     if width == 0 || height == 0 || width * height > 1_000_000 || directions == 0 || frames == 0 {
         return None;
     }
+    let requested_direction = usize::try_from(requested_direction).ok()
+        .filter(|direction| *direction < directions).unwrap_or(0);
+    let requested_frame = requested_frame.map(|frame| frame.min(frames - 1));
     let mut offset = u32::from_le_bytes(header[80..84].try_into().ok()?) as usize;
     if offset == 0 {
         offset = 128;
     }
-    let mut stream = FlicReader { data: &bytes, position: offset };
+    if offset < 128 || offset >= declared_size {
+        return None;
+    }
+    let mut stream = FlicReader { data: bytes.get(offset..declared_size)?, position: 0 };
     let mut palette = [0u8; 768];
+    let mut palette_loaded = false;
     for direction in 0..directions {
         let mut pixels = vec![0u8; width * height];
-        for frame in 0..=frames {
+        for frame in 0..frames + usize::from(has_ring_frames) {
             let size = stream.u32()? as usize;
             if size < 16 {
                 return None;
@@ -1114,13 +3109,19 @@ fn load_unit_frame(name: &str, action: &str, requested_direction: i64) -> Option
             if frame == frames {
                 continue;
             }
+            let mut kind = 0;
             for chunk_index in 0..chunks {
+                // Some Civ III exports count a palette chunk but reuse the first facing's palette.
+                if direction > 0 && frame == 0 && chunks == 2 && chunk_index == 1
+                    && kind == 15 && palette_loaded && content.position == content.data.len() {
+                    break;
+                }
                 let mut size = content.u32()? as usize;
-                let kind = content.u16()?;
+                kind = content.u16()?;
                 if size == 0xcdcdcdcd && kind == 4 && chunk_index == chunks - 1 {
                     size = content.data.len() - content.position + 6;
                 }
-                let chunk = content.take(size - 6)?;
+                let chunk = content.take(size.checked_sub(6)?)?;
                 if kind == 4 {
                     let mut colors = FlicReader { data: chunk, position: 0 };
                     let packets = colors.u16()?;
@@ -1134,12 +3135,17 @@ fn load_unit_frame(name: &str, action: &str, requested_direction: i64) -> Option
                         palette[index * 3..(index + count) * 3].copy_from_slice(colors.take(count * 3)?);
                         index += count;
                     }
+                    palette_loaded |= packets > 0;
                 } else if kind != 18 {
                     flic_pixels(kind, chunk, &mut pixels, width, height)?;
                 }
             }
+            if direction == requested_direction && requested_frame == Some(frame) {
+                break;
+            }
         }
-        if direction == requested_direction as usize {
+        if direction == requested_direction {
+            let shading = crate::config_native::unit_shading_palette();
             let mut base_rgba = Vec::with_capacity(width * height * 4);
             let mut clothing_rgba = Vec::with_capacity(width * height * 4);
             for index in pixels {
@@ -1147,7 +3153,9 @@ fn load_unit_frame(name: &str, action: &str, requested_direction: i64) -> Option
                 let offset = index as usize * 3;
                 if tinted {
                     base_rgba.extend_from_slice(&[0, 0, 0, 0]);
-                    clothing_rgba.extend_from_slice(&[255, 255, 255, 255]);
+                    let color = shading.as_ref().map_or(&[255, 255, 255][..], |table| &table[offset..offset + 3]);
+                    clothing_rgba.extend_from_slice(color);
+                    clothing_rgba.push(255);
                 } else {
                     clothing_rgba.extend_from_slice(&[0, 0, 0, 0]);
                     if (224..=239).contains(&index) {
@@ -1174,6 +3182,171 @@ fn load_unit_frame(name: &str, action: &str, requested_direction: i64) -> Option
     None
 }
 
+type TilePoint = (i64, i64);
+type TileStep = (TilePoint, TilePoint);
+pub(crate) type RoutePreview = (TilePoint, Vec<TilePoint>, i64, Vec<TilePoint>, bool);
+
+#[derive(serde::Deserialize)]
+pub(crate) struct RebasePreview {
+    pub turn: i64,
+    pub unit: i64,
+    pub targets: Vec<(i64, i64, String)>,
+}
+
+pub(crate) type UnitOrderMotion = (i64, TilePoint, i64, i64, String);
+pub(crate) type MoveReplay = (i64, i64, String, Vec<TileStep>);
+pub(crate) type MeleeFigure = (i64, TilePoint, i64, i64, i64, Vec<String>, bool);
+type DefensiveBombard = (MeleeFigure, bool);
+pub(crate) type MeleePlayback = (
+    i64, MeleeFigure, MeleeFigure, Vec<(i64, i64)>, i64, Option<DefensiveBombard>, Option<TilePoint>, bool,
+);
+pub(crate) type TurnBattle = (Option<MeleePlayback>, Option<BombardPlayback>);
+pub(crate) type TurnRoute = (MoveReplay, Option<MeleePlayback>);
+pub(crate) type BombardPlayback = (
+    MeleeFigure,
+    Option<MeleeFigure>,
+    TilePoint,
+    i64,
+    i64,
+    bool,
+    bool,
+);
+
+pub(crate) type UnitMotion = (i64, TilePoint, Option<TilePoint>, String);
+
+const MOVE_STEP_SECONDS: f64 = 0.30;
+
+#[derive(Clone)]
+struct MovingUnit {
+    unit: i64,
+    tint: Color,
+    clip: std::rc::Rc<[u8]>,
+    steps: Vec<TileStep>,
+    step: usize,
+    elapsed: f64,
+    speed_ms: f64,
+    step_seconds: f64,
+    frames: std::collections::BTreeMap<(i64, usize), UnitFrame>,
+    last_frame: UnitFrame,
+    facing_override: Option<i64>,
+    health: Option<(i64, i64)>,
+    sounds: std::rc::Rc<[UnitSound]>,
+}
+
+impl MovingUnit {
+    fn schedule_sounds(&self, start: f64, sounds: &mut Vec<UnitSound>) {
+        for step in 0..self.steps.len() {
+            let offset = start + step as f64 * self.step_seconds;
+            sounds.extend(self.sounds.iter().cloned().map(|mut sound| {
+                sound.delay += offset;
+                sound
+            }));
+        }
+    }
+
+    fn duration(&self) -> f64 {
+        self.step_seconds * self.steps.len() as f64
+    }
+
+    fn seek(&mut self, time: f64) -> bool {
+        if time >= self.duration() {
+            return false;
+        }
+        self.step = (time / self.step_seconds) as usize;
+        self.elapsed = time % self.step_seconds;
+        true
+    }
+}
+
+type SoundTimeline = std::collections::VecDeque<UnitSound>;
+pub(crate) type UnitAudioCue = (String, String);
+
+fn sound_timeline(mut sounds: Vec<UnitSound>, duration: f64) -> (SoundTimeline, f64) {
+    sounds.sort_by(|first, second| first.delay.total_cmp(&second.delay));
+    let end = sounds.last().map_or(duration, |last| duration.max(last.delay));
+    (sounds.into(), end)
+}
+
+fn due_sounds(sounds: &mut SoundTimeline, time: f64) -> VariantArray {
+    let mut cues = VariantArray::new();
+    while sounds.front().is_some_and(|sound| sound.delay <= time) {
+        let Some(sound) = sounds.pop_front() else { break };
+        let cue = varray![
+            GString::from(sound.path),
+            sound.pitch.0,
+            sound.pitch.1,
+            sound.volume.0,
+            sound.volume.1
+        ];
+        cues.push(&cue.to_variant());
+    }
+    cues
+}
+
+struct MeleeStage {
+    units: Vec<MovingUnit>,
+    duration: f64,
+    round: i64,
+    focus: Option<TilePoint>,
+}
+
+struct MeleeSequence {
+    stages: std::collections::VecDeque<MeleeStage>,
+    offset: f64,
+    sounds: SoundTimeline,
+}
+
+impl MeleeSequence {
+    fn seek(&mut self, time: f64) -> bool {
+        while let Some(stage) = self.stages.front_mut() {
+            if time < self.offset + stage.duration {
+                for unit in &mut stage.units {
+                    unit.seek((time - self.offset).min(unit.duration() - f64::EPSILON));
+                }
+                return true;
+            }
+            self.offset += stage.duration;
+            self.stages.pop_front();
+        }
+        false
+    }
+}
+
+// Keep the city display list and tile picking on the same camera.
+pub fn city_camera(center: Vector2i) -> [f32; 6] {
+    let (width, height, zoom) = (1024.0, 419.0, 0.85);
+    [(center.x + 1) as f32 * 64.0 * zoom - width / 2.0,
+     (center.y + 1) as f32 * 32.0 * zoom - height / 2.0,
+     zoom, width, height, -1.0]
+}
+
+#[derive(Clone)]
+struct CityPlot {
+    blocked: bool,
+    polluted: bool,
+    yields: Vec<i64>,
+}
+
+#[derive(Clone)]
+struct CityPlots {
+    width: i64,
+    height: i64,
+    wrap_x: bool,
+    wrap_y: bool,
+    plots: std::collections::BTreeMap<(i64, i64), CityPlot>,
+}
+
+impl CityPlots {
+    fn tile(&self, x: i64, y: i64) -> (i64, i64) {
+        (if self.wrap_x { x.rem_euclid(self.width) } else { x },
+         if self.wrap_y { y.rem_euclid(self.height) } else { y })
+    }
+
+    fn get(&self, x: i64, y: i64) -> Option<&CityPlot> {
+        self.plots.get(&self.tile(x, y))
+    }
+}
+
 #[derive(GodotClass)]
 #[class(base=Node2D)]
 pub struct PythonMapView {
@@ -1189,16 +3362,123 @@ pub struct PythonMapView {
     camera_y: f32,
     viewport_width: f32,
     viewport_height: f32,
+    viewport_update_queued: bool,
+    pub(crate) grid_visible: bool,
+    pub(crate) tile_coordinates: bool,
+    pub(crate) resources_revealed: bool,
+    pub(crate) terrain_inspection: Option<(TilePoint, (f64, f64))>,
+    animations_enabled: bool,
     textures: std::collections::BTreeMap<String, Gd<Texture2D>>,
     unit_frames: std::collections::BTreeMap<String, UnitFrame>,
+    worker_animations: std::collections::BTreeMap<(String, i64), Option<WorkerAnimation>>,
+    worker_animations_visible: bool,
+    map_animations: std::collections::BTreeMap<String, Vec<Gd<Texture2D>>>,
+    map_animation_time: f64,
+    map_animations_visible: bool,
     player_colors: std::collections::BTreeMap<i64, Color>,
     font: Option<Gd<Font>>,
     dragging: bool,
     drag_moved: bool,
+    context_pressed: bool,
     drag_position: Vector2,
+    route_active: bool,
+    bombard_active: bool,
+    bombard_cursor: Option<bool>,
+    rebase: Option<RebasePreview>,
+    route_pointer: Option<(i64, i64)>,
+    route: Option<RoutePreview>,
+    route_wrap: (bool, bool),
+    route_cursor: Option<Gd<Texture2D>>,
+    moving_unit: Option<MovingUnit>,
+    melee: Option<MeleeSequence>,
+    turn_movements: Vec<MovingUnit>,
+    movement_sounds: SoundTimeline,
+    turn_sounds: SoundTimeline,
+    playback_assets: Option<crate::config_native::ScenarioAssetPaths>,
+    pending_unit_sounds: Vec<UnitSound>,
+    unit_sounds: SoundTimeline,
+    unit_sound_time: f64,
+    movement_tween: Option<Gd<godot::classes::Tween>>,
+    turn_tween: Option<Gd<godot::classes::Tween>>,
+    city_plots: Option<CityPlots>,
 }
 
 impl PythonMapView {
+    pub(crate) fn replace_playback_assets(
+        &mut self, assets: Option<crate::config_native::ScenarioAssetPaths>,
+    ) -> Option<crate::config_native::ScenarioAssetPaths> {
+        std::mem::replace(&mut self.playback_assets, assets)
+    }
+
+    fn playback_clip(&self, key: &str) -> Option<std::path::PathBuf> {
+        self.playback_assets.as_ref().and_then(|assets| assets.unit_clip(key))
+            .or_else(|| render_clip_path(key))
+    }
+
+    fn playback_sounds(&self, key: &str, action: &str) -> Option<Vec<UnitSound>> {
+        if let Some((assets, (unit, _))) = self.playback_assets.as_ref().zip(key.rsplit_once('|')) {
+            let directory = format!("Art/Units/{unit}");
+            for ini in assets.unit_definitions(unit) {
+                let Some(file) = crate::config_native::ini_property(&ini, "Sound Effects", action) else { continue };
+                let relative = crate::config_native::normalize_relative(
+                    &format!("{directory}/{}", file.replace('\\', "/")),
+                );
+                let Some(sound) = assets.find(&relative) else { continue };
+                let Some((parent, _)) = relative.rsplit_once('/') else { continue };
+                let cues = decode_unit_sound(&sound, |sample| {
+                    let relative = crate::config_native::normalize_relative(&format!("{parent}/{sample}"));
+                    assets.find(&relative)
+                });
+                if let Some(cues) = cues.filter(|cues| !cues.is_empty()) {
+                    return Some(cues);
+                }
+            }
+            return None;
+        }
+        let clip = render_clip_path(key)?;
+        unit_sound_cues(&clip, action)
+    }
+
+    pub(crate) fn queue_unit_audio(&mut self, audio: Vec<UnitAudioCue>) {
+        if !self.animations_enabled {
+            return;
+        }
+        for (clip, action) in audio {
+            if let Some(sounds) = self.playback_sounds(&clip, &action) {
+                self.pending_unit_sounds.extend(sounds);
+            }
+        }
+    }
+
+    fn process_unit_audio(&mut self, delta: f64) {
+        if !self.pending_unit_sounds.is_empty() && !self.movement_playing() && self.turn_movements.is_empty() {
+            for mut sound in self.pending_unit_sounds.drain(..) {
+                sound.delay += self.unit_sound_time;
+                self.unit_sounds.push_back(sound);
+            }
+            self.unit_sounds.make_contiguous().sort_by(|a, b| a.delay.total_cmp(&b.delay));
+        }
+        if !self.unit_sounds.is_empty() {
+            let cues = due_sounds(&mut self.unit_sounds, self.unit_sound_time);
+            self.emit_unit_sounds(cues);
+            self.unit_sound_time = if self.unit_sounds.is_empty() { 0.0 } else { self.unit_sound_time + delta };
+        }
+    }
+
+    fn draw_map_animation(&mut self, command: &[f64], strings: &[String]) {
+        let Some(path) = strings.get(command[9] as usize) else { return; };
+        let path = classic_asset_path(path);
+        let frames = self.map_animations.entry(path.clone()).or_insert_with(|| load_map_animation(&path));
+        if frames.is_empty() {
+            return;
+        }
+        let index = if self.animations_enabled { (self.map_animation_time * 10.0) as usize } else { 0 };
+        let texture = frames[index % frames.len()].clone();
+        let size = texture.get_size() * command[15] as f32;
+        let center = Vector2::new(command[1] as f32, command[2] as f32);
+        self.base_mut().draw_texture_rect(&texture, Rect2::new(center - size / 2.0, size), false);
+    }
+
     fn player_color(&mut self, index: i64) -> Color {
         if !self.player_colors.contains_key(&index) {
             let path = classic_asset_path(&format!("Art/Units/Palettes/ntp{index:02}.pcx"));
@@ -1229,16 +3509,880 @@ impl PythonMapView {
         self.textures.get(&key).cloned()
     }
 
-    fn unit_for(&mut self, key: &str, direction: i64) -> Option<(Gd<Texture2D>, Gd<Texture2D>, f32, f32, f32, f32)> {
-        let cache_key = format!("{key}|{direction}");
+    fn portrait_key(commands: &[f64], strings: &[String], unit: i64) -> Option<(String, i64, i64)> {
+        let draw = commands.chunks_exact(16).find(|draw| draw[0] == 1.0 && draw[12] as i64 == unit)?;
+        Some((strings.get(draw[9] as usize)?.clone(), draw[10] as i64, draw[11] as i64))
+    }
+
+    fn unit_portrait(&mut self, key: Option<(String, i64, i64)>) -> Dictionary {
+        let mut portrait = Dictionary::new();
+        if let Some((art, direction, player)) = key {
+            if let Some(frame) = self.unit_for(&art, direction, Some(0)) {
+                portrait.set("base", frame.base);
+                portrait.set("clothing", frame.clothing);
+                portrait.set("tint", self.player_color(player));
+            }
+        }
+        portrait
+    }
+
+    pub fn portrait_for_visible_unit(&mut self, unit: i64) -> Dictionary {
+        let key = Self::portrait_key(&self.commands, &self.strings, unit);
+        self.unit_portrait(key)
+    }
+
+    pub fn portrait_from_frame(&mut self, commands: &[f64], strings: &[String], unit: i64) -> Dictionary {
+        self.unit_portrait(Self::portrait_key(commands, strings, unit))
+    }
+
+    fn unit_for(&mut self, key: &str, direction: i64, frame_index: Option<usize>) -> Option<UnitFrame> {
+        let cache_key = format!("{key}|{direction}|{frame_index:?}");
         if !self.unit_frames.contains_key(&cache_key) {
-            let (name, action) = key.split_once('|')?;
-            let frame = load_unit_frame(name, action, direction)?;
+            let frame = load_flic_frame(&render_clip_path(key)?, direction, frame_index)?;
             self.unit_frames.insert(cache_key.clone(), frame);
         }
-        self.unit_frames.get(&cache_key).map(|frame| {
-            (frame.base.clone(), frame.clothing.clone(), frame.left, frame.top, frame.width, frame.height)
+        self.unit_frames.get(&cache_key).cloned()
+    }
+
+    fn worker_frame(&mut self, key: &str, direction: i64) -> Option<UnitFrame> {
+        let animation = self.worker_animations.entry((key.to_owned(), direction))
+            .or_insert_with(|| load_worker_animation(key, direction)).as_ref()?;
+        Some(animation.frames[animation.frame_index(self.map_animation_time)].clone())
+    }
+
+    fn tile_at_pointer(&self, point: Vector2) -> (i64, i64) {
+        let (mut x, mut y) = self.tile_at_local(self.base().to_local(point));
+        if self.route_wrap.0 && self.width > 0 {
+            x = x.rem_euclid(self.width);
+        }
+        if self.route_wrap.1 && self.height > 0 {
+            y = y.rem_euclid(self.height);
+        }
+        (x, y)
+    }
+
+    fn tile_at_local(&self, point: Vector2) -> (i64, i64) {
+        let tile_x = (point.x + self.camera_x) / (64.0 * self.zoom);
+        let tile_y = (point.y + self.camera_y) / (32.0 * self.zoom);
+        let mut x = tile_x.floor() as i64;
+        let mut y = tile_y.floor() as i64;
+        let fraction_x = tile_x - x as f32;
+        let fraction_y = tile_y - y as f32;
+        if x.rem_euclid(2) != y.rem_euclid(2) {
+            if fraction_y > fraction_x { x -= 1; } else { y -= 1; }
+        } else if fraction_y < 1.0 - fraction_x {
+            x -= 1;
+            y -= 1;
+        }
+        (x, y)
+    }
+
+    fn draw_city_plots(&mut self) {
+        let Some(plots) = self.city_plots.clone() else { return };
+        let zoom = self.zoom;
+        let size = Vector2::new(64.0 * zoom, 32.0 * zoom);
+        let x_min = (self.camera_x / size.x).floor() as i64 - 2;
+        let y_min = (self.camera_y / size.y).floor() as i64 - 2;
+        let x_max = ((self.camera_x + self.viewport_width) / size.x).ceil() as i64 + 1;
+        let y_max = ((self.camera_y + self.viewport_height) / size.y).ceil() as i64 + 1;
+        for y in y_min..=y_max {
+            for x in x_min..=x_max {
+                if (x + y).rem_euclid(2) != 0 { continue; }
+                let center = Vector2::new((x + 1) as f32 * size.x - self.camera_x,
+                    (y + 1) as f32 * size.y - self.camera_y);
+                let Some(plot) = plots.get(x, y) else {
+                    let points = PackedVector2Array::from(&[
+                        center - Vector2::new(size.x, 0.0), center - Vector2::new(0.0, size.y),
+                        center + Vector2::new(size.x, 0.0), center + Vector2::new(0.0, size.y),
+                    ]);
+                    self.base_mut().draw_colored_polygon(&points, Color::from_rgba(0.055, 0.045, 0.025, 0.32));
+                    continue;
+                };
+                for (dx, dy) in [(-1, -1), (1, -1), (-1, 1), (1, 1)] {
+                    let edge_x = Vector2::new(dx as f32 * size.x, 0.0);
+                    let edge_y = Vector2::new(0.0, dy as f32 * size.y);
+                    if plots.get(x + dx, y + dy).is_none() {
+                        self.base_mut().draw_line_ex(center + edge_x, center + edge_y, Color::WHITE)
+                            .width(1.5).antialiased(true).done();
+                    }
+                    if plot.blocked {
+                        self.base_mut().draw_line_ex(center + edge_x * 0.89, center + edge_y * 0.89,
+                            Color::from_rgb(0.65, 0.46, 0.34)).width(3.0).antialiased(true).done();
+                    }
+                }
+                self.draw_city_plot_yields(center, plot);
+            }
+        }
+    }
+
+    fn draw_city_plot_yields(&mut self, center: Vector2, plot: &CityPlot) {
+        let [food, shields, commerce, lost_food, lost_shields, lost_commerce] = plot.yields.as_slice()
+            else { return };
+        let crops = [
+            Rect2::new(Vector2::new(195.0, 1.0), Vector2::new(21.0, 30.0)),
+            Rect2::new(Vector2::new(133.0, 1.0), Vector2::new(16.0, 30.0)),
+            Rect2::new(Vector2::new(67.0, 1.0), Vector2::new(21.0, 30.0)),
+            Rect2::new(Vector2::new(160.0, 5.0), Vector2::new(22.0, 22.0)),
+        ];
+        let groups = if plot.polluted {
+            [(3, 1, 0), (0, 0, 0), (0, 0, 0)]
+        } else {
+            [(0, *food, *lost_food), (1, *shields, *lost_shields), (2, *commerce, *lost_commerce)]
+        };
+        let total: f32 = groups.iter().map(|&(icon, good, lost)| {
+            crops[icon].size.x * (good.clamp(0, 40) + lost.clamp(0, 40)) as f32
+        }).sum();
+        if total <= 0.0 { return; }
+        let mut flags = [0.0; 16];
+        flags[10] = 1.0;
+        let Some(texture) = self.texture_for("Art/city screen/CityIcons.pcx", &flags) else { return };
+        let scale = self.zoom * (110.0 / total).min(1.0);
+        let mut left = center.x - total * scale / 2.0;
+        for (icon, good, lost) in groups {
+            let crop = crops[icon];
+            let size = crop.size * scale;
+            let good = good.clamp(0, 40);
+            for index in 0..good + lost.clamp(0, 40) {
+                let position = Vector2::new(left, center.y - size.y / 2.0);
+                self.base_mut().draw_texture_rect_region(&texture, Rect2::new(position, size), crop);
+                if index >= good {
+                    let red = Color::from_rgb(0.90, 0.12, 0.12);
+                    self.base_mut().draw_line(position, position + size, red);
+                    self.base_mut().draw_line(position + Vector2::new(0.0, size.y),
+                        position + Vector2::new(size.x, 0.0), red);
+                }
+                left += size.x;
+            }
+        }
+    }
+
+    fn update_route_pointer(&mut self, point: (i64, i64)) {
+        if self.route_pointer == Some(point) {
+            return;
+        }
+        self.route_pointer = Some(point);
+        if let Some(mut parent) = self.base().get_parent() {
+            parent.call_deferred("preview_route", &[point.0.to_variant(), point.1.to_variant()]);
+        }
+    }
+
+    fn screen_tile(&self, x: i64, y: i64) -> Vector2 {
+        Vector2::new((x + 1) as f32 * 64.0 * self.zoom - self.camera_x,
+            (y + 1) as f32 * 32.0 * self.zoom - self.camera_y)
+    }
+
+    fn visible_route_copies(&self, point: (i64, i64)) -> Vec<Vector2> {
+        fn offsets(distance: f32, period: f32, viewport: f32, wrap: bool) -> (i64, i64) {
+            if !wrap || period <= 0.0 { return (0, 0) }
+            (((-128.0 - distance) / period).ceil() as i64,
+                ((viewport + 128.0 - distance) / period).floor() as i64)
+        }
+        let center = self.screen_tile(point.0, point.1);
+        let width = self.width as f32 * 64.0 * self.zoom;
+        let height = self.height as f32 * 32.0 * self.zoom;
+        let (left, right) = offsets(center.x, width, self.viewport_width, self.route_wrap.0);
+        let (top, bottom) = offsets(center.y, height, self.viewport_height, self.route_wrap.1);
+        let mut copies = Vec::new();
+        for x in left..=right {
+            for y in top..=bottom {
+                copies.push(center + Vector2::new(x as f32 * width, y as f32 * height));
+            }
+        }
+        copies
+    }
+
+    fn tile_delta(&self, start: TilePoint, end: TilePoint) -> TilePoint {
+        fn axis(start: i64, end: i64, period: i64, wrap: bool) -> i64 {
+            let distance = end - start;
+            if wrap && period > 0 {
+                (distance + period / 2).rem_euclid(period) - period / 2
+            } else {
+                distance
+            }
+        }
+        (axis(start.0, end.0, self.width, self.route_wrap.0),
+         axis(start.1, end.1, self.height, self.route_wrap.1))
+    }
+
+    fn direction(step: TilePoint) -> i64 {
+        match (step.0.signum(), step.1.signum()) {
+            (-1, 1) => 0, (0, 1) => 1, (1, 1) => 2, (1, 0) => 3,
+            (1, -1) => 4, (0, -1) => 5, (-1, -1) => 6, (-1, 0) => 7,
+            _ => 2,
+        }
+    }
+
+    fn in_melee(&self, unit: i64) -> bool {
+        self.melee.as_ref().and_then(|battle| battle.stages.front())
+            .is_some_and(|stage| stage.units.iter().any(|figure| figure.unit == unit))
+    }
+
+    fn draw_moving_unit(&mut self, movement: &mut MovingUnit) {
+        let (origin, destination) = movement.steps[movement.step];
+        let delta = self.tile_delta(origin, destination);
+        let direction = movement
+            .facing_override
+            .unwrap_or_else(|| Self::direction(delta));
+        let positions = self.visible_route_copies(origin);
+        let zoom = self.zoom;
+        let index = (movement.elapsed * 1000.0 / movement.speed_ms) as usize;
+        let key = (direction, index);
+        if !movement.frames.contains_key(&key) {
+            let frame = decode_flic_frame(&movement.clip, direction, Some(index))
+                .unwrap_or_else(|| movement.last_frame.clone());
+            movement.frames.insert(key, frame);
+        }
+        let frame = movement.frames[&key].clone();
+        movement.last_frame = frame.clone();
+        let tint = movement.tint;
+        let elapsed = (movement.elapsed / movement.step_seconds) as f32;
+        let offset = Vector2::new(delta.0 as f32 * 64.0, delta.1 as f32 * 32.0) * (zoom * elapsed);
+        for position in positions {
+            let rect = Rect2::new(
+                position + offset + Vector2::new(frame.left, frame.top) * zoom,
+                Vector2::new(frame.width, frame.height) * zoom,
+            );
+            self.base_mut().draw_texture_rect(&frame.base, rect, false);
+            self.base_mut()
+                .draw_texture_rect_ex(&frame.clothing, rect, false)
+                .modulate(tint)
+                .done();
+            if let Some((hp, maximum)) = movement.health {
+                let top = position + offset + Vector2::new(-16.0, -31.0) * zoom;
+                let width = 32.0 * zoom;
+                self.base_mut().draw_rect(
+                    Rect2::new(top, Vector2::new(width, 5.0 * zoom)),
+                    Color::BLACK,
+                );
+                let ratio = (hp as f32 / maximum.max(1) as f32).clamp(0.0, 1.0);
+                let color = if ratio <= 0.33 {
+                    Color::from_rgb(0.9, 0.23, 0.17)
+                } else {
+                    Color::from_rgb(0.32, 0.84, 0.27)
+                };
+                self.base_mut().draw_rect(
+                    Rect2::new(top, Vector2::new(width * ratio, 4.0 * zoom)),
+                    color,
+                );
+            }
+        }
+    }
+
+    pub fn play_move(&mut self, replay: MoveReplay) {
+        Self::stop_tween(&mut self.movement_tween);
+        self.melee = None;
+        self.movement_sounds.clear();
+        self.moving_unit = self.load_movement(replay, false);
+        if let Some(movement) = &self.moving_unit {
+            let mut sounds = Vec::new();
+            movement.schedule_sounds(0.0, &mut sounds);
+            let (sounds, duration) = sound_timeline(sounds, movement.duration());
+            self.movement_tween = self.movement_timeline("seek_movement", duration);
+            if self.movement_tween.is_some() {
+                self.movement_sounds = sounds;
+            } else {
+                self.moving_unit = None;
+            }
+        }
+        self.base_mut().queue_redraw();
+    }
+
+    pub(crate) fn play_order(&mut self, movement: MoveReplay, battle: Option<MeleePlayback>) {
+        if !self.animations_enabled {
+            return;
+        }
+        if let Some(stages) = battle.and_then(|battle| self.melee_stages(&movement, battle)) {
+            self.start_combat_sequence(stages);
+        } else {
+            self.play_move(movement);
+        }
+    }
+
+    pub(crate) fn play_turn_events(&mut self, battles: Vec<TurnBattle>, routes: Vec<TurnRoute>) {
+        if !self.animations_enabled {
+            return;
+        }
+        let mut stages = std::collections::VecDeque::new();
+        for (melee, bombard) in battles {
+            let (mut battle_stages, target) = if let Some(battle) = melee {
+                let (_, attacker, defender, _, _, _, _, advances) = &battle;
+                let steps = if *advances { vec![(attacker.1, defender.1)] } else { Vec::new() };
+                let run = attacker.5.get(4).cloned().unwrap_or_default();
+                let movement = (attacker.0, attacker.2, run, steps);
+                let target = if attacker.0 >= 0 { attacker.1 } else { defender.1 };
+                (self.melee_stages(&movement, battle).unwrap_or_default(), target)
+            } else if let Some(battle) = bombard {
+                let target = if battle.0.0 >= 0 { battle.0.1 } else { battle.2 };
+                (self.bombard_stages(battle), target)
+            } else {
+                continue;
+            };
+            if let Some(first) = battle_stages.front_mut() {
+                first.focus = Some(target);
+            }
+            stages.extend(battle_stages);
+        }
+        for (movement, battle) in routes {
+            let origin = movement.3.first().map(|step| step.0);
+            if let Some(battle) = battle {
+                let focus = origin.unwrap_or(battle.1.1);
+                if let Some(mut route_stages) = self.melee_stages(&movement, battle) {
+                    if let Some(first) = route_stages.front_mut() {
+                        first.focus = Some(focus);
+                    }
+                    stages.extend(route_stages);
+                }
+            } else if let Some(motion) = self.load_movement(movement, false) {
+                stages.push_back(MeleeStage {
+                    duration: motion.duration(),
+                    units: vec![motion],
+                    round: 0,
+                    focus: origin,
+                });
+            }
+        }
+        if !stages.is_empty() {
+            self.start_combat_sequence(stages);
+        }
+    }
+
+    fn melee_stages(
+        &mut self,
+        movement: &MoveReplay,
+        (prefix, attacker, defender, rounds, promoted, defensive_bombard, retreat, _): MeleePlayback,
+    ) -> Option<std::collections::VecDeque<MeleeStage>> {
+        let direction = Self::direction(self.tile_delta(attacker.1, defender.1));
+        let opposite = (direction + 4) % 8;
+        let attack_direction = (direction + 4 * i64::from(attacker.6)) % 8;
+        let defense_direction = (opposite + 4 * i64::from(defender.6)) % 8;
+        let mut stages = std::collections::VecDeque::new();
+        let mut enqueue = |units: Vec<MovingUnit>, round, primary_duration: Option<f64>| {
+            let duration = primary_duration.unwrap_or_else(|| {
+                units.iter().map(MovingUnit::duration).fold(0.0, f64::max)
+            });
+            if duration > 0.0 {
+                stages.push_back(MeleeStage {
+                    units,
+                    duration,
+                    round,
+                    focus: None,
+                });
+            }
+        };
+        let (unit, tint, clip, steps) = movement;
+        let split = (prefix.max(0) as usize).min(steps.len());
+        let attacking = self.load_pose(&attacker, 0, attack_direction);
+        let defending = self.load_pose(&defender, 0, defense_direction);
+        if let Some(approach) =
+            self.load_movement((*unit, *tint, clip.clone(), steps[..split].to_vec()), false)
+        {
+            enqueue(vec![approach], 0, None);
+        }
+        let mut health = (attacker.3, defender.3);
+        if let Some((bombarder, hit)) = defensive_bombard {
+            let facing = (opposite + 4 * i64::from(bombarder.6)) % 8;
+            if let Some(mut shell) = self.load_pose(&bombarder, 0, facing) {
+                shell.health = Some((bombarder.3, bombarder.4));
+                let duration = shell.duration();
+                let mut poses = vec![shell];
+                if let Some(mut waiting) = self.load_pose(&attacker, 3, direction) {
+                    waiting.health = Some((health.0, attacker.4));
+                    poses.push(waiting);
+                }
+                // The defensive shot plays before the attacker loses health.
+                enqueue(poses, -3, Some(duration));
+            }
+            health.0 -= i64::from(hit);
+        }
+        for (index, after) in rounds.into_iter().enumerate() {
+            let mut poses = Vec::new();
+            for (pose, hp, maximum) in [(&attacking, health.0, attacker.4), (&defending, health.1, defender.4)] {
+                if let Some(mut pose) = pose.clone() {
+                    pose.health = Some((hp, maximum));
+                    poses.push(pose);
+                }
+            }
+            enqueue(poses, index as i64 + 1, None);
+            health = after;
+        }
+        let ending = |id, hp| {
+            if hp <= 0 {
+                1
+            } else if id >= 0 && id == promoted {
+                2
+            } else {
+                3
+            }
+        };
+        let retreating = retreat.and_then(|tile| {
+            let clip = defender.5.get(4)?.clone();
+            let movement = (defender.0, defender.2, clip, vec![(defender.1, tile)]);
+            self.load_motion_clip(movement, false, None, Some("run"))
+        });
+        let mut ending_units = Vec::new();
+        let mut animated_ending = retreating.is_some();
+        for (fighter, hp, facing) in [
+            (&attacker, health.0, attack_direction),
+            (&defender, health.1, defense_direction),
+        ] {
+            let action = ending(fighter.0, hp);
+            let pose = if fighter.0 == defender.0 && retreating.is_some() {
+                retreating.clone()
+            } else {
+                self.load_pose(fighter, action, facing)
+            };
+            if let Some(mut pose) = pose {
+                pose.health = Some((hp, fighter.4));
+                ending_units.push(pose);
+                animated_ending |= action != 3;
+            }
+        }
+        let retreat_duration = retreating.as_ref().map(MovingUnit::duration);
+        if animated_ending {
+            enqueue(ending_units, if retreat_duration.is_some() { -4 } else { -1 }, retreat_duration);
+        }
+        if let Some(advance) = self.load_motion_clip(
+            (*unit, *tint, clip.clone(), steps[split..].to_vec()), false, None, Some("run"),
+        ) {
+            enqueue(vec![advance], 0, None);
+        }
+
+        (!stages.is_empty()).then_some(stages)
+    }
+
+    pub(crate) fn play_unit_order(&mut self, (unit, point, tint, direction, clip): UnitOrderMotion, action: &str) {
+        if !self.animations_enabled {
+            return;
+        }
+        let replay = (unit, tint, clip, vec![(point, point)]);
+        if let Some(pose) = self.load_motion_clip(replay, true, Some(direction), Some(action)) {
+            let duration = pose.duration();
+            self.start_combat_sequence([MeleeStage {
+                units: vec![pose], duration, round: 0, focus: None,
+            }].into());
+        }
+    }
+
+    pub(crate) fn play_bombardment(&mut self, battle: BombardPlayback) {
+        if !self.animations_enabled {
+            return;
+        }
+        let stages = self.bombard_stages(battle);
+        if !stages.is_empty() {
+            self.start_combat_sequence(stages);
+        }
+    }
+
+    fn bombard_stages(&mut self, battle: BombardPlayback) -> std::collections::VecDeque<MeleeStage> {
+        let (attacker, defender, target, hits, final_hp, water, promoted) = battle;
+        let direction = Self::direction(self.tile_delta(attacker.1, target));
+        let opposite = (direction + 4) % 8;
+        let mut stages = std::collections::VecDeque::new();
+        let mut enqueue = |units: Vec<MovingUnit>, duration, round| {
+            if duration > 0.0 {
+                stages.push_back(MeleeStage {
+                    units,
+                    duration,
+                    round,
+                    focus: None,
+                });
+            }
+        };
+        let mut waiting = defender
+            .as_ref()
+            .and_then(|unit| self.load_pose(unit, 3, opposite));
+        if let (Some(unit), Some(pose)) = (&defender, &mut waiting) {
+            pose.health = Some((unit.3, unit.4));
+        }
+        if let Some(mut firing) = self.load_pose(&attacker, 0, direction) {
+            firing.health = Some((attacker.3, attacker.4));
+            let duration = firing.duration();
+            let mut firing_stage = vec![firing];
+            firing_stage.extend(waiting.clone());
+            enqueue(firing_stage, duration, 1);
+        }
+
+        let resting = self.load_pose(&attacker, 3, direction);
+        let hit_names = ["hit", "hit2", "hit3", "hit5"];
+        if hits >= 0 {
+            for index in 0..hits.max(1) {
+                let name = if hits > 0 {
+                    hit_names[(attacker.0 + index).rem_euclid(hit_names.len() as i64) as usize]
+                } else if water {
+                    "water miss"
+                } else {
+                    "miss"
+                };
+                if let Some(impact) = self.load_trajectory(target, name) {
+                    let duration = impact.duration();
+                    let mut units = vec![impact];
+                    units.extend(resting.clone());
+                    if let (Some(unit), Some(mut pose)) = (&defender, waiting.clone()) {
+                        pose.health =
+                            Some((unit.3.saturating_sub(index + 1).max(final_hp), unit.4));
+                        units.push(pose);
+                    }
+                    enqueue(units, duration, -2);
+                }
+            }
+        }
+        let mut ending = Vec::new();
+        if promoted {
+            ending.extend(self.load_pose(&attacker, 2, direction));
+        }
+        if let Some(unit) = &defender {
+            if final_hp <= 0 {
+                ending.extend(self.load_pose(unit, 1, opposite));
+            }
+        }
+        let duration = ending.iter().map(MovingUnit::duration).fold(0.0, f64::max);
+        enqueue(ending, duration, -1);
+
+        stages
+    }
+
+    fn load_trajectory(&mut self, tile: TilePoint, name: &str) -> Option<MovingUnit> {
+        let ini = classic_asset_path(&format!("Art/Animations/Trajectory/{name}.ini"));
+        let path = std::path::Path::new(&ini);
+        let source = FileAccess::get_file_as_string(&ini);
+        let values = crate::config_native::parse_ini(&source.to_string());
+        let property = |section: &str, action: &str| {
+            values
+                .iter()
+                .find(|((group, key), value)| {
+                    group.eq_ignore_ascii_case(section)
+                        && key.eq_ignore_ascii_case(action)
+                        && !value.is_empty()
+                })
+                .map(|(_, value)| value)
+        };
+        let directory = path.parent()?;
+        let clip = property("Animations", "Death").or_else(|| property("Animations", "Default"))?;
+        let clip = crate::config_native::case_insensitive_file(directory, clip)?;
+        let mut pose = self.load_motion_clip(
+            (-1, 0, clip.to_string_lossy().into(), vec![(tile, tile)]),
+            true,
+            Some(0),
+            None,
+        )?;
+        if let Some(sound) = property("Sound Effects", "Death")
+            .and_then(|file| crate::config_native::case_insensitive_file(directory, file))
+            .filter(|file| {
+                file.extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("wav"))
+            })
+        {
+            pose.sounds = vec![UnitSound {
+                path: sound.to_string_lossy().into(),
+                delay: 0.0,
+                pitch: (1.0, 1.0),
+                volume: (1.0, 1.0),
+            }]
+            .into();
+        }
+        Some(pose)
+    }
+
+    fn start_combat_sequence(&mut self, stages: std::collections::VecDeque<MeleeStage>) {
+        Self::stop_tween(&mut self.movement_tween);
+        self.moving_unit = None;
+        self.movement_sounds.clear();
+        let mut sounds = Vec::new();
+        let mut duration = 0.0;
+        for stage in &stages {
+            for unit in &stage.units {
+                unit.schedule_sounds(duration, &mut sounds);
+            }
+            duration += stage.duration;
+        }
+        let (sounds, duration) = sound_timeline(sounds, duration);
+        self.melee = Some(MeleeSequence {
+            stages,
+            offset: 0.0,
+            sounds,
+        });
+        self.movement_tween = self.movement_timeline("seek_melee", duration);
+        if self.movement_tween.is_none() {
+            self.melee = None;
+        }
+        self.base_mut().queue_redraw();
+    }
+
+    fn load_pose(
+        &mut self,
+        figure: &MeleeFigure,
+        action: usize,
+        direction: i64,
+    ) -> Option<MovingUnit> {
+        let clip = figure.5.get(action)?.clone();
+        self.load_motion_clip(
+            (figure.0, figure.2, clip, vec![(figure.1, figure.1)]),
+            true,
+            Some(direction),
+            ["attack1", "death", "victory"].get(action).copied(),
+        )
+    }
+
+    pub(crate) fn play_turn_movements(&mut self, before: Vec<UnitMotion>, after: Vec<UnitMotion>) {
+        if !self.animations_enabled {
+            return;
+        }
+        Self::stop_tween(&mut self.turn_tween);
+        self.turn_movements.clear();
+        self.turn_sounds.clear();
+        let before: std::collections::BTreeMap<_, _> = before
+            .into_iter()
+            .map(|(id, point, _, _)| (id, point))
+            .collect();
+        let palettes: std::collections::BTreeMap<_, _> = self
+            .commands
+            .chunks_exact(16)
+            .filter(|command| command[0] == 1.0)
+            .map(|command| (command[12] as i64, command[11] as i64))
+            .collect();
+        for (id, destination, origin, clip) in after {
+            let Some(origin) = origin else { continue };
+            let Some(palette) = palettes.get(&id) else {
+                continue;
+            };
+            if origin == destination || !before.get(&id).is_some_and(|point| *point != destination)
+            {
+                continue;
+            }
+            let delta = self.tile_delta(origin, destination);
+            if !matches!(delta, (0, -2 | 2) | (-2 | 2, 0) | (-1 | 1, -1 | 1)) {
+                continue;
+            }
+            if let Some(movement) =
+                self.load_movement((id, *palette, clip, vec![(origin, destination)]), true)
+            {
+                self.turn_movements.push(movement);
+            }
+        }
+        let duration = self
+            .turn_movements
+            .iter()
+            .map(MovingUnit::duration)
+            .fold(0.0, f64::max);
+        if duration > 0.0 {
+            let mut sounds = Vec::new();
+            for movement in &self.turn_movements {
+                movement.schedule_sounds(0.0, &mut sounds);
+            }
+            let (sounds, duration) = sound_timeline(sounds, duration);
+            self.turn_tween = self.movement_timeline("seek_turn_movements", duration);
+            if self.turn_tween.is_some() {
+                self.turn_sounds = sounds;
+            } else {
+                self.turn_movements.clear();
+            }
+        }
+        self.base_mut().queue_redraw();
+    }
+
+    fn movement_timeline(
+        &mut self,
+        callback: &str,
+        duration: f64,
+    ) -> Option<Gd<godot::classes::Tween>> {
+        let seek = self.base().callable(callback);
+        let mut tween = self.base_mut().create_tween()?;
+        tween.tween_method(
+            &seek,
+            &0.0f64.to_variant(),
+            &duration.to_variant(),
+            duration,
+        )?;
+        Some(tween)
+    }
+
+    fn stop_tween(tween: &mut Option<Gd<godot::classes::Tween>>) {
+        if let Some(mut tween) = tween.take() {
+            tween.kill();
+        }
+    }
+
+    fn load_movement(&mut self, replay: MoveReplay, full_clip: bool) -> Option<MovingUnit> {
+        self.load_motion_clip(replay, full_clip, None, Some("run"))
+    }
+
+    fn load_motion_clip(
+        &mut self,
+        replay: MoveReplay,
+        full_clip: bool,
+        facing_override: Option<i64>,
+        sound_action: Option<&str>,
+    ) -> Option<MovingUnit> {
+        let (unit, palette, key, steps) = replay;
+        let (origin, destination) = steps.first().copied()?;
+        let clip = self.playback_clip(&key)?;
+        let direction = facing_override
+            .unwrap_or_else(|| Self::direction(self.tile_delta(origin, destination)));
+        let sounds = sound_action
+            .and_then(|action| self.playback_sounds(&key, action))
+            .unwrap_or_default();
+        let clip = FileAccess::get_file_as_bytes(&clip.to_string_lossy().to_string()).to_vec();
+        let frame = decode_flic_frame(&clip, direction, Some(0))?;
+        let mut frames = std::collections::BTreeMap::new();
+        frames.insert((direction, 0), frame.clone());
+        let speed_ms = clip
+            .get(16..20)
+            .map(|speed| u32::from_le_bytes(speed.try_into().expect("FLIC speed field")) as f64)
+            .filter(|speed| (10.0..=1000.0).contains(speed))
+            .unwrap_or(67.0);
+        let step_seconds = if full_clip {
+            let (_, frame_count, _) = flic_layout(&clip[..128]);
+            frame_count as f64 * speed_ms / 1000.0
+        } else {
+            MOVE_STEP_SECONDS
+        };
+        Some(MovingUnit {
+            unit,
+            tint: self.player_color(palette),
+            clip: clip.into(),
+            steps,
+            step: 0,
+            elapsed: 0.0,
+            speed_ms,
+            step_seconds,
+            frames,
+            last_frame: frame,
+            facing_override,
+            health: None,
+            sounds: sounds.into(),
         })
+    }
+
+    fn set_bombard_cursor(&mut self, allowed: Option<bool>) {
+        if self.bombard_cursor == allowed {
+            return;
+        }
+        let mut input = godot::classes::Input::singleton();
+        if let Some(allowed) = allowed {
+            let key = if allowed { "bombard" } else { "bombard_deny" };
+            let Some(texture) = self.bombard_cursor_texture(key) else { return; };
+            let hotspot = texture.get_size() / 2.0;
+            input.set_custom_mouse_cursor_ex(&texture.upcast::<godot::classes::Resource>())
+                .hotspot(hotspot).done();
+        } else {
+            input.set_custom_mouse_cursor(Gd::<godot::classes::Resource>::null_arg());
+        }
+        self.bombard_cursor = allowed;
+    }
+
+    fn bombard_cursor_texture(&mut self, key: &str) -> Option<Gd<Texture2D>> {
+        if let Some(texture) = self.textures.get(key) {
+            return Some(texture.clone());
+        }
+        let source = FileAccess::get_file_as_string("res://GameModes/civ3/textures.json");
+        let catalog: serde_json::Value = serde_json::from_str(&source.to_string()).ok()?;
+        let spec = &catalog["ui"]["cursor"][key];
+        let path = classic_asset_path(spec["path"].as_str()?);
+        let [x, y, width, height]: [i32; 4] = serde_json::from_value(spec["crop_region"].clone()).ok()?;
+        let crop = Rect2i::new(Vector2i::new(x, y), Vector2i::new(width, height));
+        let texture = load_pcx_texture(&path, true, false, false, None)?;
+        let texture = crop_pcx_texture(texture, crop)?;
+        self.textures.insert(key.to_owned(), texture.clone());
+        Some(texture)
+    }
+
+    fn update_bombard_hover(&mut self) {
+        let hovered = self.base().get_viewport().and_then(|viewport| {
+            let position = viewport.get_mouse_position();
+            let window = self.base().get_window()?;
+            if !window.has_focus() || viewport.gui_get_hovered_control().is_some()
+                || !viewport.get_visible_rect().contains_point(position)
+            {
+                return None;
+            }
+            Some(self.tile_at_pointer(position))
+        });
+        if self.route_pointer != hovered {
+            self.route_pointer = hovered;
+            self.base_mut().queue_redraw();
+        }
+        let allowed = hovered.map(|(x, y)| self.commands.chunks_exact(16).any(|tile| {
+            tile[0] == 8.0 && tile[10] > 0.5 && (tile[3] as i64, tile[4] as i64) == (x, y)
+        }));
+        self.set_bombard_cursor(allowed);
+    }
+
+    fn draw_bombard_tile(&mut self, center: Vector2, width: f32) {
+        let color = Color::from_rgba(200.0 / 255.0, 0.0, 0.0, 225.0 / 255.0);
+        let edges = [Vector2::LEFT * width, Vector2::UP * (width / 2.0),
+            Vector2::RIGHT * width, Vector2::DOWN * (width / 2.0), Vector2::LEFT * width];
+        for pair in edges.windows(2) {
+            self.base_mut().draw_line_ex(center + pair[0], center + pair[1], color).width(1.0).done();
+        }
+    }
+
+    fn draw_rebase_targets(&mut self) {
+        let Some(preview) = &self.rebase else { return };
+        let zoom = self.zoom;
+        let points: Vec<_> = preview.targets.iter().map(|target| (target.0, target.1)).collect();
+        for point in points {
+            let hovered = self.route_pointer == Some(point);
+            let color = if hovered { Color::from_rgb(0.94, 1.0, 0.62) } else { Color::from_rgb(0.47, 0.92, 0.95) };
+            for position in self.visible_route_copies(point) {
+                let size = (24.0 * zoom).clamp(10.0, 48.0);
+                let center = position - Vector2::new(0.0, 9.0 * zoom);
+                let radius = Vector2::new(size, size * 0.5);
+                let corners = [
+                    center - Vector2::new(radius.x, 0.0), center - Vector2::new(0.0, radius.y),
+                    center + Vector2::new(radius.x, 0.0), center + Vector2::new(0.0, radius.y),
+                ];
+                for index in 0..corners.len() {
+                    let end = corners[(index + 1) % corners.len()];
+                    self.base_mut().draw_line_ex(corners[index], end, Color::BLACK)
+                        .width(4.0).antialiased(true).done();
+                    self.base_mut().draw_line_ex(corners[index], end, color)
+                        .width(if hovered { 3.0 } else { 2.0 }).antialiased(true).done();
+                }
+            }
+        }
+    }
+
+    fn draw_route(&mut self) {
+        let Some((target, steps, turns, hazards, encounter)) = self.route.clone() else { return };
+        let zoom = self.zoom;
+        let adjacent_encounter = encounter && steps.len() <= 2;
+        let red = Color::from_rgb(1.0, 0.0, 0.0);
+        if !adjacent_encounter {
+            for pair in steps.windows(2) {
+                let (start, end) = (pair[0], pair[1]);
+                let step = self.tile_delta(start, end);
+                let distance = Vector2::new(step.0 as f32 * 64.0 * zoom, step.1 as f32 * 32.0 * zoom);
+                for position in self.visible_route_copies(start) {
+                    self.base_mut().draw_line_ex(position, position + distance, red)
+                        .width(zoom.max(1.0)).antialiased(true).done();
+                }
+            }
+        }
+        for point in hazards {
+            for position in self.visible_route_copies(point) {
+                self.base_mut().draw_circle(position, (5.0 * zoom).max(2.0), red);
+            }
+        }
+        for position in self.visible_route_copies(target) {
+            if let Some(cursor) = self.route_cursor.clone() {
+                let size = cursor.get_size() * zoom;
+                self.base_mut().draw_texture_rect(&cursor, Rect2::new(position - size / 2.0, size), false);
+            } else {
+                self.base_mut().draw_arc_ex(position, (14.0 * zoom).max(5.0), 0.0, std::f32::consts::TAU, 24, red)
+                    .width(2.0).antialiased(true).done();
+            }
+            if turns >= 0 && !adjacent_encounter {
+                if let Some(font) = self.font.clone() {
+                    let text = turns.to_string();
+                    let size = (20.0 * zoom).round().max(10.0) as i32;
+                    let width = font.get_string_size_ex(&text).font_size(size).done().x;
+                    let at = position + Vector2::new(-width / 2.0, size as f32 * 0.3);
+                    self.base_mut().draw_string_ex(&font, at + Vector2::new(1.0, 1.0), &text)
+                        .font_size(size).modulate(Color::BLACK).done();
+                    self.base_mut().draw_string_ex(&font, at, &text).font_size(size).done();
+                }
+            }
+        }
     }
 
     fn draw_city_label(&mut self, command: &[f64], strings: &[String]) {
@@ -1247,32 +4391,35 @@ impl PythonMapView {
         let name = &strings[command[9] as usize];
         let production = &strings[command[10] as usize];
         let population = &strings[command[11] as usize];
-        let text_width = 60.0_f32.max(font.get_string_size_ex(name).font_size(11).done().x)
-            .max(font.get_string_size_ex(production).font_size(11).done().x) + 8.0;
+        let font_size = (11.0 * zoom).round().max(1.0) as i32;
+        let text_width = (60.0 * zoom)
+            .max(font.get_string_size_ex(name).font_size(font_size).done().x)
+            .max(font.get_string_size_ex(production).font_size(font_size).done().x)
+            + 8.0 * zoom;
         let capital = command[14] > 0.5;
-        let width = text_width + 24.0 + if capital { 24.0 } else { 0.0 };
-        let x = command[1] as f32 - width * zoom / 2.0;
+        let width = text_width + if capital { 48.0 * zoom } else { 24.0 * zoom };
+        let x = command[1] as f32 - width / 2.0;
         let y = command[2] as f32;
         let mut owner = self.player_color(command[12] as i64);
         owner.a = 192.0 / 255.0;
-        self.base_mut().draw_rect(Rect2::new(Vector2::new(x, y), Vector2::new(width * zoom, 32.0 * zoom)),
+        self.base_mut().draw_rect(Rect2::new(Vector2::new(x, y), Vector2::new(width, 32.0 * zoom)),
             Color::from_rgba(0.25, 0.25, 0.25, 192.0 / 255.0));
         self.base_mut().draw_rect(Rect2::new(Vector2::new(x, y), Vector2::new(24.0 * zoom, 32.0 * zoom)), owner);
         self.base_mut().draw_rect(Rect2::new(Vector2::new(x + 24.0 * zoom, y + 16.0 * zoom),
-            Vector2::new(text_width * zoom, zoom)), owner);
+            Vector2::new(text_width, zoom)), owner);
         let population_color = if command[13] > 0.5 { Color::from_rgb(1.0, 0.0, 0.0) } else { Color::from_rgb(1.0, 1.0, 1.0) };
         self.base().draw_string_ex(&font, Vector2::new(x, y + 23.0 * zoom), population)
             .width(24.0 * zoom).font_size((18.0 * zoom).round().max(1.0) as i32).modulate(population_color).done();
         for (line, text) in [name, production].into_iter().enumerate() {
             self.base().draw_string_ex(&font, Vector2::new(x + 28.0 * zoom, y + (12.0 + 16.0 * line as f32) * zoom), text)
-                .width((text_width - 8.0) * zoom).font_size((11.0 * zoom).round().max(1.0) as i32)
+                .font_size(font_size)
                 .modulate(Color::from_rgb(1.0, 1.0, 1.0)).done();
         }
         if capital {
-            let star_x = x + (24.0 + text_width) * zoom;
+            let star_x = x + 24.0 * zoom + text_width;
             self.base_mut().draw_rect(Rect2::new(Vector2::new(star_x, y), Vector2::new(24.0 * zoom, 32.0 * zoom)), owner);
             if !self.textures.contains_key("capital-star") {
-                let texture = load_pcx_texture(&format!("{CLASSIC_ROOT}/Art/Cities/city icons.pcx"),
+                let texture = load_pcx_texture(&classic_asset_path("Art/Cities/city icons.pcx"),
                     true, false, false, None);
                 if let Some(texture) = texture {
                     self.textures.insert("capital-star".into(), texture);
@@ -1292,9 +4439,18 @@ impl INode2D for PythonMapView {
     fn init(base: Base<Node2D>) -> Self {
         Self { base, width: 0, height: 0, cities: vec![], commands: vec![], strings: vec![], zoom: 1.0,
             selected: -1, camera_x: 0.0, camera_y: 0.0, viewport_width: 1152.0, viewport_height: 768.0,
+            viewport_update_queued: false,
+            grid_visible: false, tile_coordinates: false, resources_revealed: false, terrain_inspection: None, animations_enabled: true,
             textures: std::collections::BTreeMap::new(), unit_frames: std::collections::BTreeMap::new(),
+            worker_animations: std::collections::BTreeMap::new(), worker_animations_visible: false,
+            map_animations: std::collections::BTreeMap::new(), map_animation_time: 0.0, map_animations_visible: false,
             player_colors: std::collections::BTreeMap::new(), font: None,
-            dragging: false, drag_moved: false, drag_position: Vector2::new(0.0, 0.0) }
+            dragging: false, drag_moved: false, context_pressed: false, drag_position: Vector2::new(0.0, 0.0),
+            route_active: false, bombard_active: false, bombard_cursor: None, rebase: None, route_pointer: None, route: None, route_wrap: (false, false),
+            route_cursor: None, moving_unit: None, melee: None, turn_movements: Vec::new(),
+            movement_sounds: SoundTimeline::new(), turn_sounds: SoundTimeline::new(),
+            playback_assets: None, pending_unit_sounds: Vec::new(), unit_sounds: SoundTimeline::new(), unit_sound_time: 0.0,
+            movement_tween: None, turn_tween: None, city_plots: None }
     }
 
     fn ready(&mut self) {
@@ -1305,36 +4461,106 @@ impl INode2D for PythonMapView {
         godot_print!("Native map view ready");
     }
 
+    fn exit_tree(&mut self) {
+        self.set_bombard_cursor(None);
+    }
+
     fn input(&mut self, event: Gd<InputEvent>) {
+        if let Ok(mouse) = event.try_cast::<InputEventMouseButton>() {
+            if mouse.get_button_index() == MouseButton::LEFT && !mouse.is_pressed() && self.dragging {
+                // A GUI control can consume the release. Clear the drag after input dispatch either way.
+                self.base_mut().call_deferred("reset_drag", &[]);
+            }
+        }
+    }
+
+    fn process(&mut self, delta: f64) {
+        if self.bombard_active {
+            self.update_bombard_hover();
+        }
+        if self.animations_enabled && (self.map_animations_visible || self.worker_animations_visible) {
+            let previous = self.map_animation_time;
+            self.map_animation_time += delta;
+            let map_frame_changed = self.map_animations_visible
+                && (previous * 10.0) as usize != (self.map_animation_time * 10.0) as usize;
+            let worker_frame_changed = self.worker_animations_visible
+                && self.worker_animations.values().flatten().any(|animation| {
+                    animation.frame_index(previous) != animation.frame_index(self.map_animation_time)
+                });
+            if map_frame_changed || worker_frame_changed {
+                self.base_mut().queue_redraw();
+            }
+        }
+        if (self.moving_unit.is_some() || self.melee.is_some() || !self.turn_movements.is_empty())
+            && godot::classes::Input::singleton().is_physical_key_pressed(Key::SHIFT)
+        {
+            self.finish_movement();
+        }
+        self.process_unit_audio(delta);
+    }
+
+    fn unhandled_input(&mut self, event: Gd<InputEvent>) {
         if let Ok(mouse) = event.clone().try_cast::<InputEventMouseButton>() {
+            if self.movement_playing() {
+                return;
+            }
             let button = match mouse.get_button_index() {
                 MouseButton::LEFT => 1i64,
                 MouseButton::RIGHT => 2i64,
                 _ => return,
             };
             let point = self.base().to_local(mouse.get_position());
-            let tile_x = (point.x + self.camera_x) / (64.0 * self.zoom);
-            let tile_y = (point.y + self.camera_y) / (32.0 * self.zoom);
-            let mut x = tile_x.floor() as i64;
-            let mut y = tile_y.floor() as i64;
-            let fraction_x = tile_x - x as f32;
-            let fraction_y = tile_y - y as f32;
-            if x % 2 != y % 2 {
-                if fraction_y > fraction_x {
-                    x -= 1;
-                } else {
-                    y -= 1;
+            let (x, y) = self.tile_at_pointer(mouse.get_position());
+            if let Some(preview) = &self.rebase {
+                let order = (preview.turn, preview.unit);
+                if !mouse.is_pressed() && button == 2 {
+                    self.cancel_rebase();
+                } else if !mouse.is_pressed() && preview.targets.iter().any(|target| (target.0, target.1) == (x, y)) {
+                    self.cancel_rebase();
+                    if let Some(mut parent) = self.base().get_parent() {
+                        parent.call_deferred("commit_rebase", &[
+                            order.0.to_variant(), order.1.to_variant(), x.to_variant(), y.to_variant(),
+                        ]);
+                    }
                 }
-            } else if fraction_y < 1.0 - fraction_x {
-                x -= 1;
-                y -= 1;
+                self.base_mut().get_viewport().map(|mut viewport| viewport.set_input_as_handled());
+                return;
+            }
+            if self.bombard_active {
+                if !mouse.is_pressed() {
+                    if button == 2 {
+                        self.set_bombard_mode(false);
+                    } else if let Some(mut parent) = self.base().get_parent() {
+                        parent.call_deferred("request_bombardment", &[x.to_variant(), y.to_variant()]);
+                    }
+                }
+                self.base_mut().get_viewport().map(|mut viewport| viewport.set_input_as_handled());
+                return;
+            }
+            if self.route_active {
+                if button == 2 && mouse.is_pressed() {
+                    self.context_pressed = false;
+                    self.set_route_mode(false);
+                } else if button == 1 && !mouse.is_pressed() {
+                    if let Some(mut parent) = self.base().get_parent() {
+                        parent.call_deferred("commit_route", &[x.to_variant(), y.to_variant()]);
+                    }
+                }
+                return;
             }
             if button == 1 && mouse.is_double_click() {
                 self.dragging = false;
                 self.drag_moved = false;
                 if let Some(mut parent) = self.base().get_parent() {
-                    parent.call_deferred("city_clicked", &[x.to_variant(), y.to_variant(),
-                        point.x.to_variant(), point.y.to_variant()]);
+                    parent.call_deferred(
+                        "city_clicked",
+                        &[
+                            x.to_variant(),
+                            y.to_variant(),
+                            point.x.to_variant(),
+                            point.y.to_variant(),
+                        ],
+                    );
                 }
                 return;
             }
@@ -1343,29 +4569,50 @@ impl INode2D for PythonMapView {
                     self.dragging = true;
                     self.drag_moved = false;
                     self.drag_position = mouse.get_position();
-                } else {
+                } else if self.dragging {
                     self.dragging = false;
                     if !self.drag_moved {
                         if let Some(mut parent) = self.base().get_parent() {
-                            parent.call_deferred("map_clicked", &[x.to_variant(), y.to_variant(), button.to_variant()]);
+                            parent.call_deferred(
+                                "map_clicked",
+                                &[x.to_variant(), y.to_variant(), button.to_variant()],
+                            );
                         }
                     }
                     self.drag_moved = false;
                 }
             } else if mouse.is_pressed() {
+                self.context_pressed = true;
+            } else if std::mem::take(&mut self.context_pressed) {
                 if let Some(mut parent) = self.base().get_parent() {
-                    parent.call_deferred("map_clicked", &[x.to_variant(), y.to_variant(), button.to_variant()]);
+                    parent.call_deferred(
+                        "map_context_clicked",
+                        &[
+                            x.to_variant(),
+                            y.to_variant(),
+                            mouse.get_position().to_variant(),
+                            mouse.is_shift_pressed().to_variant(),
+                            mouse.is_alt_pressed().to_variant(),
+                        ],
+                    );
                 }
             }
             return;
         }
         if let Ok(motion) = event.clone().try_cast::<InputEventMouseMotion>() {
-            if self.dragging {
+            if self.bombard_active {
+                self.update_bombard_hover();
+            } else if self.rebase.is_some() {
+                self.route_pointer = Some(self.tile_at_pointer(motion.get_position()));
+                self.base_mut().queue_redraw();
+            } else if self.route_active {
+                self.update_route_pointer(self.tile_at_pointer(motion.get_position()));
+            } else if self.dragging {
                 let current = motion.get_position();
                 let delta = current - self.drag_position;
                 if delta.length() > 0.5 {
-                    self.camera_x -= delta.x / self.zoom;
-                    self.camera_y -= delta.y / self.zoom;
+                    self.camera_x -= delta.x;
+                    self.camera_y -= delta.y;
                     self.drag_position = current;
                     self.drag_moved = true;
                     self.camera_changed();
@@ -1380,10 +4627,6 @@ impl INode2D for PythonMapView {
             return;
         }
         match key.get_keycode() {
-            Key::LEFT => self.pan_by(Vector2::new(64.0, 0.0)),
-            Key::RIGHT => self.pan_by(Vector2::new(-64.0, 0.0)),
-            Key::UP => self.pan_by(Vector2::new(0.0, 64.0)),
-            Key::DOWN => self.pan_by(Vector2::new(0.0, -64.0)),
             Key::PLUS | Key::EQUAL => self.zoom_by(1.25),
             Key::MINUS => self.zoom_by(0.8),
             _ => {}
@@ -1396,7 +4639,32 @@ impl INode2D for PythonMapView {
         let commands = self.commands.clone();
         let strings = self.strings.clone();
         for command in commands.chunks_exact(16) {
-            match command[0] as i64 {
+            let opcode = command[0] as i64;
+            if matches!(opcode, 0 | 3) && command[15] > 0.0 && self.in_melee(command[15] as i64 - 1) {
+                continue;
+            }
+            match opcode {
+                5 => {
+                    let center = Vector2::new(command[1] as f32, command[2] as f32);
+                    let zoom = command[15] as f32;
+                    let top = center - Vector2::new(0.0, 32.0 * zoom);
+                    let edge = Vector2::new(64.0 * zoom, 0.0);
+                    let color = Color::from_rgba(0.2, 0.2, 0.2, 0.6);
+                    self.base_mut().draw_line(center - edge, top, color);
+                    self.base_mut().draw_line(top, center + edge, color);
+                    if self.tile_coordinates {
+                        if let Some(font) = self.font.clone() {
+                            let text = format!("{},{}", command[3] as i64, command[4] as i64);
+                            let size = (16.0 * zoom).round().max(9.0) as i32;
+                            let width = font.get_string_size_ex(&text).font_size(size).done().x;
+                            let at = center + Vector2::new(-width / 2.0, size as f32 * 0.3);
+                            self.base_mut().draw_string_ex(&font, at + Vector2::ONE, &text)
+                                .font_size(size).modulate(Color::BLACK).done();
+                            self.base_mut().draw_string_ex(&font, at, &text)
+                                .font_size(size).modulate(Color::from_rgb(1.0, 0.27, 0.27)).done();
+                        }
+                    }
+                }
                 0 => {
                     let Some(path) = strings.get(command[9] as usize).cloned() else { continue; };
                     if let Some(texture) = self.texture_for(&path, command) {
@@ -1408,22 +4676,48 @@ impl INode2D for PythonMapView {
                     }
                 }
                 1 => {
+                    let unit = command[12] as i64;
+                    if self
+                        .moving_unit
+                        .as_ref()
+                        .is_some_and(|movement| movement.unit == unit)
+                        || self
+                            .turn_movements
+                            .iter()
+                            .any(|movement| movement.unit == unit)
+                        || self.in_melee(unit)
+                    {
+                        continue;
+                    }
                     let Some(key) = strings.get(command[9] as usize).cloned() else { continue; };
-                    if let Some((base, clothing, left, top, width, height)) = self.unit_for(&key, command[10] as i64) {
+                    let direction = command[10] as i64;
+                    let mut frame = None;
+                    if self.animations_enabled && command[15] > 0.5 {
+                        frame = self.worker_frame(&key, direction);
+                    }
+                    if let Some(frame) = frame.or_else(|| self.unit_for(&key, direction, None)) {
                         let zoom = self.zoom;
                         if command[12] as i64 == command[13] as i64 {
                             self.base_mut().draw_arc_ex(Vector2::new(command[1] as f32, command[2] as f32),
                                 24.0 * zoom, 0.0, std::f32::consts::TAU, 32, Color::from_rgb(1.0, 1.0, 1.0))
                                 .width(2.0 * zoom).antialiased(true).done();
                         }
-                        let destination = Rect2::new(Vector2::new(command[1] as f32 + left * zoom,
-                            command[2] as f32 + top * zoom), Vector2::new(width * zoom, height * zoom));
-                        self.base_mut().draw_texture_rect(&base, destination, false);
+                        let destination = Rect2::new(Vector2::new(command[1] as f32 + frame.left * zoom,
+                            command[2] as f32 + frame.top * zoom), Vector2::new(frame.width * zoom, frame.height * zoom));
+                        self.base_mut().draw_texture_rect(&frame.base, destination, false);
                         let tint = self.player_color(command[11] as i64);
-                        self.base_mut().draw_texture_rect_ex(&clothing, destination, false).modulate(tint).done();
+                        self.base_mut().draw_texture_rect_ex(&frame.clothing, destination, false).modulate(tint).done();
                     }
                 }
-                2 => self.draw_city_label(command, &strings),
+                2 => {
+                    let is_city_view_center = self.city_plots.is_some()
+                        && (command[1] as f32 - self.viewport_width / 2.0).abs() < 1.0
+                        && (command[2] as f32 - self.viewport_height / 2.0 - 24.0 * self.zoom).abs() < 1.0;
+                    // The city header already shows these details. Leave its center yields unobstructed.
+                    if !is_city_view_center {
+                        self.draw_city_label(command, &strings);
+                    }
+                }
                 4 => {
                     let zoom = command[15] as f32;
                     let x = command[1] as f32;
@@ -1448,7 +4742,45 @@ impl INode2D for PythonMapView {
                         self.base_mut().draw_rect_ex(rect, color).filled(false).width(command[12] as f32).done();
                     }
                 }
+                6 => self.draw_map_animation(command, &strings),
+                7 => {
+                    let center = Vector2::new(command[1] as f32, command[2] as f32);
+                    let radius = (9.0 * command[15] as f32).max(4.0);
+                    self.base_mut().draw_arc_ex(center, radius, 0.0, std::f32::consts::TAU, 5,
+                        Color::from_rgba(0.98, 0.78, 0.28, 0.95))
+                        .width(2.0).antialiased(true).done();
+                }
                 _ => {}
+            }
+        }
+        self.draw_city_plots();
+        let mut turn_movements = std::mem::take(&mut self.turn_movements);
+        for movement in &mut turn_movements {
+            self.draw_moving_unit(movement);
+        }
+        self.turn_movements = turn_movements;
+        if let Some(mut movement) = self.moving_unit.take() {
+            self.draw_moving_unit(&mut movement);
+            self.moving_unit = Some(movement);
+        }
+        if let Some(mut battle) = self.melee.take() {
+            if let Some(stage) = battle.stages.front_mut() {
+                for figure in &mut stage.units {
+                    self.draw_moving_unit(figure);
+                }
+            }
+            self.melee = Some(battle);
+        }
+        self.draw_route();
+        self.draw_rebase_targets();
+        if self.bombard_active {
+            for tile in commands.chunks_exact(16).filter(|tile| tile[0] == 8.0) {
+                let center = Vector2::new(tile[1] as f32, tile[2] as f32);
+                let zoom = tile[15] as f32;
+                self.draw_bombard_tile(center, 64.0 * zoom);
+                if tile[10] > 0.5 && self.route_pointer == Some((tile[3] as i64, tile[4] as i64)) {
+                    self.draw_bombard_tile(center, 54.0 * zoom);
+                }
             }
         }
     }
@@ -1456,10 +4788,274 @@ impl INode2D for PythonMapView {
 
 #[godot_api]
 impl PythonMapView {
-    fn camera_changed(&mut self) {
-        if let Some(mut parent) = self.base().get_parent() {
-            parent.call_deferred("refresh_display", &[]);
+    pub(crate) fn show_rebase_targets(&mut self, preview: RebasePreview) {
+        self.set_route_mode(false);
+        self.set_bombard_mode(false);
+        self.rebase = Some(preview);
+        self.base_mut().queue_redraw();
+    }
+
+    #[func]
+    fn rebase_active(&self) -> bool {
+        self.rebase.is_some()
+    }
+
+    #[func]
+    fn rebase_target_count(&self) -> i64 {
+        self.rebase.as_ref().map_or(0, |preview| preview.targets.len() as i64)
+    }
+
+    #[func]
+    fn rebase_hint(&self) -> GString {
+        if let (Some(preview), Some(point)) = (&self.rebase, self.route_pointer) {
+            if let Some(base) = preview.targets.iter().find(|target| (target.0, target.1) == point) {
+                return format!("Rebase to {}", base.2).into();
+            }
         }
+        "Click a marked air base. Right-click or Esc to cancel.".into()
+    }
+
+    #[func]
+    fn cancel_rebase(&mut self) {
+        if self.rebase.take().is_some() {
+            self.route_pointer = None;
+            self.base_mut().queue_redraw();
+        }
+    }
+
+    #[func]
+    pub(crate) fn set_bombard_mode(&mut self, active: bool) {
+        if active {
+            self.set_route_mode(false);
+            self.cancel_rebase();
+        }
+        if self.bombard_active != active {
+            self.bombard_active = active;
+            if active {
+                self.camera_changed();
+            }
+        }
+        if !active {
+            self.set_bombard_cursor(None);
+        }
+        self.route_pointer = None;
+        self.base_mut().queue_redraw();
+    }
+
+    #[func]
+    pub(crate) fn bombard_active(&self) -> bool {
+        self.bombard_active
+    }
+
+    #[func]
+    pub fn set_route_mode(&mut self, active: bool) {
+        if active {
+            self.set_bombard_mode(false);
+            self.cancel_rebase();
+        }
+        self.route_active = active;
+        self.route_pointer = None;
+        self.route = None;
+        self.reset_drag();
+        if active && self.route_cursor.is_none() {
+            let path = classic_asset_path("Art/Animations/Cursor/Cursor.flc");
+            self.route_cursor =
+                load_flic_frame(std::path::Path::new(&path), 0, Some(1)).map(|cursor| cursor.base);
+        }
+        self.base_mut().queue_redraw();
+    }
+
+    #[func]
+    pub fn movement_playing(&self) -> bool {
+        self.moving_unit.is_some()
+            || self
+                .melee
+                .as_ref()
+                .is_some_and(|battle| !battle.stages.is_empty())
+    }
+
+    #[func]
+    fn melee_round(&self) -> i64 {
+        self.melee
+            .as_ref()
+            .and_then(|battle| battle.stages.front())
+            .map_or(0, |stage| stage.round)
+    }
+
+    #[signal]
+    fn melee_sounds(cues: VariantArray);
+
+    #[signal]
+    fn stop_melee_sounds();
+
+    #[func]
+    fn seek_melee(&mut self, time: f64) {
+        let mut cues = VariantArray::new();
+        let mut focus = None;
+        if let Some(battle) = &mut self.melee {
+            let drawing = battle.seek(time);
+            focus = battle.stages.front_mut().and_then(|stage| stage.focus.take());
+            cues = due_sounds(&mut battle.sounds, time);
+            if !drawing && battle.sounds.is_empty() {
+                self.melee = None;
+            }
+        }
+        if let Some(tile) = focus {
+            let viewport = Rect2::new(
+                Vector2::ZERO,
+                Vector2::new(self.viewport_width, self.viewport_height),
+            );
+            if !self.visible_route_copies(tile).iter().any(|point| viewport.contains_point(*point)) {
+                self.position_camera(tile.0, tile.1);
+                self.camera_changed();
+            }
+        }
+        self.emit_unit_sounds(cues);
+        self.base_mut().queue_redraw();
+    }
+
+    fn emit_unit_sounds(&mut self, cues: VariantArray) {
+        if !cues.is_empty() {
+            self.base_mut().emit_signal("melee_sounds", &[cues.to_variant()]);
+        }
+    }
+
+    #[func]
+    pub fn turn_movements_playing(&self) -> i64 {
+        self.turn_movements.len() as i64
+    }
+
+    #[func]
+    fn seek_movement(&mut self, time: f64) {
+        if self
+            .moving_unit
+            .as_mut()
+            .is_some_and(|movement| !movement.seek(time))
+        {
+            self.moving_unit = None;
+        }
+        let cues = due_sounds(&mut self.movement_sounds, time);
+        self.emit_unit_sounds(cues);
+        self.base_mut().queue_redraw();
+    }
+
+    #[func]
+    fn seek_turn_movements(&mut self, time: f64) {
+        self.turn_movements
+            .retain_mut(|movement| movement.seek(time));
+        let cues = due_sounds(&mut self.turn_sounds, time);
+        self.emit_unit_sounds(cues);
+        self.base_mut().queue_redraw();
+    }
+
+    #[func]
+    pub fn finish_movement(&mut self) {
+        Self::stop_tween(&mut self.movement_tween);
+        Self::stop_tween(&mut self.turn_tween);
+        self.moving_unit = None;
+        self.melee = None;
+        self.turn_movements.clear();
+        self.movement_sounds.clear();
+        self.turn_sounds.clear();
+        self.pending_unit_sounds.clear();
+        self.unit_sounds.clear();
+        self.unit_sound_time = 0.0;
+        self.base_mut().emit_signal("stop_melee_sounds", &[]);
+        self.base_mut().queue_redraw();
+    }
+
+    #[func]
+    pub fn movement_progress(&self) -> f64 {
+        let route = self.melee.as_ref()
+            .and_then(|sequence| sequence.stages.front())
+            .filter(|stage| stage.round == 0)
+            .and_then(|stage| stage.units.first());
+        self.moving_unit.as_ref().or(route)
+            .map_or(-1.0, |movement| movement.elapsed / movement.step_seconds)
+    }
+
+    #[func]
+    pub fn route_active(&self) -> bool {
+        self.route_active
+    }
+
+    #[func]
+    pub fn route_hint(&self) -> GString {
+        match self.route.as_ref() {
+            Some((_, steps, turns, hazards, _)) if !steps.is_empty() => {
+                let unit = if *turns == 1 { "turn" } else { "turns" };
+                let risk = if hazards.is_empty() { "" } else { " · Shipwreck risk at marked stops" };
+                format!("Go To: {turns} {unit}{risk} · Click to move").into()
+            }
+            _ => "Go To: point at a reachable tile · Esc cancels".into(),
+        }
+    }
+
+    pub fn wants_route(&self, x: i64, y: i64) -> bool {
+        self.route_active && self.route_pointer == Some((x, y))
+    }
+
+    pub fn set_route_wrap(&mut self, x: bool, y: bool) {
+        self.route_wrap = (x, y);
+    }
+
+    pub fn set_route_preview(&mut self, route: Option<RoutePreview>) {
+        self.route = route;
+        self.base_mut().queue_redraw();
+    }
+    #[func]
+    fn reset_drag(&mut self) {
+        self.dragging = false;
+        self.drag_moved = false;
+    }
+
+    fn clamp_camera(&mut self) {
+        if self.width <= 0 || self.height <= 0 {
+            return;
+        }
+        let dx = (self.width + 1) as f32 * 64.0 * self.zoom - self.viewport_width;
+        let dy = (self.height + 1) as f32 * 32.0 * self.zoom - self.viewport_height;
+        if !self.route_wrap.0 {
+            self.camera_x = self.camera_x.clamp(dx.min(0.0), dx.max(0.0));
+        }
+        if !self.route_wrap.1 {
+            // Leave room to see tiles under the HUD at either vertical edge.
+            let (top, bottom) = if dy >= 0.0 { (-70.0, dy + 140.0) } else { (dy, 0.0) };
+            self.camera_y = self.camera_y.clamp(top, bottom);
+        }
+    }
+
+    fn camera_changed(&mut self) {
+        self.clamp_camera();
+        if self.viewport_update_queued {
+            return;
+        }
+        if let Some(mut parent) = self.base().get_parent() {
+            self.viewport_update_queued = true;
+            parent.call_deferred("flush_viewport_update", &[]);
+        }
+    }
+
+    pub fn take_viewport_update(&mut self) -> bool {
+        std::mem::take(&mut self.viewport_update_queued)
+    }
+
+    pub fn world_geometry(&self) -> (i64, i64, bool, bool) {
+        (self.width, self.height, self.route_wrap.0, self.route_wrap.1)
+    }
+
+    pub(crate) fn render_inputs(&self) -> serde_json::Value {
+        serde_json::json!({
+            "camera": self.camera_values(),
+            "world": self.world_geometry(),
+            "cities": self.cities,
+            "commands": self.commands,
+            "strings": self.strings,
+            "grid": self.grid_visible,
+            "tile_coordinates": self.tile_coordinates,
+            "resources_revealed": self.resources_revealed,
+            "terrain_inspection": self.terrain_inspection,
+        })
     }
 
     pub fn camera_values(&self) -> [f32; 6] {
@@ -1467,9 +5063,99 @@ impl PythonMapView {
     }
 
     #[func]
+    pub fn map_zoom(&self) -> f64 {
+        f64::from(self.zoom)
+    }
+
+    #[func]
+    pub fn set_tile_info_focus(&mut self, x: i64, y: i64, anchor: Vector2) {
+        let inspection = Some(((x, y), (f64::from(anchor.x), f64::from(anchor.y))));
+        if self.terrain_inspection != inspection {
+            self.terrain_inspection = inspection;
+            self.camera_changed();
+        }
+    }
+
+    #[func]
+    pub fn clear_tile_info_focus(&mut self) {
+        if self.terrain_inspection.take().is_some() {
+            self.camera_changed();
+        }
+    }
+
+    #[func]
+    pub fn set_map_overlays(&mut self, grid: bool, resources: bool) {
+        if (grid, resources) != (self.grid_visible, self.resources_revealed) {
+            self.grid_visible = grid;
+            self.resources_revealed = resources;
+            self.camera_changed();
+        }
+    }
+
+    #[func]
+    pub fn set_tile_coordinates(&mut self, enabled: bool) {
+        if enabled != self.tile_coordinates {
+            self.tile_coordinates = enabled;
+            self.camera_changed();
+        }
+    }
+
+    #[func]
+    pub fn shows_tile_coordinates(&self) -> bool {
+        self.tile_coordinates
+    }
+
+    #[func]
+    pub fn set_animations_enabled(&mut self, enabled: bool) {
+        self.animations_enabled = enabled;
+        if !enabled {
+            self.finish_movement();
+        }
+    }
+
+    #[func]
+    pub fn grid_tiles_drawn(&self) -> i64 {
+        self.commands.chunks_exact(16).filter(|command| command[0] == 5.0).count() as i64
+    }
+
+    #[func]
+    pub fn bombard_cursor_state(&self) -> GString {
+        match self.bombard_cursor {
+            Some(true) => "allowed",
+            Some(false) => "denied",
+            None => "",
+        }.into()
+    }
+
+    #[func]
+    pub fn victory_markers_drawn(&self) -> i64 {
+        self.commands.chunks_exact(16).filter(|command| command[0] == 7.0).count() as i64
+    }
+
+    #[func]
+    pub fn bombardment_overlay(&self) -> PackedVector2Array {
+        if !self.bombard_active {
+            return PackedVector2Array::new();
+        }
+        self.commands.chunks_exact(16).filter(|command| command[0] == 8.0)
+            .map(|command| Vector2::new(command[3] as f32, command[4] as f32)).collect()
+    }
+
+    #[func]
+    pub fn map_animation_frames_loaded(&self) -> i64 {
+        self.map_animations.values().map(|frames| frames.len() as i64).sum()
+    }
+
+    #[func]
     pub fn reset_camera(&mut self) {
+        self.finish_movement();
+        self.cancel_rebase();
+        self.set_bombard_mode(false);
+        self.set_route_mode(false);
         self.width = 0;
         self.selected = -1;
+        self.tile_coordinates = false;
+        self.terrain_inspection = None;
         self.zoom = 1.0;
         self.camera_x = 0.0;
         self.camera_y = 0.0;
@@ -1478,22 +5164,49 @@ impl PythonMapView {
     }
 
     pub fn sync_selected(&mut self, identifier: i64) {
+        if identifier != self.selected {
+            self.cancel_rebase();
+            if self.route_active {
+                self.set_route_mode(false);
+            }
+            if self.bombard_active {
+                self.set_bombard_mode(false);
+            }
+        }
         self.selected = identifier;
     }
 
     #[func]
     pub fn set_selected(&mut self, identifier: i64) {
         self.selected = identifier;
-        self.camera_changed();
+        if let Some(mut parent) = self.base().get_parent() {
+            parent.call_deferred("refresh_display", &[]);
+        }
     }
 
     #[func]
     pub fn zoom_by(&mut self, factor: f32) {
-        let zoom = (self.zoom * factor).clamp(0.1, 4.0);
+        let center = Vector2::new(self.viewport_width, self.viewport_height) * 0.5;
+        self.set_zoom_at(self.zoom * factor, center);
+    }
+
+    #[func]
+    pub fn zoom_at(&mut self, zoom: f32, position: Vector2) {
+        self.set_zoom_at(zoom, self.base().to_local(position));
+    }
+
+    fn set_zoom_at(&mut self, zoom: f32, anchor: Vector2) {
+        if !zoom.is_finite() {
+            return;
+        }
+        let zoom = zoom.clamp(0.1, 4.0);
+        if zoom == self.zoom {
+            return;
+        }
         let ratio = zoom / self.zoom;
         self.zoom = zoom;
-        self.camera_x = (self.camera_x + self.viewport_width / 2.0) * ratio - self.viewport_width / 2.0;
-        self.camera_y = (self.camera_y + self.viewport_height / 2.0) * ratio - self.viewport_height / 2.0;
+        self.camera_x = (self.camera_x + anchor.x) * ratio - anchor.x;
+        self.camera_y = (self.camera_y + anchor.y) * ratio - anchor.y;
         self.camera_changed();
     }
 
@@ -1504,10 +5217,15 @@ impl PythonMapView {
         self.camera_changed();
     }
 
-    #[func]
-    pub fn center_tile(&mut self, x: i64, y: i64) {
+    pub fn position_camera(&mut self, x: i64, y: i64) {
         self.camera_x = (x + 1) as f32 * 64.0 * self.zoom - self.viewport_width / 2.0;
         self.camera_y = (y + 1) as f32 * 32.0 * self.zoom - self.viewport_height / 2.0;
+        self.clamp_camera();
+    }
+
+    #[func]
+    pub fn center_tile(&mut self, x: i64, y: i64) {
+        self.position_camera(x, y);
         self.camera_changed();
     }
 
@@ -1524,19 +5242,73 @@ impl PythonMapView {
                 self.camera_y = (city[3] + 1) as f32 * 32.0 * self.zoom - self.viewport_height / 2.0;
             }
         }
+        self.clamp_camera();
         self.base_mut().queue_redraw();
+    }
+
+    #[func]
+    pub fn city_tile_at_screen(&self, point: Vector2) -> Variant {
+        let Some(plots) = self.city_plots.as_ref() else { return Variant::nil() };
+        let (x, y) = self.tile_at_local(point);
+        if !plots.get(x, y).is_some_and(|plot| !plot.blocked) {
+            return Variant::nil();
+        }
+        let (x, y) = plots.tile(x, y);
+        Vector2i::new(x as i32, y as i32).to_variant()
+    }
+
+    #[func]
+    pub fn tile_screen_position(&self, x: i64, y: i64) -> Vector2 {
+        self.screen_tile(x, y)
+    }
+
+    #[func]
+    pub fn tile_screen_position_near(&self, x: i64, y: i64, pointer: Vector2) -> Vector2 {
+        self.visible_route_copies((x, y)).into_iter().min_by(|a, b| {
+            a.distance_squared_to(pointer).total_cmp(&b.distance_squared_to(pointer))
+        }).unwrap_or_else(|| self.screen_tile(x, y))
+    }
+
+    #[func]
+    pub fn camera_zoom(&self) -> f32 {
+        self.zoom
+    }
+
+    #[func]
+    pub fn set_city_view(&mut self, center: Vector2i, data: GString) -> bool {
+        type PlotRow = (i64, i64, bool, bool, Vec<i64>);
+        let Ok((width, height, wrap_x, wrap_y, rows)) =
+            serde_json::from_str::<(i64, i64, bool, bool, Vec<PlotRow>)>(&data.to_string())
+        else { return false; };
+        if width <= 0 || height <= 0 { return false; }
+        let [x, y, zoom, view_width, view_height, _] = city_camera(center);
+        self.camera_x = x;
+        self.camera_y = y;
+        self.zoom = zoom;
+        self.viewport_width = view_width;
+        self.viewport_height = view_height;
+        self.city_plots = Some(CityPlots { width, height, wrap_x, wrap_y,
+            plots: rows.into_iter().map(|(x, y, blocked, polluted, yields)|
+                ((x, y), CityPlot { blocked, polluted, yields })).collect() });
+        self.base_mut().queue_redraw();
+        true
     }
 
     #[func]
     pub fn set_view_size(&mut self, width: f32, height: f32) {
         self.viewport_width = width;
         self.viewport_height = height;
+        self.camera_changed();
         self.base_mut().queue_redraw();
     }
 
     #[func]
     pub fn set_render_data(&mut self, commands: PackedFloat64Array, strings: PackedStringArray) {
+        self.viewport_update_queued = false;
         self.commands = commands.to_vec();
+        self.map_animations_visible = self.commands.chunks_exact(16).any(|command| command[0] == 6.0);
+        self.worker_animations_visible = self.commands.chunks_exact(16)
+            .any(|command| command[0] == 1.0 && command[15] > 0.5);
         self.strings = strings.as_slice().iter().map(|value| value.to_string()).collect();
         self.base_mut().queue_redraw();
     }
@@ -1550,49 +5322,136 @@ pub struct PythonMiniMap {
     height: i64,
     terrain: Vec<i64>,
     cities: Vec<i64>,
-    known: std::collections::BTreeSet<(i64, i64)>,
+    visibility: Vec<i64>,
     ownership: Vec<i64>,
     color_indices: std::collections::BTreeMap<i64, i64>,
-    player_colors: std::collections::BTreeMap<i64, Color>,
+    player_colors: std::collections::BTreeMap<i64, [u8; 3]>,
     view: [f32; 4],
+    frame: Option<Gd<Texture2D>>,
+    overview: Option<Gd<Texture2D>>,
     wrap_x: bool,
     wrap_y: bool,
 }
 
-fn minimap_terrain_color(terrain: i64) -> Color {
+const MINIMAP_SIZE: Vector2 = Vector2::new(229.0, 105.0);
+
+fn crop_pcx_texture(texture: Gd<Texture2D>, crop: Rect2i) -> Option<Gd<Texture2D>> {
+    let image = texture.get_image()?;
+    let image = if crop.size.x > 0 && crop.size.y > 0 { image.get_region(crop)? } else { image };
+    ImageTexture::create_from_image(&image).map(|texture| texture.upcast())
+}
+
+fn load_masked_pcx(color: &str, alpha: &str, crop: Rect2) -> Option<Gd<Texture2D>> {
+    let color = load_pcx_texture(&classic_asset_path(color), false, false, false, None)?.get_image()?;
+    let alpha = load_pcx_texture(&classic_asset_path(alpha), false, false, false, None)?.get_image()?;
+    if color.get_size() != alpha.get_size() {
+        return None;
+    }
+    let mut pixels = color.get_data().to_vec();
+    let mask = alpha.get_data();
+    for (pixel, value) in pixels.chunks_exact_mut(4).zip(mask.as_slice().chunks_exact(4)) {
+        pixel[3] = value[0];
+    }
+    let image = Image::create_from_data(color.get_width(), color.get_height(), false, Format::RGBA8,
+        &PackedByteArray::from(pixels))?;
+    let image = if crop.size.x > 0.0 && crop.size.y > 0.0 {
+        image.get_region(Rect2i::new(Vector2i::new(crop.position.x as i32, crop.position.y as i32),
+            Vector2i::new(crop.size.x as i32, crop.size.y as i32)))?
+    } else {
+        image
+    };
+    ImageTexture::create_from_image(&image).map(|texture| texture.upcast())
+}
+
+fn minimap_terrain_color(terrain: i64) -> [u8; 3] {
     let rgb = match terrain {
         0 => 0xA9A9A9, 1 => 0xBDB76B, 2 => 0x8FBC8F, 3 => 0xD3D3D3,
         4 => 0xADD8E6, 5 => 0xC0C0C0, 6 => 0xBC8F8F, 7 => 0x8FBC8F,
         8 => 0x5F9EA0, 9 => 0x778899, 10 => 0x696969, 11 => 0xB0C4DE,
         12 => 0x4682B4, 13 => 0x4169E1, _ => 0,
     };
-    Color::from_rgb(((rgb >> 16) & 255) as f32 / 255.0, ((rgb >> 8) & 255) as f32 / 255.0,
-        (rgb & 255) as f32 / 255.0)
+    [(rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8]
 }
 
 impl PythonMiniMap {
-    fn player_color(&mut self, index: i64) -> Color {
-        if !self.player_colors.contains_key(&index) {
-            let path = classic_asset_path(&format!("Art/Units/Palettes/ntp{index:02}.pcx"));
-            let color = load_pcx_texture(&path, false, false, false, None)
-                .and_then(|texture| texture.get_image())
-                .map(|image| image.get_pixel(0, 0))
-                .unwrap_or(Color::from_rgb(1.0, 1.0, 1.0));
-            self.player_colors.insert(index, color);
+    pub(crate) fn refresh_media(&mut self) {
+        self.frame = load_masked_pcx("Art/interface/box left color.pcx",
+            "Art/interface/box left alpha.pcx", Rect2::default());
+        self.player_colors.clear();
+        self.rebuild_overview();
+    }
+
+    fn rebuild_overview(&mut self) {
+        if self.width < 2 || self.height <= 0 {
+            return;
         }
-        self.player_colors[&index]
+        for index in self.color_indices.values().copied() {
+            self.player_colors.entry(index).or_insert_with(|| {
+                let path = classic_asset_path(&format!("Art/Units/Palettes/ntp{index:02}.pcx"));
+                let player = load_pcx_texture(&path, false, false, false, None)
+                    .and_then(|texture| texture.get_image())
+                    .map(|image| image.get_pixel(0, 0))
+                    .unwrap_or(Color::WHITE);
+                let channels = [player.r, player.g, player.b];
+                let low = player.r.min(player.g).min(player.b);
+                let high = player.r.max(player.g).max(player.b);
+                if high == low {
+                    [(255.0 * high).round() as u8, 0, 0]
+                } else {
+                    channels.map(|channel| (255.0 * high * (channel - low) / (high - low)).round() as u8)
+                }
+            });
+        }
+        let city_tiles: std::collections::BTreeSet<_> = self.cities.chunks_exact(4)
+            .map(|city| (city[2], city[3])).collect();
+        let pixel_rows = (self.height + 1) / 2;
+        let mut pixels = vec![0; (self.width * pixel_rows * 3) as usize];
+        for (index, ((&terrain, &visibility), &owner)) in self.terrain.iter().zip(&self.visibility)
+            .zip(&self.ownership).enumerate()
+        {
+            if visibility == 0 {
+                continue;
+            }
+            let row = index as i64 / (self.width / 2);
+            let x = index as i64 % (self.width / 2) * 2 + row % 2;
+            let mut color = minimap_terrain_color(terrain);
+            if terrain != 12 {
+                if city_tiles.contains(&(x, row)) {
+                    color = [255; 3];
+                } else if let Some(player) = self.color_indices.get(&owner).and_then(|index| self.player_colors.get(index)) {
+                    for (channel, &player_channel) in color.iter_mut().zip(player) {
+                        *channel = ((3 * u16::from(player_channel) + u16::from(*channel)) / 4) as u8;
+                    }
+                }
+            }
+            if visibility == 1 {
+                color = color.map(|channel| channel / 2);
+            }
+            let offset = ((row / 2 * self.width + x) * 3) as usize;
+            pixels[offset..offset + 3].copy_from_slice(&color);
+        }
+        self.overview = Image::create_from_data(self.width as i32, pixel_rows as i32, false, Format::RGB8,
+            &PackedByteArray::from(pixels.as_slice()))
+            .and_then(|image| ImageTexture::create_from_image(&image)).map(|texture| texture.upcast());
+        self.base_mut().queue_redraw();
     }
 }
 
 #[godot_api]
 impl IControl for PythonMiniMap {
     fn init(base: Base<Control>) -> Self {
-        Self { base, width: 0, height: 0, terrain: vec![], cities: vec![], known: std::collections::BTreeSet::new(),
+        Self { base, width: 0, height: 0, terrain: vec![], cities: vec![], visibility: vec![],
             ownership: vec![], color_indices: std::collections::BTreeMap::new(), player_colors: std::collections::BTreeMap::new(),
-            view: [0.0, 0.0, 0.0, 0.0], wrap_x: false, wrap_y: false }
+            view: [0.0, 0.0, 0.0, 0.0], frame: None, overview: None, wrap_x: false, wrap_y: false }
     }
 
     fn ready(&mut self) {
+        self.base_mut().set_tooltip_text("Click or drag to move the map");
+        self.base_mut().set_texture_filter(godot::classes::canvas_item::TextureFilter::NEAREST);
+        self.position_in_hud();
+        if let Some(mut viewport) = self.base().get_viewport() {
+            viewport.connect("size_changed", &self.base().callable("position_in_hud"));
+        }
         godot_print!("Native minimap ready");
     }
 
@@ -1611,10 +5470,15 @@ impl IControl for PythonMiniMap {
         let Some(point) = point else {
             return;
         };
+        if self.width < 2 || self.height <= 0 {
+            return;
+        }
         let size = self.base().get_size();
-        let y = ((point.y * self.height as f32 / size.y) as i64).clamp(0, self.height - 1);
-        let column = ((point.x * (self.width / 2) as f32 / size.x) as i64).clamp(0, self.width / 2 - 1);
-        let x = column * 2 + y % 2;
+        let x = ((point.x * self.width as f32 / size.x) as i64).clamp(0, self.width - 1);
+        let pixel_rows = (self.height + 1) / 2;
+        let row = ((point.y * pixel_rows as f32 / size.y) as i64).clamp(0, pixel_rows - 1);
+        let y = (row * 2 + x % 2).min(self.height - 1);
+        let x = x / 2 * 2 + y % 2;
         if let Some(mut parent) = self.base().get_parent() {
             parent.call_deferred("center_on_tile", &[x.to_variant(), y.to_variant()]);
         }
@@ -1625,43 +5489,49 @@ impl IControl for PythonMiniMap {
         if self.width <= 0 || self.height <= 0 {
             return;
         }
-        let size = Vector2::new(198.0, 113.0);
+        let size = MINIMAP_SIZE;
         let area = Rect2::new(Vector2::new(0.0, 0.0), size);
-        self.base_mut().draw_rect(area, Color::from_rgb(0.0, 0.0, 0.0));
-        let terrain = self.terrain.clone();
-        let known = self.known.clone();
-        let cities = self.cities.clone();
-        let ownership = self.ownership.clone();
-        for (index, terrain) in terrain.iter().enumerate() {
-            let row = index as i64 / (self.width / 2);
-            let column = index as i64 % (self.width / 2);
-            let x = column * 2 + row % 2;
-            if !known.contains(&(x, row)) {
-                continue;
-            }
-            let is_city = cities.chunks_exact(4).any(|city| city[2] == x && city[3] == row);
-            let mut color = if is_city { Color::from_rgb(1.0, 1.0, 1.0) } else { minimap_terrain_color(*terrain) };
-            let owner = ownership.get(index).copied().unwrap_or(-1);
-            if !is_city && owner >= 0 {
-                if let Some(color_index) = self.color_indices.get(&owner).copied() {
-                    let player = self.player_color(color_index);
-                    color = Color::from_rgb((3.0 * player.r + color.r) / 4.0,
-                        (3.0 * player.g + color.g) / 4.0, (3.0 * player.b + color.b) / 4.0);
-                }
-            }
-            let destination = Rect2::new(Vector2::new(x as f32 * size.x / self.width as f32,
-                row as f32 * size.y / self.height as f32),
-                Vector2::new(2.0 * size.x / self.width as f32, size.y / self.height as f32));
-            self.base_mut().draw_rect(destination, color);
+        if let Some(frame) = self.frame.clone() {
+            self.base_mut().draw_texture_rect(&frame, Rect2::new(
+                Vector2::new(-25.0, -12.0), Vector2::new(280.0, 130.0)), false);
         }
-        let gold = Color::from_rgb(1.0, 0.85, 0.45);
-        for dx in if self.wrap_x { [-1, 0, 1].as_slice() } else { [0].as_slice() } {
-            for dy in if self.wrap_y { [-1, 0, 1].as_slice() } else { [0].as_slice() } {
-                let rect = Rect2::new(Vector2::new((self.view[0] + *dx as f32) * size.x,
-                    (self.view[1] + *dy as f32) * size.y),
-                    Vector2::new(self.view[2].min(1.0) * size.x, self.view[3].min(1.0) * size.y));
-                if rect.intersects(area) {
-                    self.base_mut().draw_rect_ex(rect, gold).filled(false).width(1.0).done();
+        if let Some(overview) = self.overview.clone() {
+            self.base_mut().draw_texture_rect(&overview, area, false);
+        }
+        let outline = Color::WHITE;
+        let [mut left, mut top, mut span_x, mut span_y] = self.view;
+        if span_x >= 1.0 && (self.wrap_x || (left <= 0.0 && left + span_x >= 1.0)) {
+            (left, span_x) = (0.0, 1.0);
+        }
+        if span_y >= 1.0 && (self.wrap_y || (top <= 0.0 && top + span_y >= 1.0)) {
+            (top, span_y) = (0.0, 1.0);
+        }
+        let shifts_x: &[f32] = if self.wrap_x && span_x < 1.0 { &[-1.0, 0.0, 1.0] } else { &[0.0] };
+        let shifts_y: &[f32] = if self.wrap_y && span_y < 1.0 { &[-1.0, 0.0, 1.0] } else { &[0.0] };
+        for dx in shifts_x {
+            for dy in shifts_y {
+                let rect = Rect2::new(Vector2::new((left + dx) * size.x, (top + dy) * size.y),
+                    Vector2::new(span_x * size.x, span_y * size.y));
+                if !rect.intersects(area) {
+                    continue;
+                }
+                let left = rect.position.x;
+                let top = rect.position.y;
+                let right = left + rect.size.x;
+                let bottom = top + rect.size.y;
+                for x in [left, right] {
+                    if (0.0..=size.x).contains(&x) {
+                        let x = x.clamp(0.5, size.x - 0.5);
+                        self.base_mut().draw_line(Vector2::new(x, top.max(0.0)),
+                            Vector2::new(x, bottom.min(size.y)), outline);
+                    }
+                }
+                for y in [top, bottom] {
+                    if (0.0..=size.y).contains(&y) {
+                        let y = y.clamp(0.5, size.y - 0.5);
+                        self.base_mut().draw_line(Vector2::new(left.max(0.0), y),
+                            Vector2::new(right.min(size.x), y), outline);
+                    }
                 }
             }
         }
@@ -1670,18 +5540,46 @@ impl IControl for PythonMiniMap {
 
 #[godot_api]
 impl PythonMiniMap {
+    pub(crate) fn render_inputs(&self) -> serde_json::Value {
+        serde_json::json!({
+            "width": self.width,
+            "height": self.height,
+            "terrain": self.terrain,
+            "cities": self.cities,
+            "visibility": self.visibility,
+            "ownership": self.ownership,
+            "colors": self.color_indices,
+            "view": self.view,
+            "wrap": [self.wrap_x, self.wrap_y],
+            "frame_loaded": self.frame.is_some(),
+        })
+    }
+
+    #[func]
+    fn position_in_hud(&mut self) {
+        let height = self.base().get_viewport_rect().size.y;
+        self.base_mut().set_position(Vector2::new(33.0, (height - 182.0).max(12.0)));
+        self.base_mut().set_size(MINIMAP_SIZE);
+    }
+
     #[func]
     pub fn set_map_data(&mut self, width: i64, height: i64, terrain: PackedInt64Array, cities: PackedInt64Array,
-                        known: PackedInt64Array, ownership: PackedInt64Array, colors: PackedInt64Array) {
+                        visibility: PackedInt64Array, ownership: PackedInt64Array, colors: PackedInt64Array) {
+        let colors = colors.as_slice().chunks_exact(2).map(|pair| (pair[0], pair[1])).collect();
+        if self.width == width && self.height == height && self.terrain == terrain.as_slice()
+            && self.cities == cities.as_slice() && self.visibility == visibility.as_slice()
+            && self.ownership == ownership.as_slice() && self.color_indices == colors
+        {
+            return;
+        }
         self.width = width;
         self.height = height;
         self.terrain = terrain.to_vec();
         self.cities = cities.to_vec();
-        self.known = known.as_slice().chunks_exact(2).map(|point| (point[0], point[1])).collect();
+        self.visibility = visibility.to_vec();
         self.ownership = ownership.to_vec();
-        self.color_indices = colors.as_slice().chunks_exact(2).map(|pair| (pair[0], pair[1])).collect();
-        self.base_mut().set_size(Vector2::new(198.0, 113.0));
-        self.base_mut().queue_redraw();
+        self.color_indices = colors;
+        self.rebuild_overview();
     }
 
     #[func]
@@ -1720,13 +5618,21 @@ impl SpriteAtlas {
         let key = format!("{path}|{crop:?}|{shadows}|{pure_alpha}");
         if !self.textures.contains_key(&key) {
             let texture = load_pcx_texture(&classic_asset_path(&path), shadows, pure_alpha, false, None)?;
-            let image = texture.get_image()?;
-            let image = if crop.size.x > 0.0 && crop.size.y > 0.0 {
-                image.get_region(Rect2i::new(Vector2i::new(crop.position.x as i32, crop.position.y as i32),
-                    Vector2i::new(crop.size.x as i32, crop.size.y as i32)))?
-            } else { image };
-            let texture = ImageTexture::create_from_image(&image)?.upcast::<Texture2D>();
+            let crop = Rect2i::new(Vector2i::new(crop.position.x as i32, crop.position.y as i32),
+                Vector2i::new(crop.size.x as i32, crop.size.y as i32));
+            let texture = crop_pcx_texture(texture, crop)?;
             self.textures.insert(key.clone(), texture);
+        }
+        self.textures.get(&key).cloned()
+    }
+
+    #[func]
+    pub fn load_masked(&mut self, color: GString, alpha: GString, crop: Rect2) -> Option<Gd<Texture2D>> {
+        let color = color.to_string();
+        let alpha = alpha.to_string();
+        let key = format!("{color}|{alpha}|{crop:?}");
+        if !self.textures.contains_key(&key) {
+            self.textures.insert(key.clone(), load_masked_pcx(&color, &alpha, crop)?);
         }
         self.textures.get(&key).cloned()
     }
@@ -1750,9 +5656,10 @@ impl SpriteAtlas {
     #[func]
     pub fn load_leader(&mut self, race: GString, _era: i64) -> Option<Gd<Texture2D>> {
         let race = race.to_string();
+        let race = race.trim().trim_start_matches('#').to_ascii_uppercase();
         let pedia_path = classic_asset_path("Text/PediaIcons.txt");
         let pedia = FileAccess::get_file_as_string(&pedia_path).to_string();
-        let marker = format!("#RACE_{race}");
+        let marker = if race.starts_with("RACE_") { format!("#{race}") } else { format!("#RACE_{race}") };
         let index = pedia.lines().position(|line| line.trim().eq_ignore_ascii_case(&marker))?;
         let path = pedia.lines().nth(index + 2)?.trim().replace('\\', "/");
         self.load_classic(path.into(), Rect2::new(Vector2::new(_era as f32 * 115.0, 115.0),
@@ -1832,13 +5739,379 @@ mod tests {
         assert!(decode_pcx_rle(&[0xc3], 3).is_err());
         assert!(checked_image_bytes(usize::MAX, 2, 4).is_err());
     }
+
+    #[test]
+    fn amb_reads_timed_samples_and_rejects_truncation() {
+        let mut data = b"prgm".to_vec();
+        data.extend(32_u32.to_le_bytes());
+        let mut program = [0; 32];
+        program[4] = 3;
+        program[8..12].copy_from_slice(&200_i32.to_le_bytes());
+        program[12..16].copy_from_slice(&(-200_i32).to_le_bytes());
+        program[16..20].copy_from_slice(&127_i32.to_le_bytes());
+        program[20..24].copy_from_slice(&75_i32.to_le_bytes());
+        data.extend(program);
+        let mut keymap = vec![0; 12];
+        keymap.extend(b"sound\0");
+        keymap.extend(1_u32.to_le_bytes());
+        keymap.extend([0; 16]);
+        keymap.extend(b"Bow.wav\0");
+        keymap.extend([0; 4]);
+        data.extend(b"kmap");
+        // The layout defines the boundary even when the size in the header is wrong.
+        data.extend(0_u32.to_le_bytes());
+        data.extend(keymap);
+        data.extend(b"MThd\0\0\0\x06\0\x01\0\x02\0\x60");
+        let info = [
+            0, 0xff, 0x54, 5, 0, 0, 0, 0, 0, 0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20, 0, 0xff, 0x2f, 0,
+        ];
+        let note = [48, 0x90, 60, 100, 0, 0x80, 60, 0, 0, 0xff, 0x2f, 0];
+        for track in [&info[..], &note[..]] {
+            data.extend(b"MTrk");
+            data.extend((track.len() as u32).to_be_bytes());
+            data.extend(track);
+        }
+
+        let cues = decode_amb(&data, "Bow.amb").unwrap();
+        assert_eq!(cues.len(), 1);
+        assert_eq!(cues[0].sample, "Bow.wav");
+        assert_eq!(cues[0].delay, 0.25);
+        assert_eq!(cues[0].pitch, (0.88, 1.12));
+        assert_eq!(cues[0].volume, (0.59, 1.0));
+        assert!(decode_amb(&data[..data.len() - 1], "Bow.amb").is_none());
+    }
+}
+#[derive(Debug)]
+pub struct AmbCue {
+    pub sample: String,
+    pub delay: f64,
+    pub pitch: (f64, f64),
+    pub volume: (f64, f64),
+}
+
+#[derive(Default)]
+struct AmbTrack {
+    tempo: Option<u32>,
+    info: bool,
+    note_on: Option<u64>,
+    note_off: bool,
+}
+
+fn midi_number(data: &mut &[u8]) -> Option<u32> {
+    let mut value = 0;
+    for _ in 0..4 {
+        let (&byte, rest) = data.split_first()?;
+        *data = rest;
+        value = (value << 7) | u32::from(byte & 0x7f);
+        if byte & 0x80 == 0 {
+            return Some(value);
+        }
+    }
+    None
+}
+
+fn amb_track(mut data: &[u8]) -> Option<AmbTrack> {
+    let mut track = AmbTrack::default();
+    let mut ticks = 0u64;
+    while !data.is_empty() {
+        ticks += u64::from(midi_number(&mut data)?);
+        let (&status, rest) = data.split_first()?;
+        data = rest;
+        match status {
+            0xff => {
+                let (&kind, rest) = data.split_first()?;
+                data = rest;
+                let size = midi_number(&mut data)? as usize;
+                let payload = data.get(..size)?;
+                data = data.get(size..)?;
+                match kind {
+                    0x2f => break,
+                    0x51 => {
+                        track.tempo = Some(u32::from_be_bytes([
+                            0,
+                            *payload.first()?,
+                            *payload.get(1)?,
+                            *payload.get(2)?,
+                        ]))
+                    }
+                    0x54 => track.info = true,
+                    _ => {}
+                }
+            }
+            0x80..=0xbf => {
+                if status < 0x90 {
+                    track.note_off = true;
+                } else if status < 0xa0 {
+                    track.note_on = Some(ticks);
+                }
+                data = data.get(2..)?;
+            }
+            0xc0..=0xdf => data = data.get(1..)?,
+            _ => return None,
+        }
+    }
+    Some(track)
+}
+
+fn amb_u32(bytes: &[u8], offset: usize, big_endian: bool) -> Option<u32> {
+    let value = bytes.get(offset..)?.get(..4)?.try_into().ok()?;
+    Some(if big_endian {
+        u32::from_be_bytes(value)
+    } else {
+        u32::from_le_bytes(value)
+    })
+}
+
+fn amb_text(bytes: &[u8], offset: usize) -> Option<&[u8]> {
+    let rest = bytes.get(offset..)?;
+    rest.get(..rest.iter().position(|&byte| byte == 0)?)
+}
+
+/// Decode the sample names and MIDI note times of a Civ III AMB file.
+pub fn decode_amb(mut data: &[u8], name: &str) -> Option<Vec<AmbCue>> {
+    let mut programs = Vec::new();
+    let mut samples = Vec::new();
+    let mut tracks = Vec::new();
+    let mut ticks_per_quarter = None;
+    while !data.is_empty() {
+        let tag = data.get(..4)?;
+        let size = amb_u32(data, 4, matches!(tag, b"MThd" | b"MTrk"))? as usize;
+        let next = match tag {
+            b"prgm" => {
+                let program = data.get(..size.checked_add(8)?)?;
+                let flags = *program.get(12)?;
+                let signed = |offset| amb_u32(program, offset, false).map(|value| value as i32);
+                let pitch = if flags & 1 == 0 {
+                    (1.0, 1.0)
+                } else {
+                    let scale = |value| 1.0 + (f64::from(value) * 0.06).trunc() / 100.0;
+                    (scale(signed(20)?), scale(signed(16)?))
+                };
+                let volume = if flags & 2 == 0 {
+                    (1.0, 1.0)
+                } else {
+                    let scale = |value| (f64::from(value) * (100.0 / 127.0)).trunc() / 100.0;
+                    (scale(signed(28)?), scale(signed(24)?))
+                };
+                programs.push((pitch, volume));
+                program.len()
+            }
+            b"kmap" => {
+                let base = 21 + amb_text(data, 20)?.len();
+                let count = usize::try_from(amb_u32(data, base, false)?).ok()?;
+                let sample = amb_text(data, base + 20)?;
+                samples.push(sample);
+                // Some original KMAP chunk sizes are inaccurate. The item layout gives the boundary.
+                (base + 12).checked_add(count.checked_mul(13 + sample.len())?)?
+            }
+            b"glbl" => size.checked_add(8)?,
+            b"MThd" => {
+                let bytes: [u8; 2] = data.get(12..14)?.try_into().ok()?;
+                ticks_per_quarter = Some(i16::from_be_bytes(bytes));
+                size.checked_add(8)?.max(14)
+            }
+            b"MTrk" => {
+                let end = size.checked_add(8)?;
+                tracks.push(amb_track(data.get(8..end)?)?);
+                end
+            }
+            _ => return None,
+        };
+        data = data.get(next..)?;
+    }
+    let quarter = ticks_per_quarter?;
+    let tempo = tracks.iter().find(|track| track.info)?.tempo?;
+    let tick = if quarter > 0 {
+        f64::from(tempo) / 1_000_000.0 / f64::from(quarter)
+    } else {
+        0.0
+    };
+    let archer_run = name.eq_ignore_ascii_case("ArcherRun.amb");
+    let mut cues = Vec::new();
+    for (index, track) in tracks.into_iter().skip(1).enumerate() {
+        let Some(onset) = track.note_on.filter(|_| track.note_off) else {
+            continue;
+        };
+        let Some(&(pitch, volume)) = programs.get(index) else {
+            continue;
+        };
+        let sample = match samples.get(index).copied().filter(|name| !name.is_empty()) {
+            Some(sample) => sample,
+            None if archer_run && index == 2 => b"ArchRunBreath1.wav",
+            None if archer_run && index == 3 => b"ArchRunBreath2.wav",
+            None => continue,
+        };
+        cues.push(AmbCue {
+            sample: String::from_utf8_lossy(sample).into_owned(),
+            delay: onset as f64 * tick,
+            pitch,
+            volume,
+        });
+    }
+    cues.sort_by(|first, second| first.delay.total_cmp(&second.delay));
+    Some(cues)
 }
 """
 
 
 def _config_source() -> str:
-    return GENERATED + r"""use std::collections::BTreeMap;
+    return GENERATED + r"""use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+
+thread_local! {
+    static CLASSIC_MEDIA_ROOT: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+    static UNIT_SHADING_PALETTE: RefCell<Option<[u8; 768]>> = const { RefCell::new(None) };
+}
+
+pub fn classic_media_root() -> Option<PathBuf> {
+    CLASSIC_MEDIA_ROOT.with(|root| root.borrow().clone())
+}
+
+pub fn set_classic_media_root(path: Option<PathBuf>) {
+    let shading = path.as_deref().and_then(|root| find_classic_asset(root, "Art/Units/Palettes/ntp00.pcx"))
+        .and_then(|file| {
+            let bytes = std::fs::read(file).ok()?;
+            let (marker, palette) = bytes.get(bytes.len().checked_sub(769)?..)?.split_first()?;
+            if *marker != 12 {
+                return None;
+            }
+            palette.try_into().ok()
+        });
+    CLASSIC_MEDIA_ROOT.with(|root| *root.borrow_mut() = path);
+    UNIT_SHADING_PALETTE.with(|palette| *palette.borrow_mut() = shading);
+}
+
+pub fn unit_shading_palette() -> Option<[u8; 768]> {
+    UNIT_SHADING_PALETTE.with(|palette| *palette.borrow())
+}
+
+pub(crate) const CLASSIC_MEDIA_LAYERS: [&str; 3] = ["Conquests/", "civ3PTW/", ""];
+
+#[derive(Clone)]
+pub(crate) struct ScenarioAssetPaths {
+    root: PathBuf,
+    layers: Vec<String>,
+    encoding: Option<String>,
+}
+
+impl ScenarioAssetPaths {
+    pub(crate) fn new(root: PathBuf, mods: &[String], encoding: Option<String>) -> Self {
+        let mut layers = Vec::new();
+        for path in mods {
+            let path = path.replace('\\', "/");
+            let path = path.trim_matches('/');
+            for prefix in ["", "Conquests/Conquests/", "Conquests/Scenarios/", "civ3PTW/Scenarios/"] {
+                layers.push(format!("{prefix}{path}/"));
+            }
+        }
+        layers.extend(CLASSIC_MEDIA_LAYERS.map(str::to_owned));
+        Self { root, layers, encoding }
+    }
+
+    pub(crate) fn find_all(&self, relative: &str) -> Vec<PathBuf> {
+        find_media_files(&self.root, &self.layers, relative)
+    }
+
+    pub(crate) fn find(&self, relative: &str) -> Option<PathBuf> {
+        self.layers.iter().find_map(|prefix| case_insensitive_file(&self.root, &format!("{prefix}{relative}")))
+    }
+
+    pub(crate) fn unit_definitions(&self, unit: &str) -> impl Iterator<Item = BTreeMap<(String, String), String>> + '_ {
+        self.find_all(&format!("Art/Units/{unit}/{unit}.ini")).into_iter().filter_map(move |path| {
+            let bytes = std::fs::read(path).ok()?;
+            let text = openciv3_engine::py__civ3_console__native_api__decode_unit_ini(&bytes, &self.encoding).ok()?;
+            Some(parse_ini(&text))
+        })
+    }
+
+    pub(crate) fn unit_clip(&self, source: &str) -> Option<PathBuf> {
+        let (unit, action) = source.rsplit_once('|')?;
+        for settings in self.unit_definitions(unit) {
+            for action in [action, "DEFAULT"] {
+                if let Some(name) = ini_property(&settings, "Animations", action) {
+                    let relative = format!("Art/Units/{unit}/{}", name.replace('\\', "/"));
+                    if let Some(path) = self.find(&relative) {
+                        return Some(path);
+                    }
+                }
+            }
+        }
+        None
+    }
+}
+
+pub(crate) fn find_media_files(root: &Path, layers: &[impl AsRef<str>], relative: &str) -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    for prefix in layers {
+        if let Some(path) = case_insensitive_file(root, &format!("{}{relative}", prefix.as_ref())) {
+            if !paths.contains(&path) {
+                paths.push(path);
+            }
+        }
+    }
+    paths
+}
+
+pub(crate) fn ini_property<'a>(
+    settings: &'a BTreeMap<(String, String), String>, section: &str, key: &str,
+) -> Option<&'a str> {
+    settings.iter().find_map(|((group, name), value)| {
+        (group.eq_ignore_ascii_case(section) && name.eq_ignore_ascii_case(key) && !value.is_empty())
+            .then_some(value.as_str())
+    })
+}
+
+pub(crate) fn normalize_relative(relative: &str) -> String {
+    let mut components = Vec::new();
+    for component in relative.split('/') {
+        match component {
+            "" | "." => {}
+            ".." if components.last().is_some_and(|part| *part != "..") => {
+                components.pop();
+            }
+            _ => components.push(component),
+        }
+    }
+    components.join("/")
+}
+
+fn find_classic_asset(root: &Path, relative: &str) -> Option<PathBuf> {
+    CLASSIC_MEDIA_LAYERS.iter().find_map(|prefix| case_insensitive_file(root, &format!("{prefix}{relative}")))
+}
+
+pub fn classic_asset_file(relative: &str) -> Option<PathBuf> {
+    CLASSIC_MEDIA_ROOT.with(|root| find_classic_asset(root.borrow().as_deref()?, relative))
+}
+
+pub fn validate_classic_media(root: &Path, catalog: &str) -> Result<PathBuf, String> {
+    fn texture_path(value: &serde_json::Value) -> Result<&str, &'static str> {
+        value.as_str().ok_or("Missing path in game texture catalog")
+    }
+
+    let textures: serde_json::Value = serde_json::from_str(catalog).map_err(|error| error.to_string())?;
+    let terrain = textures["terrain"]["base"]["extra_data"]["triple_sheets"]
+        .as_array().ok_or("Missing terrain sheets in game texture catalog")?;
+    let mut media = vec![
+        "Text/PediaIcons.txt",
+        texture_path(&textures["ui"]["button"]["inactive"]["path"])?,
+        texture_path(&textures["terrain"]["fog_of_war"]["path"])?,
+    ];
+    for sheet in terrain {
+        media.push(texture_path(sheet)?);
+    }
+    let rules = "Conquests/conquests.biq";
+    let mut missing = Vec::new();
+    if case_insensitive_file(root, rules).is_none() {
+        missing.push(rules);
+    }
+    missing.extend(media.into_iter().filter(|path| find_classic_asset(root, path).is_none()));
+    if !missing.is_empty() {
+        return Err(format!("Choose the top-level Civilization III installation.\n\nRequired files missing:\n{}",
+            missing.join("\n")));
+    }
+    root.canonicalize().map_err(|error| error.to_string())
+}
 
 pub fn parse_ini(source: &str) -> BTreeMap<(String, String), String> {
     let mut section = String::new();
@@ -1859,17 +6132,83 @@ pub fn parse_ini(source: &str) -> BTreeMap<(String, String), String> {
     values
 }
 
+fn configured_location<'a>(directories: impl IntoIterator<Item = &'a Path>, key: &str) -> Option<PathBuf> {
+    let locations = ("locations".to_owned(), key.to_owned());
+    for directory in directories {
+        let Ok(contents) = std::fs::read_to_string(directory.join("C7.ini")) else {
+            continue;
+        };
+        let settings = parse_ini(contents.trim_start_matches('\u{feff}'));
+        if let Some(value) = settings.get(&locations).filter(|path| !path.is_empty()) {
+            let path = directory.join(value);
+            return Some(path.canonicalize().unwrap_or(path));
+        }
+    }
+    None
+}
+
+pub fn configured_save_directory(project: &Path, user: &Path) -> Option<PathBuf> {
+    let configured = std::env::var_os("OPENCIV3_CONFIG_ROOT").map(PathBuf::from);
+    let directories = [Some(user), configured.as_deref(), Some(project), project.parent()];
+    configured_location(directories.into_iter().flatten(), "SaveFolder")
+}
+
+pub(crate) fn configured_scenario_encoding() -> Option<String> {
+    let configured = std::env::var_os("OPENCIV3_CONFIG_ROOT").map(PathBuf::from);
+    let project = std::env::current_dir().ok();
+    [configured, project]
+        .into_iter().flatten().find_map(|dir| {
+            let text = std::fs::read_to_string(dir.join("C7.ini")).ok()?;
+            let values = parse_ini(text.trim_start_matches('\u{feff}'));
+            values.get(&("locations".into(), "scenarioEncoding".into())).filter(|value| !value.is_empty()).cloned()
+        })
+}
+
+pub fn civ3_install_root(project: &Path) -> Option<PathBuf> {
+    let configured = std::env::var_os("OPENCIV3_CONFIG_ROOT").map(PathBuf::from);
+    let directories = [configured.as_deref(), Some(project), project.parent()];
+    if let Some(path) = configured_location(directories.into_iter().flatten(), "civ3InstallDir") {
+        return Some(path);
+    }
+    if let Some(path) = std::env::var_os("CIV3_HOME").filter(|path| !path.is_empty()) {
+        let path = PathBuf::from(path);
+        return Some(path.canonicalize().unwrap_or(path));
+    }
+    let home = PathBuf::from(std::env::var_os("HOME")?);
+    let data = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(|| home.join(".local/share"));
+    [data.join("Steam"), home.join(".steam/steam"), home.join(".var/app/com.valvesoftware.Steam/data/Steam")]
+        .into_iter()
+        .map(|steam| steam.join("steamapps/common/Sid Meier's Civilization III Complete"))
+        .find(|root| case_insensitive_file(root, "Conquests/conquests.biq").is_some())
+}
+
 pub fn case_insensitive_file(root: &Path, relative: &str) -> Option<PathBuf> {
+    use std::path::Component;
+
+    let relative = Path::new(relative);
     let direct = root.join(relative);
-    if direct.is_file() {
+    if !relative.components().any(|part| part == Component::ParentDir) && direct.is_file() {
         return Some(direct);
     }
     let mut current = root.to_path_buf();
-    for part in Path::new(relative).components() {
-        let name = part.as_os_str().to_string_lossy();
-        let entries = current.read_dir().ok()?;
-        let mut matches = entries.filter_map(Result::ok).filter(|entry| {
-            entry.file_name().to_string_lossy().eq_ignore_ascii_case(&name)
+    for part in relative.components() {
+        let name = match part {
+            Component::CurDir => continue,
+            Component::ParentDir => {
+                current.pop();
+                continue;
+            }
+            Component::Normal(name) => name,
+            _ => return None,
+        };
+        let exact = current.join(name);
+        if exact.exists() {
+            current = exact;
+            continue;
+        }
+        let folded = name.to_string_lossy().to_lowercase();
+        let mut matches = current.read_dir().ok()?.filter_map(Result::ok).filter(|entry| {
+            entry.file_name().to_string_lossy().to_lowercase() == folded
         });
         let selected = matches.next()?;
         if matches.next().is_some() {
@@ -2926,6 +7265,7 @@ def _save_source() -> str:
 
 pub const SAVE_MAGIC: &[u8; 8] = b"OPENCV3\0";
 pub const SAVE_VERSION: u32 = 1;
+pub const IMPORTED_SAVE_VERSION: u32 = 2;
 pub const MAX_SAVE_BYTES: usize = 64 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2947,7 +7287,7 @@ pub struct SaveEnvelope {
 
 impl SaveEnvelope {
     pub fn encode(version: u32, payload: &[u8]) -> Result<Vec<u8>, SaveError> {
-        if version == 0 || version > SAVE_VERSION || payload.len() > MAX_SAVE_BYTES {
+        if !(SAVE_VERSION..=IMPORTED_SAVE_VERSION).contains(&version) || payload.len() > MAX_SAVE_BYTES {
             return Err(SaveError("Unsupported save version or size".into()));
         }
         let mut bytes = Vec::with_capacity(SAVE_MAGIC.len() + 4 + payload.len());
@@ -2958,18 +7298,53 @@ impl SaveEnvelope {
     }
 
     pub fn decode(bytes: &[u8]) -> Result<Self, SaveError> {
-        if bytes.len() > MAX_SAVE_BYTES || bytes.len() < SAVE_MAGIC.len() + 4 {
+        if bytes.len() < SAVE_MAGIC.len() + 4 || bytes.len() > MAX_SAVE_BYTES + SAVE_MAGIC.len() + 4 {
             return Err(SaveError("Invalid save size".into()));
         }
         if &bytes[..SAVE_MAGIC.len()] != SAVE_MAGIC {
             return Err(SaveError("Invalid save signature".into()));
         }
         let version = u32::from_le_bytes(bytes[SAVE_MAGIC.len()..SAVE_MAGIC.len() + 4].try_into().unwrap());
-        if version == 0 || version > SAVE_VERSION {
+        if !(SAVE_VERSION..=IMPORTED_SAVE_VERSION).contains(&version) {
             return Err(SaveError("Unsupported save version".into()));
         }
         Ok(Self { version, payload: bytes[SAVE_MAGIC.len() + 4..].to_vec() })
     }
+
+    pub fn encode_imported(snapshot: &[u8], commands: &str) -> Result<Vec<u8>, SaveError> {
+        if !snapshot.starts_with(&[0x1f, 0x8b]) || 4 + snapshot.len() + commands.len() > MAX_SAVE_BYTES {
+            return Err(SaveError("Invalid imported checkpoint size or signature".into()));
+        }
+        let mut payload = Vec::with_capacity(4 + snapshot.len() + commands.len());
+        payload.extend_from_slice(&(snapshot.len() as u32).to_le_bytes());
+        payload.extend_from_slice(snapshot);
+        payload.extend_from_slice(commands.as_bytes());
+        Self::encode(IMPORTED_SAVE_VERSION, &payload)
+    }
+
+    pub fn imported_parts(&self) -> Result<(&[u8], &str), SaveError> {
+        let (header, contents) = self.payload.split_at_checked(4)
+            .ok_or_else(|| SaveError("Truncated imported checkpoint".into()))?;
+        let length = u32::from_le_bytes(header.try_into().expect("four-byte checkpoint size")) as usize;
+        let (snapshot, commands) = contents.split_at_checked(length)
+            .ok_or_else(|| SaveError("Truncated Python snapshot in checkpoint".into()))?;
+        if self.version != IMPORTED_SAVE_VERSION || !snapshot.starts_with(&[0x1f, 0x8b]) {
+            return Err(SaveError("Invalid Python snapshot in checkpoint".into()));
+        }
+        let commands = std::str::from_utf8(commands).map_err(|error| SaveError(error.to_string()))?;
+        Ok((snapshot, commands))
+    }
+}
+
+pub fn write_checkpoint(destination: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let parent = destination.parent().filter(|path| !path.as_os_str().is_empty())
+        .unwrap_or_else(|| std::path::Path::new("."));
+    let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
+    temporary.write_all(bytes)?;
+    temporary.as_file().sync_all()?;
+    temporary.persist(destination).map_err(|error| error.error)?;
+    Ok(())
 }
 
 pub fn inspect_python_save(data: &[u8]) -> Result<String, SaveError> {
@@ -3000,7 +7375,7 @@ pub fn inspect_python_save(data: &[u8]) -> Result<String, SaveError> {
         .get("version")
         .and_then(serde_json::Value::as_i64)
         .ok_or_else(|| SaveError("Python save version is missing".into()))?;
-    if format != "OpenCiv3 Python" || !(1..=37).contains(&version) {
+    if format != "OpenCiv3 Python" || !(1..=42).contains(&version) {
         return Err(SaveError("Unsupported Python save format or version".into()));
     }
     let game = object
@@ -3051,6 +7426,49 @@ fn python_record<'a>(value: &'a serde_json::Value, tag: &str) -> Result<&'a Json
         .ok_or_else(|| SaveError(format!("Missing {tag} fields")))
 }
 
+fn saved_rule_value(value: &serde_json::Value, depth: usize) -> Result<serde_json::Value, SaveError> {
+    use serde_json::Value;
+    if depth > 64 {
+        return Err(SaveError("Saved rule catalog is too deeply nested".into()));
+    }
+    match value {
+        Value::Array(values) => values.iter().map(|value| saved_rule_value(value, depth + 1))
+            .collect::<Result<Vec<_>, _>>().map(Value::Array),
+        Value::Object(record) => {
+            let tag = record.get("type").and_then(Value::as_str)
+                .ok_or_else(|| SaveError("Saved rule is missing its record type".into()))?;
+            let fields = python_record(value, tag)?;
+            let expected = openciv3_engine::SAVED_RULE_FIELDS.iter()
+                .find(|(name, _)| *name == tag).map(|(_, names)| *names)
+                .ok_or_else(|| SaveError(format!("Unknown saved rule type: {tag}")))?;
+            if record.len() != 2 || fields.len() != expected.len()
+                || !expected.iter().all(|field| fields.contains_key(*field))
+            {
+                return Err(SaveError(format!("Incorrect fields for saved {tag}")));
+            }
+            fields.iter().map(|(name, value)| {
+                let value = if tag == "Building" && matches!(name.as_str(),
+                    "effects" | "unit_production_effects" | "water_yield_effects") {
+                    // Python writes the complete unsigned mask; generated Rust uses signed bit operations.
+                    if let Some(bits) = value.as_u64() { Value::from(bits as i64) }
+                    else { saved_rule_value(value, depth + 1)? }
+                } else {
+                    saved_rule_value(value, depth + 1)?
+                };
+                Ok((name.clone(), value))
+            }).collect::<Result<JsonObject, SaveError>>().map(Value::Object)
+        }
+        value => Ok(value.clone()),
+    }
+}
+
+fn saved_rule_catalog(value: &serde_json::Value) -> Result<openciv3_engine::py__openciv3__rules__RuleCatalog, SaveError> {
+    python_record(value, "RuleCatalog")?;
+    let catalog: openciv3_engine::RuleCatalogStorage = serde_json::from_value(saved_rule_value(value, 0)?)
+        .map_err(|error| SaveError(format!("Invalid saved rule catalog: {error}")))?;
+    Ok(openciv3_engine::py__openciv3__rules__RuleCatalog(std::sync::Arc::new(catalog)))
+}
+
 fn python_field<'a>(fields: &'a JsonObject, name: &str) -> Result<&'a serde_json::Value, SaveError> {
     fields.get(name).ok_or_else(|| SaveError(format!("Missing Python save field: {name}")))
 }
@@ -3079,6 +7497,34 @@ fn python_option_int(fields: &JsonObject, name: &str) -> Result<Option<i64>, Sav
     }
 }
 
+fn python_victory(value: &serde_json::Value)
+    -> Result<Option<openciv3_engine::py__openciv3__victory__VictoryResult>, SaveError>
+{
+    use openciv3_engine::{
+        py__openciv3__victory__VictoryKind as Kind, py__openciv3__victory__VictoryResult as VictoryResult,
+    };
+    if value.is_null() {
+        return Ok(None);
+    }
+    let fields = python_record(value, "VictoryResult")?;
+    let kind = match python_field(fields, "kind")? {
+        serde_json::Value::Null => None,
+        value => Some(match value.as_str() {
+            Some("domination") => Kind::DOMINATION,
+            Some("conquest") => Kind::CONQUEST,
+            Some("space_race") => Kind::SPACE_RACE,
+            Some("cultural") => Kind::CULTURAL,
+            Some("city_elimination") => Kind::CITY_ELIMINATION,
+            Some("regicide") => Kind::REGICIDE,
+            Some("wonder") => Kind::WONDER,
+            Some("victory_points") => Kind::VICTORY_POINTS,
+            Some("time_limit") => Kind::TIME_LIMIT,
+            _ => return Err(SaveError("Invalid victory kind".into())),
+        }),
+    };
+    Ok(Some(VictoryResult { owner: python_int(fields, "owner")?, kind, turn: python_option_int(fields, "turn")? }))
+}
+
 fn python_ints(value: &serde_json::Value) -> Result<Vec<i64>, SaveError> {
     value.as_array().ok_or_else(|| SaveError("Expected an integer array".into()))?
         .iter().map(|item| item.as_i64().ok_or_else(|| SaveError("Invalid integer array entry".into()))).collect()
@@ -3097,14 +7543,91 @@ fn python_points(value: &serde_json::Value) -> Result<std::collections::BTreeSet
         .iter().map(python_point).collect()
 }
 
-fn python_empty(value: &serde_json::Value, description: &str) -> Result<(), SaveError> {
-    if value.as_array().is_some_and(|items| items.is_empty()) {
-        return Ok(());
+fn python_array(value: &serde_json::Value) -> Result<&[serde_json::Value], SaveError> {
+    value.as_array().map(Vec::as_slice).ok_or_else(|| SaveError("Expected Python save array".into()))
+}
+
+fn python_strings(value: &serde_json::Value) -> Result<Vec<String>, SaveError> {
+    python_array(value)?.iter().map(|item| {
+        item.as_str().map(str::to_owned).ok_or_else(|| SaveError("Expected Python save string".into()))
+    }).collect()
+}
+
+fn python_scenario(value: &serde_json::Value) -> Result<openciv3_engine::py__openciv3__scenario__Scenario, SaveError> {
+    use base64::Engine;
+    let fields = python_record(value, "Scenario")?;
+    let mut sections = indexmap::IndexMap::new();
+    for pair in python_array(python_field(fields, "sections")?)? {
+        let [name, rows] = python_array(pair)? else { return Err(SaveError("Invalid BIQ section".into())); };
+        let name = name.as_str().ok_or_else(|| SaveError("Invalid BIQ section name".into()))?;
+        let rows = python_array(rows)?.iter().map(|row| {
+            let encoded = row.as_str().ok_or_else(|| SaveError("Invalid BIQ record".into()))?;
+            base64::engine::general_purpose::STANDARD.decode(encoded).map_err(|error| SaveError(error.to_string()))
+        }).collect::<Result<Vec<_>, _>>()?;
+        if sections.insert(name.to_owned(), rows).is_some() {
+            return Err(SaveError("Duplicate BIQ section".into()));
+        }
     }
-    if value.as_object().is_some_and(|items| items.is_empty()) {
-        return Ok(());
-    }
-    Err(SaveError(format!("Unsupported non-empty Python save state: {description}")))
+    Ok(openciv3_engine::py__openciv3__scenario__Scenario {
+        title: python_string(fields, "title")?,
+        description: python_string(fields, "description")?,
+        encoding: python_string(fields, "encoding")?,
+        sections,
+        world: None,
+    })
+}
+
+fn restore_modern_setup(
+    definition: &mut openciv3_engine::py__openciv3__scenario_model__ScenarioDefinition,
+    fields: &JsonObject,
+) -> Result<(), SaveError> {
+    let options = python_record(python_field(fields, "options")?, "ScenarioOptions")?;
+    definition.options = openciv3_engine::py__openciv3__scenario_model__ScenarioOptions {
+        allowed_civilizations: python_ints(python_field(options, "allowed_civilizations")?)?,
+        mod_paths: python_strings(python_field(options, "mod_paths")?)?,
+        victory_flags: python_int(options, "victory_flags")?,
+        start_year: python_int(options, "start_year")?, time_unit: python_int(options, "time_unit")?,
+        turn_limit: python_int(options, "turn_limit")?,
+        alliance_ids: python_ints(python_field(options, "alliance_ids")?)?,
+        alliance_names: python_strings(python_field(options, "alliance_names")?)?,
+        alliance_wars: python_points(python_field(options, "alliance_wars")?)?,
+        alliance_victory_type: python_int(options, "alliance_victory_type")?,
+        map_visible: python_bool(options, "map_visible")?,
+        start_month: python_int(options, "start_month")?, start_week: python_int(options, "start_week")?,
+        time_scale: python_array(python_field(options, "time_scale")?)?.iter().map(python_point)
+            .collect::<Result<Vec<_>, _>>()?,
+        start_day: python_int(options, "start_day")?, start_hour: python_int(options, "start_hour")?,
+        negative_label: python_string(options, "negative_label")?, positive_label: python_string(options, "positive_label")?,
+    };
+    definition.assigned_civilizations = python_ints(python_field(fields, "assigned_civilizations")?)?;
+    definition.slots = python_array(python_field(fields, "slots")?)?.iter().map(|value| {
+        let fields = python_record(value, "PlayerSlot")?;
+        Ok(openciv3_engine::py__openciv3__scenario_model__PlayerSlot {
+            custom_civ_data: python_bool(fields, "custom_civ_data")?, human_allowed: python_bool(fields, "human_allowed")?,
+            name: python_string(fields, "name")?,
+            starting_units: python_array(python_field(fields, "starting_units")?)?.iter().map(python_point)
+                .collect::<Result<Vec<_>, _>>()?,
+            leader_gender: python_int(fields, "leader_gender")?,
+            starting_techs: python_ints(python_field(fields, "starting_techs")?)?,
+            difficulty: python_int(fields, "difficulty")?, era: python_int(fields, "era")?,
+            cash: python_int(fields, "cash")?, government: python_int(fields, "government")?,
+            civilization: python_int(fields, "civilization")?, color: python_int(fields, "color")?,
+            skip_first_turn: python_bool(fields, "skip_first_turn")?, start_embassies: python_bool(fields, "start_embassies")?,
+        })
+    }).collect::<Result<Vec<_>, SaveError>>()?;
+    definition.world_size = match python_field(fields, "world_size")? {
+        serde_json::Value::Null => None,
+        value => {
+            let size = python_record(value, "WorldSize")?;
+            Some(openciv3_engine::py__openciv3__world_size__WorldSize {
+                optimal_cities: python_int(size, "optimal_cities")?, tech_rate: python_int(size, "tech_rate")?,
+                name: python_string(size, "name")?, height: python_int(size, "height")?, width: python_int(size, "width")?,
+                civilization_distance: python_int(size, "civilization_distance")?,
+                civilization_count: python_int(size, "civilization_count")?,
+            })
+        }
+    };
+    Ok(())
 }
 
 fn python_tile(value: &serde_json::Value) -> Result<openciv3_engine::py__openciv3__world__Tile, SaveError> {
@@ -3128,8 +7651,29 @@ fn python_tile(value: &serde_json::Value) -> Result<openciv3_engine::py__openciv
 
 fn python_world(value: &serde_json::Value) -> Result<openciv3_engine::py__openciv3__world__WorldMap, SaveError> {
     let fields = python_record(value, "WorldMap")?;
-    python_empty(python_field(fields, "cities")?, "placed world cities")?;
-    python_empty(python_field(fields, "units")?, "placed world units")?;
+    let cities = python_field(fields, "cities")?.as_array().ok_or_else(|| SaveError("Invalid placed cities".into()))?
+        .iter().map(|value| {
+            let fields = python_record(value, "PlacedCity")?;
+            Ok(openciv3_engine::py__openciv3__world__PlacedCity {
+                walls: python_bool(fields, "walls")?, palace: python_bool(fields, "palace")?,
+                name: python_string(fields, "name")?, owner_kind: python_int(fields, "owner_kind")?,
+                buildings: python_ints(python_field(fields, "buildings")?)?, culture: python_int(fields, "culture")?,
+                owner: python_int(fields, "owner")?, size: python_int(fields, "size")?,
+                x: python_int(fields, "x")?, y: python_int(fields, "y")?, level: python_int(fields, "level")?,
+                border_level: python_int(fields, "border_level")?, auto_name: python_bool(fields, "auto_name")?,
+            })
+        }).collect::<Result<Vec<_>, SaveError>>()?;
+    let units = python_field(fields, "units")?.as_array().ok_or_else(|| SaveError("Invalid placed units".into()))?
+        .iter().map(|value| {
+            let fields = python_record(value, "PlacedUnit")?;
+            Ok(openciv3_engine::py__openciv3__world__PlacedUnit {
+                owner_kind: python_int(fields, "owner_kind")?, experience: python_int(fields, "experience")?,
+                owner: python_int(fields, "owner")?, prototype: python_int(fields, "prototype")?,
+                ai_strategy: python_int(fields, "ai_strategy")?, x: python_int(fields, "x")?,
+                y: python_int(fields, "y")?, name: python_string(fields, "name")?,
+                use_civilization_king: python_bool(fields, "use_civilization_king")?,
+            })
+        }).collect::<Result<Vec<_>, SaveError>>()?;
     let starts = python_field(fields, "starts")?.as_array().ok_or_else(|| SaveError("Invalid starting locations".into()))?
         .iter().map(|value| {
             let fields = python_record(value, "StartingLocation")?;
@@ -3147,7 +7691,12 @@ fn python_world(value: &serde_json::Value) -> Result<openciv3_engine::py__openci
         civilization_count: python_int(fields, "civilization_count")?,
         civilization_distance: python_int(fields, "civilization_distance")?,
         resources: python_ints(python_field(fields, "resources")?)?, tiles,
-        cities: vec![], units: vec![], starts,
+        cities, units, starts,
+            biq_river_crossings: if fields.contains_key("biq_river_crossings") {
+                python_bool(fields, "biq_river_crossings")?
+            } else {
+                false
+            },
     })))
 }
 
@@ -3198,6 +7747,11 @@ fn python_city(value: &serde_json::Value) -> Result<openciv3_engine::py__openciv
             Ok(openciv3_engine::py__openciv3__cities__CityBuilding {
                 building: python_int(fields, "building")?, built_by: python_int(fields, "built_by")?,
                 year: python_int(fields, "year")?, total_culture: python_int(fields, "total_culture")?,
+                unit_production_progress: if fields.contains_key("unit_production_progress") {
+                    python_int(fields, "unit_production_progress")?
+                } else {
+                    0
+                },
             })
         }).collect::<Result<Vec<_>, SaveError>>()?;
     let culture = python_field(fields, "culture")?.as_array().ok_or_else(|| SaveError("Invalid city culture".into()))?
@@ -3250,6 +7804,15 @@ fn python_mission(value: &serde_json::Value) -> Result<Option<openciv3_engine::p
     Ok(Some(openciv3_engine::py__openciv3__unit_missions__SettlerMission {
         goal: python_string(fields, "goal")?, destination: python_optional_point(fields, "destination")?,
         escort: python_option_int(fields, "escort")?, excluded: python_points(python_field(fields, "excluded")?)?,
+            remaining_steps: match fields.get("remaining_steps") {
+                Some(steps) => steps
+                    .as_array()
+                    .ok_or_else(|| SaveError("Invalid remaining settler steps".into()))?
+                    .iter()
+                    .map(python_point)
+                    .collect::<Result<Vec<_>, _>>()?,
+                None => Vec::new(),
+            },
     }))
 }
 
@@ -3485,6 +8048,99 @@ fn python_rule_defaults(root: &mut serde_json::Value, path: &str, defaults: &[(&
     Ok(())
 }
 
+fn migrate_biq_rule_masks(
+    catalog: &mut serde_json::Value,
+    definition: &openciv3_engine::py__openciv3__scenario_model__ScenarioDefinition,
+) -> Result<(), SaveError> {
+    use num_bigint::BigUint;
+
+    fn mask_matches(value: &serde_json::Value, bytes: &[u8], towns_only: bool) -> Option<bool> {
+        let saved: BigUint = value.as_number()?.to_string().parse().ok()?;
+        let original = BigUint::from_bytes_le(bytes);
+        if saved == original {
+            Some(false)
+        } else if towns_only && saved == original | (BigUint::from(1u8) << 128) {
+            Some(true)
+        } else {
+            None
+        }
+    }
+
+    fn migrate<'a>(
+        catalog: &mut serde_json::Value,
+        group: &str,
+        field: &str,
+        raw: &[Vec<u8>],
+        decoded: impl Iterator<Item = (&'a str, i64)>,
+        offset: usize,
+        width: usize,
+    ) -> Result<(), SaveError> {
+        let rows = catalog.get_mut("fields").and_then(|fields| fields.get_mut(group))
+            .and_then(serde_json::Value::as_array_mut)
+            .ok_or_else(|| SaveError(format!("Invalid saved BIQ rule group: {group}")))?;
+        for ((saved, raw), (entry, normalized)) in rows.iter_mut().zip(raw).zip(decoded) {
+            let Some(fields) = saved.get_mut("fields").and_then(serde_json::Value::as_object_mut) else {
+                return Err(SaveError(format!("Invalid saved BIQ rule in {group}")));
+            };
+            if python_string(fields, "civilopedia_entry")? != entry {
+                continue;
+            }
+            let bytes = raw.get(offset..offset + width)
+                .ok_or_else(|| SaveError(format!("Truncated BIQ rule in {group}")))?;
+            if let Some(towns_only) = mask_matches(python_field(fields, field)?, bytes, group == "buildings") {
+                let restored = if towns_only { normalized | (1i64 << 62) } else { normalized };
+                fields.insert(field.into(), serde_json::Value::from(restored));
+            }
+        }
+        Ok(())
+    }
+
+    let sections = &definition.scenario.sections;
+    let defaults = &definition.defaults.sections;
+    if let Some(units) = sections.get("PRTO").or_else(|| defaults.get("PRTO")) {
+        migrate(catalog, "units", "orders", units, definition.rules.units.iter()
+            .map(|unit| (unit.civilopedia_entry.as_str(), unit.orders)), 168, 20)?;
+    }
+    if let Some(buildings) = sections.get("BLDG").or_else(|| defaults.get("BLDG")) {
+        migrate(catalog, "buildings", "effects", buildings, definition.rules.buildings.iter()
+            .map(|building| (building.civilopedia_entry.as_str(), building.effects)), 236, 16)?;
+    }
+    Ok(())
+}
+
+fn upgrade_saved_railroads(root: &mut serde_json::Value) -> Result<(), SaveError> {
+    use serde_json::{json, Value};
+    let path = "/snapshot/fields/game/fields/scenario/fields/rules/fields/terrains";
+    let terrains = root.pointer_mut(path).and_then(Value::as_array_mut)
+        .ok_or_else(|| SaveError("Invalid saved terrain rules".into()))?;
+    let yields = |food, shields, commerce| {
+        json!({"type": "Yield", "fields": {"food": food, "shields": shields, "commerce": commerce}})
+    };
+    for terrain in terrains {
+        let fields = terrain.get_mut("fields").and_then(Value::as_object_mut)
+            .ok_or_else(|| SaveError("Invalid saved terrain rule".into()))?;
+        let Some(railroad) = fields.remove("railroad_bonus") else { continue };
+        if fields.contains_key("improvement_yields") {
+            return Err(SaveError("Conflicting saved terrain improvement rules".into()));
+        }
+        if railroad.is_null() {
+            continue;
+        }
+        let railroad = railroad.as_i64().ok_or_else(|| SaveError("Invalid saved railroad bonus".into()))?;
+        let irrigation = python_int(fields, "irrigation_bonus")?.max(0);
+        let mine = python_int(fields, "mining_bonus")?.max(0);
+        let road = python_int(fields, "road_bonus")?.max(0);
+        fields.insert("improvement_yields".into(), json!({
+            "type": "ImprovementYields",
+            "fields": {
+                "irrigation": yields(irrigation, 0, 0), "mine": yields(0, mine, 0),
+                "road": yields(0, 0, road), "railroad": yields(0, 0, railroad),
+            }
+        }));
+    }
+    Ok(())
+}
+
 pub fn load_python_session(data: &[u8]) -> Result<ConsoleSession, SaveError> {
     use std::io::Read;
     let mut text = String::new();
@@ -3495,8 +8151,23 @@ pub fn load_python_session(data: &[u8]) -> Result<ConsoleSession, SaveError> {
     }
     let mut root: serde_json::Value = serde_json::from_str(&text).map_err(|error| SaveError(format!("Invalid save JSON: {error}")))?;
     let version = root.get("version").and_then(serde_json::Value::as_i64).unwrap_or(-1);
-    if root.get("format").and_then(serde_json::Value::as_str) != Some("OpenCiv3 Python") || !(1..=37).contains(&version) {
+    if root.get("format").and_then(serde_json::Value::as_str) != Some("OpenCiv3 Python") || !(1..=42).contains(&version) {
         return Err(SaveError("Unsupported Python save format or version".into()));
+    }
+    let scenario_path = "/snapshot/fields/game/fields/scenario/fields";
+    let setup = root.pointer(scenario_path);
+    let standalone = setup.and_then(|fields| fields.get("source")).and_then(serde_json::Value::as_str)
+        == Some("GameModes/civ3/ruleset.json");
+    let embedded_biq = !standalone && (version >= 38
+        || setup.is_some_and(|fields| fields.get("scenario").is_some() && fields.get("defaults").is_some()));
+    let use_saved_catalog = standalone || embedded_biq;
+    if use_saved_catalog && version < 41 {
+        python_rule_defaults(&mut root, "/snapshot/fields/game/fields/scenario/fields/rules/fields/buildings", &[
+            ("extra_naval_movement", serde_json::json!(0)),
+        ])?;
+    }
+    if use_saved_catalog && version < 24 {
+        upgrade_saved_railroads(&mut root)?;
     }
     if version < 37 {
         let players = root.pointer_mut("/snapshot/fields/game/fields/players")
@@ -3702,27 +8373,51 @@ pub fn load_python_session(data: &[u8]) -> Result<ConsoleSession, SaveError> {
                 .iter().map(python_history).collect::<Result<Vec<_>, _>>()?;
             Ok((owner, records))
         }).collect::<Result<indexmap::IndexMap<_, _>, SaveError>>()?;
-    if !python_field(game_fields, "winner")?.is_null() || python_bool(game_fields, "game_over")? {
-        return Err(SaveError("Completed games cannot be resumed".into()));
-    }
+    let winner = python_victory(python_field(game_fields, "winner")?)?;
+    let game_over = python_bool(game_fields, "game_over")?;
+    let turn = python_int(game_fields, "turn")?;
     let mut world = python_world(python_field(game_fields, "world")?)?;
-    if version < 25 && source.to_ascii_lowercase().ends_with(".biq") {
+    let embedded = if embedded_biq {
+        Some((
+            python_scenario(python_field(scenario_fields, "scenario")?)?,
+            python_scenario(python_field(scenario_fields, "defaults")?)?,
+        ))
+    } else {
+        None
+    };
+    let source_document = if !standalone && embedded.is_none() {
         let bytes = std::fs::read(&source).map_err(|error| SaveError(format!("Cannot read BIQ source: {error}")))?;
-        let document = crate::binary::load_biq_bytes(&bytes).map_err(|error| SaveError(error.to_string()))?;
-        if let Some(records) = document.sections.get("TILE") {
-            if records.len() == world.tiles.len() {
-                for (tile, raw) in world.tiles.iter_mut().zip(records) {
-                    let city = i16::from_le_bytes(raw[22..24].try_into().unwrap()) as i64;
-                    let colony = i16::from_le_bytes(raw[20..22].try_into().unwrap()) as i64;
-                    if tile.city != tile.colony && tile.city == city && tile.colony == colony {
-                        std::mem::swap(&mut tile.city, &mut tile.colony);
-                    }
+        Some(crate::binary::load_biq_bytes(&bytes).map_err(|error| SaveError(error.to_string()))?)
+    } else {
+        None
+    };
+    let source_records = |section: &str| {
+        embedded.as_ref().and_then(|(scenario, _)| scenario.sections.get(section))
+            .or_else(|| source_document.as_ref().and_then(|document| document.sections.get(section)))
+    };
+    let matching_tiles = source_records("TILE").filter(|tiles| tiles.len() == world.tiles.len());
+    if let Some(records) = matching_tiles {
+        if version < 25 {
+            for (tile, raw) in world.tiles.iter_mut().zip(records) {
+                let Some(fields) = raw.get(20..24) else { continue };
+                let city = i16::from_le_bytes([fields[2], fields[3]]) as i64;
+                let colony = i16::from_le_bytes([fields[0], fields[1]]) as i64;
+                if tile.city != tile.colony && tile.city == city && tile.colony == colony {
+                    std::mem::swap(&mut tile.city, &mut tile.colony);
                 }
             }
+        }
+        if version < 39 {
+            world.biq_river_crossings = true;
         }
     }
     let players = python_field(game_fields, "players")?.as_array().ok_or_else(|| SaveError("Invalid players".into()))?
         .iter().map(python_player).collect::<Result<Vec<_>, _>>()?;
+    if winner.as_ref().is_some_and(|result| !game_over || result.owner <= 0 ||
+        !players.get(result.owner as usize).is_some_and(|player| player.included) ||
+        result.turn.is_some_and(|won_on| !(0..=turn).contains(&won_on))) {
+        return Err(SaveError("Invalid saved victory result".into()));
+    }
     let cities = python_field(game_fields, "cities")?.as_array().ok_or_else(|| SaveError("Invalid cities".into()))?
         .iter().map(python_city).collect::<Result<Vec<_>, _>>()?;
     let units = python_field(game_fields, "units")?.as_array().ok_or_else(|| SaveError("Invalid units".into()))?
@@ -3750,13 +8445,15 @@ pub fn load_python_session(data: &[u8]) -> Result<ConsoleSession, SaveError> {
     let random_state = (random[0].as_i64().ok_or_else(|| SaveError("Invalid RNG version".into()))?,
         python_ints(&random[1])?, match &random[2] { serde_json::Value::Null => None, value => value.as_f64() });
     let turn_fields = python_record(python_field(snapshot, "human_turn")?, "HumanTurn")?;
-    let mut session = if source == "GameModes/civ3/ruleset.json" {
+    let mut scenario = if source == "GameModes/civ3/ruleset.json" {
         openciv3_engine::py__civ3_console__native_api__create_session(&civilization, &difficulty)
+            .map_err(|error| SaveError(error.to_string()))?.controller.game.scenario.clone()
+    } else if let Some((authored, defaults)) = &embedded {
+        openciv3_engine::py__civ3_console__native_api__decode_saved_biq_rules(&source, authored, defaults, world.seed)
             .map_err(|error| SaveError(error.to_string()))?
     } else {
-        let bytes = std::fs::read(&source).map_err(|error| SaveError(format!("Cannot read BIQ source: {error}")))?;
-        let document = crate::binary::load_biq_bytes(&bytes).map_err(|error| SaveError(error.to_string()))?;
-        let map = crate::binary::decode_biq_map(&document).map_err(|error| SaveError(error.to_string()))?;
+        let document = source_document.as_ref().ok_or_else(|| SaveError("Missing BIQ source".into()))?;
+        let map = crate::binary::decode_biq_map(document).map_err(|error| SaveError(error.to_string()))?;
         openciv3_engine::py__civ3_console__native_api__create_biq_session(&civilization, &difficulty,
             map.width, map.height, map.wrap_x, map.wrap_y, map.polar_ice, map.seed, map.civilization_count,
             map.civilization_distance, &map.resources, &map.tiles, &map.starts, &map.cities, &map.units,
@@ -3767,40 +8464,79 @@ pub fn load_python_session(data: &[u8]) -> Result<ConsoleSession, SaveError> {
             &map.prototype_names, &map.prototype_rules, &map.prototype_advanced, &map.building_names, &map.building_rules,
             &map.terrain_names, &map.terrain_rules, &map.resource_names, &map.resource_rules, &map.global_rules,
             &map.technology_names, &map.technology_rules, &map.slots, &map.options,
-        ).map_err(|error| SaveError(error.to_string()))?
+        ).map_err(|error| SaveError(error.to_string()))?.controller.game.scenario.clone()
     };
+    if version >= 38 || embedded_biq {
+        restore_modern_setup(&mut scenario, scenario_fields)?;
+    }
+    if use_saved_catalog {
+        let catalog = python_field(scenario_fields, "rules")?;
+        let mut saved = if embedded_biq && version < 38 {
+            let mut catalog = catalog.clone();
+            migrate_biq_rule_masks(&mut catalog, &scenario)?;
+            saved_rule_catalog(&catalog)?
+        } else {
+            saved_rule_catalog(catalog)?
+        };
+        if !standalone && version < 41 {
+            for (building, original) in saved.buildings.iter_mut().zip(&scenario.rules.buildings) {
+                if building.civilopedia_entry == original.civilopedia_entry && building.extra_naval_movement == 0 {
+                    building.extra_naval_movement = original.extra_naval_movement;
+                }
+            }
+        }
+        scenario.rules = saved;
+    }
+    scenario.selected_civilization = civilization;
+    scenario.selected_difficulty = difficulty;
+    scenario.world = Some(world.clone());
+    let civilization_defeats = match game_fields.get("civilization_defeats") {
+        Some(value) => python_array(value)?.iter().map(|value| {
+            let fields = python_record(value, "CivilizationDefeat")?;
+            Ok(openciv3_engine::py__openciv3__game_state__CivilizationDefeat {
+                owner: python_int(fields, "owner")?,
+                was_at_war_with_human: python_bool(fields, "was_at_war_with_human")?,
+            })
+        }).collect::<Result<Vec<_>, SaveError>>()?,
+        None => Vec::new(),
+    };
+    let mut game = openciv3_engine::py__openciv3__game_state__GameState(std::sync::Arc::new(openciv3_engine::GameStateStorage {
+        scenario, world, players, units, cities, ownership, visibility, diplomacy,
+        great_wonders_built: python_ints(python_field(game_fields, "great_wonders_built")?)?.into_iter().collect(),
+        human_player: python_int(game_fields, "human_player")?,
+        difficulty: python_int(game_fields, "difficulty")?,
+        seed: python_int(game_fields, "seed")?, year: python_int(game_fields, "year")?, turn,
+        next_unit_id: python_int(game_fields, "next_unit_id")?, next_city_id: python_int(game_fields, "next_city_id")?,
+        cleared_forests: python_points(python_field(game_fields, "cleared_forests")?)?,
+        barbarian_activity: python_int(game_fields, "barbarian_activity")?,
+        history, player_order: python_ints(python_field(game_fields, "player_order")?)?,
+        winner, game_over, civilization_defeats, unit_sound_cues: None, observer_mode: false,
+        trade_route_cache: openciv3_engine::py__openciv3__trade_network__TradeRouteCache {
+            world: None, ownership: Default::default(), city_owners: Default::default(),
+            center_owners: Default::default(), colonies: Default::default(), routes: Default::default(),
+        },
+    }));
     {
-        let game = &mut session.controller.game;
-        game.scenario.world = Some(world.clone());
-        game.world = world;
-        game.players = players;
-        game.units = units;
-        game.cities = cities;
-        game.ownership = ownership;
-        game.visibility = visibility;
-        game.diplomacy = diplomacy;
-        game.great_wonders_built = python_ints(python_field(game_fields, "great_wonders_built")?)?.into_iter().collect();
-        game.human_player = python_int(game_fields, "human_player")?;
-        game.difficulty = python_int(game_fields, "difficulty")?;
-        game.seed = python_int(game_fields, "seed")?;
-        game.year = python_int(game_fields, "year")?;
-        game.turn = python_int(game_fields, "turn")?;
-        game.next_unit_id = python_int(game_fields, "next_unit_id")?;
-        game.cleared_forests = python_points(python_field(game_fields, "cleared_forests")?)?;
-        game.next_city_id = python_int(game_fields, "next_city_id")?;
-        game.barbarian_activity = python_int(game_fields, "barbarian_activity")?;
-        game.history = history;
-        game.player_order = python_ints(python_field(game_fields, "player_order")?)?;
-        game.winner = None;
-        game.game_over = false;
-        if version < 36 && source.to_ascii_lowercase().ends_with(".biq") {
-            let bytes = std::fs::read(&source).map_err(|error| SaveError(format!("Cannot read BIQ source: {error}")))?;
-            let document = crate::binary::load_biq_bytes(&bytes).map_err(|error| SaveError(error.to_string()))?;
-            if let Some(record) = document.sections.get("GAME").and_then(|records| records.first()) {
-                let count = i32::from_le_bytes(record[12..16].try_into().unwrap()) as usize;
+        if embedded_biq && version < 38 {
+            let mut wonders = game.great_wonders_built.clone();
+            for item in game.cities.iter().flat_map(|city| &city.buildings) {
+                if game.scenario.rules.buildings.get(item.building as usize)
+                    .is_some_and(|building| building.effects & (1i64 << 28) != 0)
+                {
+                    wonders.insert(item.building);
+                }
+            }
+            game.great_wonders_built = wonders;
+        }
+        if version < 36 && matching_tiles.is_some() {
+            if let Some(record) = source_records("GAME").and_then(|records| records.first()) {
+                let count_bytes = record.get(12..16).and_then(|bytes| bytes.try_into().ok())
+                    .ok_or_else(|| SaveError("Truncated BIQ game flags".into()))?;
+                let count = u32::from_le_bytes(count_bytes) as usize;
                 let offset = 16 + count * 4;
-                let raw = (record[offset] as i64) | ((record[offset + 1] as i64) << 8) | ((record[offset + 2] as i64) << 16);
-                let mut recoverable = 65_536i64;
+                let flags = record.get(offset..offset + 3).ok_or_else(|| SaveError("Truncated BIQ game flags".into()))?;
+                let raw = i64::from(u32::from_le_bytes([flags[0], flags[1], flags[2], 0]));
+                let mut recoverable = (1 << 14) | (1 << 16) | (1 << 17);
                 if version < 35 {
                     recoverable |= 1_024 | 8_192;
                     if raw & 6_144 != 0 {
@@ -3829,6 +8565,8 @@ pub fn load_python_session(data: &[u8]) -> Result<ConsoleSession, SaveError> {
             }
         }
     }
+    let mut session = openciv3_engine::py__civ3_console__native_api__session_from_world(&game)
+        .map_err(|error| SaveError(error.to_string()))?;
     py2rust_service_runtime::random_setstate(&session.controller.rng, &random_state).map_err(|error| SaveError(error.to_string()))?;
     session.controller.ai.plans = plans;
     session.controller.ai.strategy_updates = strategy_updates;
@@ -3848,7 +8586,17 @@ mod tests {
         let bytes = SaveEnvelope::encode(1, b"state").unwrap();
         assert_eq!(SaveEnvelope::decode(&bytes).unwrap().payload, b"state");
         assert!(SaveEnvelope::decode(b"bad").is_err());
-        assert!(SaveEnvelope::encode(2, b"state").is_err());
+        assert!(SaveEnvelope::encode(3, b"state").is_err());
+    }
+
+    #[test]
+    fn imported_checkpoint_keeps_snapshot_and_commands_separate() {
+        let snapshot = [0x1f, 0x8b, 0, 0xff];
+        let bytes = SaveEnvelope::encode_imported(&snapshot, "fortify\nend").unwrap();
+        let envelope = SaveEnvelope::decode(&bytes).unwrap();
+        assert_eq!(envelope.imported_parts().unwrap(), (snapshot.as_slice(), "fortify\nend"));
+        let broken = SaveEnvelope { version: IMPORTED_SAVE_VERSION, payload: vec![0xff; 4] };
+        assert!(broken.imported_parts().is_err());
     }
 
     #[test]
@@ -3940,6 +8688,52 @@ def _rustfmt(content: bytes) -> bytes:
     return result.stdout
 
 
+def _rule_catalog_deserialization(code: str) -> str:
+    """Expose the generated rule types and their saved dataclass field names."""
+    declaration = re.compile(
+        r"^#\[derive\(([^\n]+)\)\]\n"
+        r"pub (struct|enum) (\w+) \{([^}]+)\}",
+        re.MULTILINE,
+    )
+    types = {match[3]: match for match in declaration.finditer(code)}
+    pending = ["RuleCatalogStorage"]
+    selected: set[str] = set()
+    while pending:
+        name = pending.pop()
+        if name in selected:
+            continue
+        match = types.get(name)
+        if match is None:
+            raise GodotGenerationError(f"Missing generated rule type: {name}")
+        selected.add(name)
+        pending.extend(re.findall(r"\bpy__\w+", match[4]))
+
+    fields = []
+    for name in sorted(selected):
+        match = types[name]
+        if match[2] == "struct":
+            tag = "RuleCatalog" if name == "RuleCatalogStorage" else name.rsplit("__", 1)[-1]
+            names = ", ".join(f'"{field}"' for field in re.findall(r"\bpub (\w+):", match[4]))
+            fields.append(f'("{tag}", &[{names}])')
+
+    def derive(match: re.Match[str]) -> str:
+        traits, kind, name, body = match.groups()
+        if name not in selected:
+            return match[0]
+        if kind == "enum":
+            attributes = '#[serde(rename_all(deserialize = "lowercase"))]'
+            if name == "py__openciv3__inflows__WealthRule":
+                body = body.replace(
+                    "COMMERCE", '#[serde(rename(deserialize = "inflows.result.wealth.commerce"))] COMMERCE'
+                )
+        else:
+            attributes = "#[serde(deny_unknown_fields)]"
+        return f"#[derive({traits}, serde::Deserialize)]\n{attributes}\npub {kind} {name} {{{body}}}"
+
+    schema = ',\n'.join(fields)
+    return declaration.sub(derive, code) + f'\npub const SAVED_RULE_FIELDS: &[(&str, &[&str])] = &[{schema}];\n'
+
+
 def _engine_files(root: Path) -> dict[str, bytes]:
     entry = "civ3_console/native_api.py"
     if not root.joinpath(entry).is_file():
@@ -3952,9 +8746,11 @@ def _engine_files(root: Path) -> dict[str, bytes]:
             "py__openciv3__world__WorldMap",
             "py__openciv3__rules__RuleCatalog",
             "py__openciv3__visibility__TileKnowledge",
+            "py__openciv3__unit_entry__EntryIndex",
         }),
     )
     code = code.replace("fn py__civ3_console__native_api__", "pub fn py__civ3_console__native_api__")
+    code = _rule_catalog_deserialization(code)
     files = cargo_files(_rustfmt(code.encode()).decode())
     manifest = files["Cargo.toml"].decode().replace('name = "py2rust-service-runtime"', 'name = "openciv3_engine"', 1)
     runtime_manifest = files["Cargo.toml"].decode() + '\n[lib]\nname = "py2rust_service_runtime"\npath = "src/lib.rs"\n'
@@ -3995,10 +8791,13 @@ def project_files(project: GodotProject) -> dict[str, bytes]:
     return files
 
 
-def generate_project(project: GodotProject, *, check: bool = False) -> list[Path]:
-    if not project.root.joinpath("project.godot").is_file():
+def generate_project(project: GodotProject, *, destination: Path | None = None, check: bool = False) -> list[Path]:
+    target = destination if destination is not None else project.root
+    project_roots = (project.root, target, project.root / "native_standalone")
+    has_project_file = any(root.joinpath("project.godot").is_file() for root in project_roots)
+    if not project.root.is_dir() or not has_project_file:
         raise GodotGenerationError(f"Not a Godot project: {project.root}")
-    output = project.root / "native"
+    output = target / "native"
     files = project_files(project)
     differences = []
     for name, content in files.items():
@@ -4016,10 +8815,11 @@ def generate_project(project: GodotProject, *, check: bool = False) -> list[Path
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
+    parser.add_argument("--output", type=Path, help="Write the native extension into a separate Godot project directory.")
     parser.add_argument("--check", action="store_true")
     arguments = parser.parse_args()
     try:
-        files = generate_project(GodotProject(arguments.root), check=arguments.check)
+        files = generate_project(GodotProject(arguments.root), destination=arguments.output, check=arguments.check)
     except GodotGenerationError as error:
         parser.error(str(error))
     print(f"{'Verified' if arguments.check else 'Generated'} {len(files)} files")

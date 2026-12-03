@@ -56,15 +56,10 @@ impl Random {
     fn next_u32(&self) -> u32 {
         if self.index.get() == 624 {
             let mut state = self.state.borrow_mut();
-            let previous = *state;
             for index in 0..624 {
-                let value =
-                    (previous[index] & 0x80000000) | (previous[(index + 1) % 624] & 0x7fffffff);
-                let other = if index < 227 {
-                    previous[index + 397]
-                } else {
-                    state[index - 227]
-                };
+                // Refresh in order so the final word uses the updated first word.
+                let value = (state[index] & 0x80000000) | (state[(index + 1) % 624] & 0x7fffffff);
+                let other = state[(index + 397) % 624];
                 state[index] = other ^ (value >> 1) ^ if value & 1 == 1 { 0x9908b0df } else { 0 };
             }
             self.index.set(0);
@@ -174,6 +169,15 @@ mod tests {
                 98, 107
             ]
         );
+    }
+
+    #[test]
+    fn words_match_python_at_state_refresh_boundaries() {
+        let random = random_new(0);
+        let words = (0..1250).map(|_| random.next_u32()).collect::<Vec<_>>();
+        // Captured from random.Random(0).getrandbits(32) in CPython.
+        assert_eq!(&words[622..626], &[1691392275, 2390040247, 2229104038, 1244770883]);
+        assert_eq!(&words[1246..1250], &[2232670494, 577331751, 2465233080, 2246525520]);
     }
 
     #[test]

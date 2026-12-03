@@ -9,7 +9,9 @@ from dataclasses import dataclass
 from . import ir
 from .parameter_policy import place_root
 
-MUTATING_METHODS = frozenset({"append", "extend", "pop", "remove", "clear", "sort", "reverse", "insert", "add"})
+MUTATING_METHODS = frozenset(
+    {"append", "extend", "pop", "remove", "clear", "sort", "reverse", "insert", "add", "update"}
+)
 HEAP_MUTATIONS = frozenset(f"heapq.{name}" for name in ("heapify", "heappush", "heappop", "heapreplace", "heappushpop"))
 
 

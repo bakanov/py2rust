@@ -68,6 +68,7 @@ def runtime_summaries() -> dict[str, RuntimeSummary]:
     add("float_to_string", Effects(may_fail=True, costs=frozenset({"allocate_bounded_output"})), "float_text.rs")
     add("json_keys", Effects(may_fail=True, costs=frozenset({"copy_object_keys", "sort_object_keys"})), "lib.rs")
     add("json_equal", Effects(costs=frozenset({"compare_tree"})), "lib.rs")
+    add("str_split_lines", Effects(costs=frozenset({"scan_input", "allocate_output"})), "lib.rs")
     add("path_parent", Effects(may_fail=True, costs=frozenset({"scan_input", "allocate_output"})), "resources.rs")
     add("path_join", Effects(may_fail=True, costs=frozenset({"scan_input", "allocate_output"})), "lib.rs")
     add("path_resolve", Effects(may_fail=True, io=True, costs=frozenset({"blocking", "allocate_output"})), "lib.rs")

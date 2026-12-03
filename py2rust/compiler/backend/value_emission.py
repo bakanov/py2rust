@@ -141,6 +141,8 @@ def emit_sequence(compiler: ServiceCompiler, node: ast.List | ast.Set | ast.Tupl
 
 
 def emit_mapping(compiler: ServiceCompiler, node: ast.Dict, expected: Type | None) -> Expr:
+    if expected is not None and expected.name == "optional":
+        expected = expected.args[0]
     if any(k is None for k in node.keys):
         compiler.error("dict unpacking is unsupported", node)
     if expected == Type("Json"):

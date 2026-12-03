@@ -351,11 +351,18 @@ pub fn decode_bytes(data: &[u8], encoding: &str, errors: &str) -> Result<String>
         return Err("decode errors must be strict or replace".into());
     }
     match encoding {
-        "utf-8" | "utf8" => Ok(if errors == "replace" {
-            String::from_utf8_lossy(data).into_owned()
-        } else {
-            String::from_utf8(data.to_vec())?
-        }),
+        "utf-8" | "utf8" | "utf-8-sig" => {
+            let data = if encoding == "utf-8-sig" {
+                data.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(data)
+            } else {
+                data
+            };
+            Ok(if errors == "replace" {
+                String::from_utf8_lossy(data).into_owned()
+            } else {
+                String::from_utf8(data.to_vec())?
+            })
+        }
         "latin-1" | "latin1" | "iso-8859-1" | "iso8859-1" => Ok(decode_latin1(data)),
         "cp437" | "437" | "ibm437" => Ok(decode_cp437(data)),
         "ascii" => {
@@ -373,6 +380,34 @@ pub fn decode_bytes(data: &[u8], encoding: &str, errors: &str) -> Result<String>
             } else {
                 decode_ascii(data)
             }
+        }
+        "cp1251" | "windows-1251" => {
+            const EXTENDED: [char; 64] = [
+                '\u{402}', '\u{403}', '\u{201a}', '\u{453}', '\u{201e}', '\u{2026}', '\u{2020}',
+                '\u{2021}', '\u{20ac}', '\u{2030}', '\u{409}', '\u{2039}', '\u{40a}', '\u{40c}',
+                '\u{40b}', '\u{40f}', '\u{452}', '\u{2018}', '\u{2019}', '\u{201c}', '\u{201d}',
+                '\u{2022}', '\u{2013}', '\u{2014}', '\u{fffd}', '\u{2122}', '\u{459}', '\u{203a}',
+                '\u{45a}', '\u{45c}', '\u{45b}', '\u{45f}', '\u{a0}', '\u{40e}', '\u{45e}',
+                '\u{408}', '\u{a4}', '\u{490}', '\u{a6}', '\u{a7}', '\u{401}', '\u{a9}',
+                '\u{404}', '\u{ab}', '\u{ac}', '\u{ad}', '\u{ae}', '\u{407}', '\u{b0}',
+                '\u{b1}', '\u{406}', '\u{456}', '\u{491}', '\u{b5}', '\u{b6}', '\u{b7}',
+                '\u{451}', '\u{2116}', '\u{454}', '\u{bb}', '\u{458}', '\u{405}', '\u{455}',
+                '\u{457}',
+            ];
+            let mut output = String::new();
+            for &byte in data {
+                let character = match byte {
+                    0x80..=0xbf => EXTENDED[usize::from(byte - 0x80)],
+                    0xc0..=0xff => char::from_u32(u32::from(byte - 0xc0) + 0x410)
+                        .expect("Cyrillic alphabet"),
+                    _ => char::from(byte),
+                };
+                if character == '\u{fffd}' && errors == "strict" {
+                    return Err("invalid CP1251 input".into());
+                }
+                output.push(character);
+            }
+            Ok(output)
         }
         "cp1252" | "windows-1252" => {
             const EXTENDED: [char; 32] = [
@@ -1106,6 +1141,29 @@ pub fn str_split(value: &str, separator: &str) -> Result<Vec<String>> {
     Ok(value.split(separator).map(str::to_string).collect())
 }
 
+pub fn str_split_lines(value: &str) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut start = 0;
+    let mut characters = value.char_indices().peekable();
+    while let Some((index, character)) = characters.next() {
+        if !matches!(
+            character,
+            '\n' | '\r' | '\x0b' | '\x0c' | '\x1c' | '\x1d' | '\x1e' | '\u{85}' | '\u{2028}' | '\u{2029}'
+        ) {
+            continue;
+        }
+        lines.push(value[start..index].to_owned());
+        start = index + character.len_utf8();
+        if character == '\r' && characters.next_if(|(_, next)| *next == '\n').is_some() {
+            start += 1;
+        }
+    }
+    if start < value.len() {
+        lines.push(value[start..].to_owned());
+    }
+    lines
+}
+
 pub fn str_strip(value: &str) -> String {
     value.trim_matches(py_whitespace).to_string()
 }
@@ -1224,17 +1282,21 @@ pub fn finite(value: f64) -> Result<f64> {
 }
 
 pub fn format_int(value: i64, spec: &str) -> String {
-    let digits = spec.strip_suffix('d').unwrap_or(spec);
+    let spec = spec.strip_suffix('d').unwrap_or(spec);
+    let (positive_sign, digits) = match spec.as_bytes().first() {
+        Some(b'+' | b' ') => spec.split_at(1),
+        Some(b'-') => ("", &spec[1..]),
+        _ => ("", spec),
+    };
     let zero = digits.starts_with('0');
     let width = digits.parse::<usize>().unwrap_or(0);
-    let text = value.to_string();
-    let padding = width.saturating_sub(text.len());
+    let sign = if value < 0 { "-" } else { positive_sign };
+    let text = value.unsigned_abs().to_string();
+    let padding = width.saturating_sub(sign.len() + text.len());
     if zero {
-        let sign = if value < 0 { "-" } else { "" };
-        let unsigned = text.trim_start_matches('-');
-        format!("{sign}{}{}", "0".repeat(padding), unsigned)
+        format!("{sign}{}{text}", "0".repeat(padding))
     } else {
-        format!("{}{}", " ".repeat(padding), text)
+        format!("{}{sign}{text}", " ".repeat(padding))
     }
 }
 

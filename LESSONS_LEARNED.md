@@ -1,6 +1,124 @@
 # Lessons learned from transpiling OpenCiv3 to Rust
 
-## Outcome
+## Current assessment — 2026-12-01
+
+This section is the current assessment. The migration log below records earlier experiments in chronological order;
+its statements such as “now works”, “still pending”, and its timings belong to those checkpoints. Later entries can
+supersede earlier ones. They are not a current acceptance report.
+
+Reviewed py2rust `8d94bfe` and OpenCiv3 `4c6d3d5` with substantial uncommitted game changes. The review made no game or
+compiler code changes. See [known bugs and limitations](KNOWN_BUGS_AND_LIMITATIONS.MD) for exact evidence and boundaries.
+
+### The architecture is useful, but the latest game sources are not currently verified to transpile
+
+There is a real Python-to-Rust game-engine path, not merely a canned native demo. The Godot generator loads
+`civ3_console/native_api.py`, compiles its dependency graph with the host typed pipeline and `python_scope=True`,
+packages the engine/runtime, and emits Rust Godot adapters. GDScript and Godot resources supply much of the interface.
+Shared Python draw planners and typed snapshots reduce duplication between the two frontends.
+
+A fresh `python -m py2rust.godot --check <C7>` nevertheless stops at `openciv3/worker_rules.py:20`: a module-level
+`_ORDER_NAMES.update(...)` is rejected by project discovery. No current engine emission, Cargo compilation or gameplay
+check followed that failure. An old working shared library and a changed Python checkout are different artifacts.
+The correct status is “a substantial integration with earlier successful runs, currently blocked on changed source”,
+not “the complete game is verified”.
+
+The focused checks in this review passed: 3 Godot generator tests and 13 modular-emission, iteration-ownership and
+union tests. These are valuable regressions, but the small generator fixture does not contain the full game dependency
+graph. Neither the full corpus nor the full compiler suite was run.
+
+### Keep discovery, typing, emission, compilation and execution as separate gates
+
+Project discovery rejects some constructs before the richer typed frontend sees them. In particular, enabling
+`python_scope` does not make arbitrary import-time execution legal. Unsupported initialization needs either a
+compatible declaration or a defined initialization model, including ordering and side effects; silently skipping it
+would produce incorrect programs.
+
+For this integration, future acceptance should record each gate separately:
+
+1. Load the actual entry point and dependency graph, with useful filename/line diagnostics.
+2. Type-check and lower those exact sources, then emit Rust.
+3. Check that maintained generated files match, without overwriting differences during the check.
+4. Build the resulting crate and the actual shared library Godot will load.
+5. Run deterministic application and UI checks against that artifact.
+
+Passing a later gate using stale generated files does not establish that earlier gates pass on today's sources.
+Record both repository revisions, dirty-source state, entry point, compiler options and artifact hashes with future
+results. Keep raw logs and build products outside Git.
+
+### State semantics are the main correctness problem; cloning is also a performance symptom
+
+The repeated failures in this log are variants of the same issue: Python mutates a reachable object while Rust code
+updates an owned copy whose value never reaches the owner. Reports, selected IDs, game state, controller queues and RNG
+state must all survive their return/call boundaries. Compilation and plausible-looking UI output cannot prove this.
+
+State-returning APIs are an effective explicit contract, but wrapping a mutating call is insufficient when that call
+still mutates a temporary. Tests should inspect the retained state after the operation and after the next operation,
+including removal, early return, nested helpers and loops. Stable entity IDs address game identity; they do not supply
+a general implementation of Python aliasing.
+
+A key qualification to earlier “general compiler fix” claims: `backend/module_emission.py` and
+`backend/callback_emission.py` contain qualified OpenCiv3/strategy name checks for mutable argument and receiver
+handling. `TurnController`, `ConsoleSession` and `MapRandom` are examples. These are migration-specific exceptions.
+Their presence means an equivalent program under different names is not guaranteed the same treatment.
+
+The next systematic improvement should express those needs through effect summaries, ownership hints or explicit
+state contracts and test equivalent renamed examples. Until then, document the exceptions as limitations of the
+memory oracle. This review identifies the work; it does not implement it.
+
+### Optimize proved data access, then verify both state and cost
+
+Several recent changes are reusable: borrowing stable collection sources, consuming owned iteration temporaries,
+materializing only escaping values, caching immutable module constants, and evaluating union sources once. The
+focused checks provide evidence for selected cases, not unrestricted alias safety. Conservative fallbacks are still
+necessary when a callback's effects are unknown or elements contain dynamic unions.
+
+Explicit copy-on-write selection for five large game records is a useful measured deployment choice. It does not
+establish that every record should use `Arc`, that every clone is cheap, or that the compiler inferred sharing itself.
+Measure startup separately from turn processing and rendering, and compare equal deterministic state. Earlier numbers
+in this file compare different stages and workloads; they must not be presented as one current speed ratio. No new
+performance measurements were made in this review.
+
+### Readable module output and semantic portability are different achievements
+
+`compiler/modular/` partitions flat generated Rust using a Rust syntax tree and readable names, making large projects
+easier to inspect. It does not itself solve cross-module effects, aliasing or object lifetime. The Godot generator still
+packages the flat engine output into `engine/src/main.rs`; the modular command is a separate path.
+
+Likewise, an application running without Python does not imply the entire compiler is self-hosted. The portable
+self-hosted frontend/emitter is smaller than the host compiler used by the Godot generator. Its earlier self-rebuilds
+are useful independent evidence, not proof that it can compile the current game or generator. Revalidate it separately
+when changing compiler internals.
+
+### Integration contracts must track both projects
+
+The current Python game writes save version 39, but the native decoder's guards accept only versions 1–37. This source
+inspection establishes a concrete compatibility gap even before a new build is available. Raising a version limit is
+not a migration: preserve new fields and behavior, then test loading, advancing, saving and reloading representative
+states. Source schemas, generated DTOs and handwritten decoders need a shared compatibility contract.
+
+The old claim that pre-25 BIQ saves are always rejected is also outdated: migration code is now present in the generator.
+That implementation is not proof of all-scenario correctness. Document exact tested formats and states rather than
+one universal “save support” flag.
+
+Native media/UI adapters are a reasonable architecture boundary. Their success does not make `py2rust.godot` a general
+Godot transpiler, and a real native scenario/UI test remains necessary after source generation and build checks.
+Missing Python scene dependencies and shutdown leaks remain previously reported concerns, not newly reproduced bugs
+in this review.
+
+### Priorities from this review
+
+1. Restore a fresh, reproducible source-to-native build of the changed game; discovery currently stops at the first blocker.
+2. Establish paired state and save compatibility checks across the two repositories before adding more frontend features.
+3. Replace name-dependent ownership exceptions with explicit, tested contracts where practical.
+4. Measure performance and inspect idiomatic output only after semantic equivalence is established for the workload.
+5. Keep historical milestones separate from current results so future work does not start from stale assumptions.
+
+## Historical migration log
+
+The following entries are retained as development evidence. They were not rerun wholesale on 2026-12-01.
+
+
+## Initial reduced-console outcome
 
 The reduced OpenCiv3 standalone console now transpiles to native Rust and runs successfully. Its dependency closure contains **104 Python modules**, all of which pass lowering with **zero blockers**.
 
@@ -97,7 +215,7 @@ This is also a concrete whole-project optimization: the compiler must consider t
 
 A successful application run and focused regression selection do not prove the whole compiler is regression-free. The full py2rust suite is intentionally deferred while prioritizing the working application; broader commit readiness still requires that separate validation.
 
-## Current limitations and remaining work
+## Limitations at the reduced-console checkpoint
 
 - Native execution remains much slower than Python.
 - The reduced runtime is not the full OpenCiv3 interactive application or BIQ-compatible runtime.
@@ -132,7 +250,7 @@ Other concrete findings:
 - Location-bearing diagnostics and native backtraces are much faster than guessing
   from a complete application's final error.
 
-## Next milestones
+## Milestones proposed at the console checkpoint
 
 1. Finish fail-fast regression diagnosis and rerun the full suite without exclusions.
 2. Verify OpenCiv3 after every general compiler change, not only during the initial milestone.

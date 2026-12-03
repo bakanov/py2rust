@@ -101,7 +101,9 @@ def emit_module(compiler: ServiceCompiler, tree: ast.Module) -> str:
             if arg.arg in compiler.borrowed_parameters and typ.name == "str"
         }
         compiler.locals = {}
-        compiler.counters = set()
+        compiler.defaultdicts.clear()
+        compiler.defaultdict_sets.clear()
+        compiler.counters.clear()
         compiler.mutable_parameters = compiler.mutable_parameter_functions[node.name]
         args = []
         for arg, typ in zip(node.args.args, types):
@@ -129,6 +131,7 @@ def emit_module(compiler: ServiceCompiler, tree: ast.Module) -> str:
                     in {
                         "py__openciv3__human_units__HumanUnits__confirm_founding",
                         "py__openciv3__human_research__HumanResearch__choose",
+                        "py__openciv3__human_research__HumanResearch__prepare_prompt",
                         "py__openciv3__human_economy__HumanEconomy__apply",
                     }
                     and arg.arg == "self_"
@@ -171,8 +174,6 @@ def emit_module(compiler: ServiceCompiler, tree: ast.Module) -> str:
                 rust_type = typ.rust()
                 if typ.name == "callable":
                     rust_type = rust_type.replace("fn", "impl Fn", 1)
-                    if node.name.endswith("__continue_routes") and arg.arg == "report_automated_move":
-                        rust_type = "&" + rust_type
                 args.append(f"mut {arg.arg}: {rust_type}")
         string_parameters = {arg.arg for arg, typ in zip(node.args.args, types) if typ.name == "str"}
         compiler.indexed_text = (
@@ -262,6 +263,9 @@ def emit_module(compiler: ServiceCompiler, tree: ast.Module) -> str:
         )
     compiler.current_function = None
     compiler.locals, compiler.result = {}, Type("None")
+    compiler.defaultdicts.clear()
+    compiler.defaultdict_sets.clear()
+    compiler.counters.clear()
     compiler.cached_lengths = {}
     compiler.borrowed_parameters = set()
     compiler.borrowed_str_parameters = set()

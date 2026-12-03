@@ -69,6 +69,10 @@ handles to `rt::` names, lists and variable tuples to `Vec`, dictionaries to
 enum names pass through unchanged. Source type admission remains the frontend's
 responsibility; this renderer does not accept arbitrary source annotations.
 
+The typed frontend resolves concrete type aliases in annotations before Rust
+lowering. Alias declarations produce no runtime storage. Generic type variables
+and parameterized alias declarations require a concrete signature.
+
 `backend/values.py` owns the transitional `Type` and `Expr` records. `Type.rust()`
 recursively renders children and delegates representation selection to the rule.
 `service.py` reexports these records for existing callers, without owning their
@@ -337,6 +341,7 @@ rule records fallibility so compatible tail calls can forward `Result` directly.
 | `float(float_value)` | Identity |
 | `str(integer/string/exception)` | Supported display conversion |
 | `str(float_value)` and default float `print` | `rt::float_to_string`, shortest digits with Python notation rules |
+| Decimal integer f-string fields | `rt::format_int`, with `+`, `-`, or space sign policy, width, and zero padding |
 | Other scalar conversions | Source-located rejection; no bool-as-int assumption |
 
 The float text audit found that Rust Display omits `.0`, and even Debug can select

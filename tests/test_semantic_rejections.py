@@ -1,5 +1,6 @@
 """Excluded Python semantics must fail explicitly rather than silently drift."""
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -30,6 +31,14 @@ def identity(value: T) -> T:
         prepare_typed({"main": (path, source)})
     assert str(path) + ":2:" in str(error.value)
     return
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="PEP 695 type aliases require Python 3.12")
+def test_generic_type_alias_requires_a_concrete_signature(tmp_path: Path) -> None:
+    path = tmp_path / "generic.py"
+    with pytest.raises(FrontendError, match="general type variables") as error:
+        prepare_typed({"main": (path, "type Pair[T] = tuple[T, T]\n")})
+    assert str(path) + ":1:" in str(error.value)
 
 
 @pytest.mark.parametrize("annotation", ["list[int]", "dict[str, int]", "list[int] | None"])

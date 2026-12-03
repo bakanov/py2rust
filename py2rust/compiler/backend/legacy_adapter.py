@@ -126,7 +126,7 @@ def expression(
         node.py2rust_json_coercion = True
     elif operation == "literal":
         node = ast.Constant(value=value.value)
-    elif operation == "name":
+    elif operation in {"name", "cached_mapping"}:
         node = ast.Name(id=name(str(value.value)), ctx=ast.Load())
     elif operation == "method_call":
         node = ast.Call(

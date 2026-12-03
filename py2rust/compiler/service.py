@@ -380,6 +380,16 @@ class ServiceCompiler:
             value = self.convert(expression, expected.args[0], node)
             return Expr(f"Some({value.code})", expected)
         if expression.type.name == "optional" and expected.name == "bool":
+            inner = expression.type.args[0]
+            if inner.name == "bool":
+                return Expr(f"({expression.code}).unwrap_or(false)", expected)
+            if inner.name == "tuple" and not inner.args:
+                return Expr(f"{{ let _ = {expression.code}; false }}", expected)
+            if inner.name in {"str", "bytes", "bytearray", "list", "set", "dict", "tuple_var"}:
+                return Expr(f"({expression.code}).as_ref().is_some_and(|value| !value.is_empty())", expected)
+            if inner.name in {"int", "float"}:
+                zero = "0.0" if inner.name == "float" else "0"
+                return Expr(f"({expression.code}).as_ref().is_some_and(|value| *value != {zero})", expected)
             return Expr(f"({expression.code}).is_some()", expected)
         if expression.type.name == "optional" and expected.name == "Json":
             return Expr(f"rt::to_json(&({expression.code}))?", expected)
@@ -906,7 +916,14 @@ class ServiceCompiler:
                 "tuple_var",
             }
         ):
-            right = self.convert(right, right.type.args[0], node)
+            container = right.type.args[0]
+            if self.optimize and container.name != "tuple" and (right.borrowed or right.code.isidentifier()):
+                self.record_decision(right_node, "optional_projection", "borrow", "membership_reads_collection")
+                right = Expr(
+                    f'({self.reference(right)}).as_ref().ok_or("expected a value")?', container, borrowed=True
+                )
+            else:
+                right = self.convert(right, container, node)
         if membership and right.type.name == "tuple" and any(item != right.type.args[0] for item in right.type.args):
             tests = []
             for index, item_type in enumerate(right.type.args):
@@ -1062,7 +1079,9 @@ class ServiceCompiler:
         }
         if type(operation) not in ops:
             self.error("unsupported comparison", node)
-        return Expr(render_comparison(ops[type(operation)], left.code, right.code), Type("bool"))
+        left_code = f"({left.code})" if left.type.name == "bool" else left.code
+        right_code = f"({right.code})" if right.type.name == "bool" else right.code
+        return Expr(render_comparison(ops[type(operation)], left_code, right_code), Type("bool"))
 
     def contains_set(self, typ: Type) -> bool:
         return typ.name == "set" or any(self.contains_set(child) for child in typ.args)
@@ -1551,8 +1570,9 @@ class ServiceCompiler:
         )
 
     def method(self, node: ast.Call) -> Expr:
+        entry_methods = {"append": ("list", "push"), "extend": ("list", "extend"), "add": ("set", "insert")}
         if (
-            node.func.attr in {"append", "extend"}
+            node.func.attr in entry_methods
             and len(node.args) == 1
             and isinstance(node.func.value, ast.Call)
             and isinstance(node.func.value.func, ast.Attribute)
@@ -1564,14 +1584,29 @@ class ServiceCompiler:
         ):
             mapping_name = node.func.value.func.value.id
             mapping = self.locals.get(mapping_name)
-            if mapping is not None and mapping.name == "dict" and mapping.args[1].name == "list":
+            collection_name, method = entry_methods[node.func.attr]
+            if mapping is not None and mapping.name == "dict" and mapping.args[1].name == collection_name:
                 key = self.expr(node.func.value.args[0], mapping.args[0])
                 default = self.expr(node.func.value.args[1], mapping.args[1])
                 item_type = mapping.args[1] if node.func.attr == "extend" else mapping.args[1].args[0]
                 item = self.expr(node.args[0], item_type)
-                method = "extend" if node.func.attr == "extend" else "push"
+                mutation = self.collection_mutation_in(node.args[0], mapping_name)
+                if mutation is not None:
+                    self.error("setdefault mutation argument cannot mutate its parent mapping", mutation)
+                reads_mapping = any(
+                    isinstance(part, ast.Name) and part.id == mapping_name for part in ast.walk(node.args[0])
+                )
+                setup = f"let __entry_key = {key.code}; let __entry_default = {default.code}; "
+                entry = f"{mapping_name}.entry(__entry_key).or_insert(__entry_default)"
+                if reads_mapping:
+                    setup += (
+                        f"let _ = {mapping_name}.entry(__entry_key.clone()).or_insert(__entry_default); "
+                        f"let __entry_item = {item.code}; "
+                    )
+                    entry = f'{mapping_name}.get_mut(&__entry_key).ok_or("missing dict key")?'
+                    item = Expr("__entry_item", item.type)
                 return Expr(
-                    f"{{ {mapping_name}.entry({key.code}).or_insert({default.code}).{method}({item.code}); () }}",
+                    f"{{ {setup}{entry}.{method}({item.code}); () }}",
                     Type("None"),
                 )
         if (
@@ -1641,6 +1676,13 @@ class ServiceCompiler:
             if place is not None:
                 obj = place
         name = node.func.attr
+        if name == "get" and obj.type.name == "optional" and obj.type.args[0].name == "dict":
+            source = self.local_read(node.func.value) or obj
+            obj = Expr(
+                f'({self.reference(source)}).as_ref().ok_or("expected a dictionary")?',
+                obj.type.args[0],
+                borrowed=True,
+            )
         if obj.type.name == "set" and name in {"union", "intersection", "difference", "symmetric_difference"}:
             if len(node.args) != 1:
                 self.error("set algebra methods require one typed set operand", node)
@@ -1821,6 +1863,11 @@ class ServiceCompiler:
                 Type("list", (item_type,)),
             )
         if obj.type.name == "dict" and name == "get" and len(node.args) == 1:
+            operands = [node.func.value, node.args[0]]
+            use = runtime_argument_use(RuntimeParameter("*", "shared"), operands, 0)
+            place = self.local_read(node.func.value) if self.optimize and use.mode == "borrow" else None
+            if place is not None and place.type == obj.type:
+                obj = place
             key = self.expr(node.args[0], obj.type.args[0])
             from .backend.union_emission import clone_dynamic
 
@@ -1833,6 +1880,19 @@ class ServiceCompiler:
 
     def collection_method(self, node: ast.Call, obj: Expr) -> Expr | None:
         named = isinstance(node.func.value, ast.Name)
+        if (
+            named
+            and node.func.attr == "append"
+            and len(node.args) == 1
+            and obj.type.name == "optional"
+            and obj.type.args[0].name == "list"
+        ):
+            item = self.expr(node.args[0], obj.type.args[0].args[0])
+            return Expr(
+                f"{{ let __item = {item.code}; {node.func.value.id}.as_mut()"
+                '.ok_or("expected a list")?.push(__item); }',
+                Type("None"),
+            )
         rule = select_collection_method(obj.type.name, node.func.attr, len(node.args), named)
         if not rule.key:
             if (
@@ -1873,6 +1933,8 @@ class ServiceCompiler:
         operands = [node.func.value, *node.args]
         stable = runtime_argument_use(RuntimeParameter("*", "shared"), operands, 0).mode == "borrow"
         place = self.local_read(node.func.value) if self.optimize and stable else None
+        if place is not None and place.type != obj.type:
+            place = None
         literal_key = isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str)
         empty_default = isinstance(node.args[1], ast.Constant) and node.args[1].value == ""
         style = dictionary_get_style(stable, place is not None, literal_key, empty_default)
@@ -1884,7 +1946,11 @@ class ServiceCompiler:
         # Defaults stay eager, including calls that fail even when the key exists.
         # Named dictionaries retain identity if an argument mutates them.
         named_receiver = isinstance(node.func.value, ast.Name) and node.func.value.id not in self.constant_nodes
-        receiver = node.func.value.id if named_receiver else "__mapping"
+        receiver = "__mapping"
+        if named_receiver:
+            receiver = node.func.value.id
+            if self.locals.get(receiver, obj.type).name == "optional":
+                receiver = f"({obj.code})"
         value = place if style == "borrow" else obj
         binding = "" if named_receiver else f"let __mapping = {value.code}; "
         from .backend.union_emission import clone_dynamic

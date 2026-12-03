@@ -383,8 +383,9 @@ def emit_boolean(compiler: ServiceCompiler, node: ast.BoolOp) -> Expr:
                 "set": f"!({value.code}).is_empty()",
                 "dict": f"!({value.code}).is_empty()",
                 "tuple_var": f"!({value.code}).is_empty()",
-                "optional": f"({value.code}).is_some()",
             }.get(value.type.name)
+            if value.type.name == "optional":
+                truth = compiler.convert(value, Type("bool"), node).code
             if truth is None:
                 compiler.error(f"short-circuit operand does not support truthiness: {value.type}", node)
             compiler.call_counter += 1
