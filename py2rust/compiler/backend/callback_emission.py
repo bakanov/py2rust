@@ -5,7 +5,8 @@ from __future__ import annotations
 import ast
 from typing import TYPE_CHECKING
 
-from ..memory import RuntimeParameter, runtime_argument_use
+from ..memory import place_root
+from .optional_views import can_borrow_argument, optional_argument, optional_view_name
 from .values import Expr, Type
 
 if TYPE_CHECKING:
@@ -64,7 +65,10 @@ def emit_http_server(compiler: ServiceCompiler, node: ast.Call, name: str) -> Ex
     )
 
 
-def emit_function_call(compiler: ServiceCompiler, node: ast.Call, name: str) -> Expr:
+def emit_function_call(
+    compiler: ServiceCompiler, node: ast.Call, name: str, *, emitted_name: str | None = None
+) -> Expr:
+    target_function = emitted_name or name
     params, result = compiler.functions[name]
     defaults = compiler.function_defaults.get(name, ())
     required = len(params) - len(defaults)
@@ -77,9 +81,46 @@ def emit_function_call(compiler: ServiceCompiler, node: ast.Call, name: str) -> 
     if starred and starred[0] > required:
         compiler.error("required arguments cannot follow an unpacked list", node)
     decisions = list(compiler.parameter_uses.get(name, {}).values())
+    names = compiler.function_parameters[name]
+    inputs = [*node.args, *(keyword.value for keyword in node.keywords)]
+    positions = {index: index for index in range(len(node.args))}
+    for position, keyword in enumerate(node.keywords, len(node.args)):
+        if keyword.arg in names:
+            positions[names.index(keyword.arg)] = position
+    mutable = compiler.mutable_parameter_functions.get(name, set())
+    borrowed_roots = {
+        root
+        for index, position in positions.items()
+        if index < len(names) and names[index] in mutable and (root := place_root(inputs[position])) is not None
+    }
+    views = {}
+    slots = compiler.optional_view_functions.get(name)
+    if emitted_name is None and not starred and slots:
+        for target in slots:
+            position = positions.get(target)
+            if position is None:
+                if target < required:
+                    break
+                argument = defaults[target - required]
+            else:
+                argument = inputs[position]
+                if place_root(argument) in borrowed_roots or not can_borrow_argument(
+                    inputs, position, disjoint_records=True
+                ):
+                    break
+            candidate = optional_argument(compiler, argument, params[target])
+            if candidate is None:
+                break
+            views[target] = candidate
+        if views.keys() == slots:
+            target_function = optional_view_name(name)
+        else:
+            views.clear()
 
     def argument_code(arg: ast.expr, sources: list[ast.expr], index: int, target: int) -> str:
         typ = params[target]
+        if target in views:
+            return views[target]
         if typ.name == "callable" and isinstance(arg, ast.Name) and arg.id in compiler.functions:
             callback_params, callback_result = compiler.functions[arg.id]
             supplied = len(typ.args) - 1
@@ -131,7 +172,7 @@ def emit_function_call(compiler: ServiceCompiler, node: ast.Call, name: str) -> 
         if stateful_turn_controller:
             if isinstance(arg, ast.Name) and compiler.locals.get(arg.id) == typ:
                 return f"&mut {arg.id}"
-            place = compiler.local_read(arg)
+            place = compiler.local_read(arg, for_mutation=True)
             value = place if place is not None and place.type == typ else compiler.expr(arg, typ)
             code = value.code[1:] if value.code.startswith("&(") else value.code
             return f"&mut {code}"
@@ -139,7 +180,9 @@ def emit_function_call(compiler: ServiceCompiler, node: ast.Call, name: str) -> 
             name in compiler.mutable_parameter_functions
             and compiler.function_parameters[name][target] in compiler.mutable_parameter_functions[name]
         ):
-            place = compiler.local_read(arg)
+            if isinstance(arg, ast.Name) and arg.id in compiler.mutable_parameters:
+                return f"&mut *{arg.id}"
+            place = compiler.local_read(arg, for_mutation=True)
             value = place if place is not None and place.type == typ else compiler.expr(arg, typ)
             code = value.code
             if code.startswith("&(") and code.endswith(")"):
@@ -148,13 +191,11 @@ def emit_function_call(compiler: ServiceCompiler, node: ast.Call, name: str) -> 
                 code = code[1:]
             return f"&mut {code}"
         if decisions and decisions[target].mode == "borrow":
-            use = runtime_argument_use(RuntimeParameter(str(typ), "shared"), sources, index)
-            place = compiler.argument_place(arg, allow_place=use.mode == "borrow")
-            optional = (
-                compiler.borrowed_optional(arg, typ)
-                if use.mode == "borrow" and (place is None or place.type != typ)
-                else None
+            borrow = place_root(arg) not in borrowed_roots and can_borrow_argument(
+                sources, index, disjoint_records=typ.name in compiler.records
             )
+            place = compiler.argument_place(arg, allow_place=borrow)
+            optional = compiler.borrowed_optional(arg, typ) if borrow and (place is None or place.type != typ) else None
             value = (
                 place
                 if place is not None and place.type == typ
@@ -183,7 +224,32 @@ def emit_function_call(compiler: ServiceCompiler, node: ast.Call, name: str) -> 
         item_type = params[start]
         if any(typ != item_type for typ in params[start:]):
             compiler.error(f"unpacked arguments must have one common type: {ast.unparse(node)}", node)
-        sequence = compiler.expr(node.args[start].value, Type("list", (item_type,)))
+        unpacked = node.args[start].value
+        value_type = getattr(unpacked, "py2rust_value_type", None)
+        if (
+            compiler.optimize
+            and not mutable
+            and item_type.name in {"int", "bool", "float"}
+            and (
+                isinstance(unpacked, ast.Tuple)
+                or (value_type is not None and value_type.name in {"tuple", "builtins.tuple"})
+            )
+        ):
+            expected = Type("tuple", (item_type,) * (len(params) - start))
+            fixed = compiler.expr(unpacked)
+            if fixed.type == expected:
+                # Evaluate the explicit arguments before evaluating the tuple,
+                # then use its fields directly in place of a vector and arity check.
+                setup = [
+                    f"let __explicit_{index} = {argument_code(arg, node.args, index, index)};"
+                    for index, arg in enumerate(node.args[:start])
+                ]
+                setup.append(f"let __unpacked = {fixed.code};")
+                args = [f"__explicit_{index}" for index in range(start)]
+                args.extend(f"__unpacked.{index}" for index in range(len(expected.args)))
+                compiler.record_decision(node, "star_arguments", "tuple_fields", "fixed_scalar_arity")
+                return Expr(f"{{ {' '.join(setup)} {target_function}({', '.join(args)})? }}", result)
+        sequence = compiler.expr(unpacked, Type("list", (item_type,)))
         args = [argument_code(arg, node.args, index, index) for index, arg in enumerate(node.args[:start])]
         compiler.call_counter += 1
         temporary = f"__star_args_{compiler.call_counter}"
@@ -199,11 +265,10 @@ def emit_function_call(compiler: ServiceCompiler, node: ast.Call, name: str) -> 
                 continue
             default = argument_code(defaults[target - required], [node.args[start].value], 0, target)
             args.append(f"if {target - start} < {temporary}.len() {{ {value} }} else {{ {default} }}")
-        call = f"{name}({', '.join(args)})"
+        call = f"{target_function}({', '.join(args)})"
         return Expr("{ " + " ".join(setup) + " " + call + "? }", result)
 
     if not node.keywords:
-        mutable = compiler.mutable_parameter_functions.get(name, set())
         if mutable:
             compiler.call_counter += 1
             setup = []
@@ -223,17 +288,16 @@ def emit_function_call(compiler: ServiceCompiler, node: ast.Call, name: str) -> 
             sources = [*node.args, *defaults]
             for index in range(len(node.args), len(params)):
                 args.append(argument_code(defaults[index - required], sources, index, index))
-            call = f"{name}({', '.join(args)})"
+            call = f"{target_function}({', '.join(args)})"
             wrapped = "{ " + " ".join(setup) + " " + call + " }"
             return Expr(wrapped + "?", result)
         args = [argument_code(arg, node.args, index, index) for index, arg in enumerate(node.args)]
         sources = [*node.args, *defaults]
         for index in range(len(node.args), len(params)):
             args.append(argument_code(defaults[index - required], sources, index, index))
-        call = f"{name}({', '.join(args)})"
+        call = f"{target_function}({', '.join(args)})"
         return Expr(call + "?", result, result_call=call if name in compiler.parameter_uses else None)
 
-    names = compiler.function_parameters.get(name, [])
     entries = [(arg, index) for index, arg in enumerate(node.args)]
     selected = {index for _, index in entries}
     for keyword in node.keywords:
@@ -251,7 +315,6 @@ def emit_function_call(compiler: ServiceCompiler, node: ast.Call, name: str) -> 
     temporary = f"__call_{compiler.call_counter}"
     arguments = {}
     setup = []
-    mutable = compiler.mutable_parameter_functions.get(name, set())
     for index, (arg, target) in enumerate(entries):
         if compiler.function_parameters[name][target] in mutable:
             continue
@@ -269,6 +332,6 @@ def emit_function_call(compiler: ServiceCompiler, node: ast.Call, name: str) -> 
             setup.append(
                 f"let {arguments[target]} = {argument_code(default, [*sources, default], len(sources), target)};"
             )
-    call = f"{name}({', '.join(arguments[index] for index in range(len(params)))})"
+    call = f"{target_function}({', '.join(arguments[index] for index in range(len(params)))})"
     wrapped = "{ " + " ".join(setup) + " " + call + " }"
     return Expr(wrapped + "?", result)

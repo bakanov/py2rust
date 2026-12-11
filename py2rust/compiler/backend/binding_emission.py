@@ -16,6 +16,7 @@ from ..rules.assignment import (
     render_string_append,
 )
 from ..rust_text import quote
+from .cached_maps import cached_map_delete, cached_map_handle, cached_map_store
 from .values import Type
 from .counter_emission import emit_counter_update
 
@@ -25,6 +26,9 @@ if TYPE_CHECKING:
 
 def emit_delete(compiler: ServiceCompiler, node: ast.Delete) -> str:
     target = node.targets[0]
+    cached = cached_map_delete(compiler, target)
+    if cached is not None:
+        return cached
     if isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name):
         name = target.value.id
         typ = compiler.locals.get(name)
@@ -68,11 +72,35 @@ def emit_local(compiler: ServiceCompiler, node: ast.AnnAssign) -> str:
     name = node.target.id
     compiler.check_name(name, node)
     typ = getattr(node, "py2rust_representation_type", None) or compiler.typ(node.annotation)
+    from .optional_views import bind_default
+
+    default = bind_default(compiler, node, name, typ)
+    if default is not None:
+        return default
+    if id(node) in compiler.scratch_buffers:
+        compiler.locals[name] = typ
+        return f"{name}.clear();"
+    from .scratch_emission import bind_arena_list
+
+    arena = bind_arena_list(compiler, node, typ)
+    if arena is not None:
+        return arena
+    if typ.name == "dict" and name not in compiler.locals:
+        handle = cached_map_handle(compiler, node.value)
+        if handle is not None and handle.type == typ:
+            compiler.locals[name] = typ
+            compiler.cached_map_bindings[name] = typ
+            return f"let {compiler.binding(name)} = {handle.code};"
     if name in compiler.locals:
         if compiler.locals[name] != typ:
             compiler.error(f"local {name} changed type from {compiler.locals[name]} to {typ}", node)
         value = compiler.expr(node.value, typ)
         return f"{name} = {value.code};"
+    from .local_projections import bind_local_projection
+
+    projection = bind_local_projection(compiler, node, typ)
+    if projection is not None:
+        return projection
     from .record_cursors import bind_record_cursor
 
     cursor = bind_record_cursor(compiler, node, typ)
@@ -192,6 +220,20 @@ def emit_assignment(compiler: ServiceCompiler, node: ast.Assign) -> str:
     if counter is not None:
         return counter
     target = node.targets[0]
+    if isinstance(target, ast.Name) and target.id in compiler.locals:
+        from .optional_views import bind_default
+
+        default = bind_default(compiler, node, target.id, compiler.locals[target.id])
+        if default is not None:
+            return default
+    store = cached_map_store(compiler, target, node.value)
+    if store is not None:
+        return store
+    if isinstance(target, ast.Name) and target.id in compiler.cached_map_bindings:
+        typ = compiler.cached_map_bindings[target.id]
+        handle = cached_map_handle(compiler, node.value)
+        source = handle.code if handle is not None else f"rt::CachedMap::new({compiler.expr(node.value, typ).code})"
+        return f"{target.id} = {source};"
     if isinstance(target, ast.Tuple):
         typ = compiler.typ(node.py2rust_unpack_annotation)
         names = []

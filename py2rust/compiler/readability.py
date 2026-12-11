@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from . import ir
 from .binding_policy import mutable_bindings
+from .parameter_policy import capture_writes
 from .project_policy import module_layout
 
 
@@ -36,13 +37,14 @@ def analyze(modules: tuple[ir.Module, ...], *, entry: str = "main") -> Readabili
     for module in modules:
         for function in module.functions:
             selected.update(tail_returns(function.body) or ())
+    definitions = [function for module in modules for function in module.functions]
+    mutable = capture_writes(definitions)
     functions = tuple(
-        (function.name, mutable_bindings(function.body, {p.name for p in function.parameters}))
-        for module in modules
-        for function in module.functions
+        (function.name, mutable_bindings(function.body, {p.name for p in function.parameters}, mutable))
+        for function in definitions
     )
     entry_body = next((module_layout(module, entry)[1] for module in modules if module.name == entry), ())
-    return ReadabilityPlan(frozenset(selected), functions, mutable_bindings(entry_body, set()))
+    return ReadabilityPlan(frozenset(selected), functions, mutable_bindings(entry_body, set(), mutable))
 
 
 @dataclass(frozen=True)

@@ -26,10 +26,13 @@ if TYPE_CHECKING:
 
 
 def emit_conditional(compiler: ServiceCompiler, node: ast.IfExp, expected: Type | None) -> Expr:
-    condition = compiler.expr(node.test, Type("bool"))
-    left = compiler.expr(node.body, expected)
+    from .map_positions import guarded_map_read
+
+    with guarded_map_read(compiler, node) as guard:
+        condition = guard if guard is not None else compiler.expr(node.test, Type("bool")).code
+        left = compiler.expr(node.body, expected)
     right = compiler.expr(node.orelse, expected or left.type)
-    return Expr(f"(if {condition.code} {{ {left.code} }} else {{ {right.code} }})", left.type)
+    return Expr(f"(if {condition} {{ {left.code} }} else {{ {right.code} }})", left.type)
 
 
 def emit_unary(compiler: ServiceCompiler, node: ast.UnaryOp) -> Expr:
@@ -197,6 +200,7 @@ def emit_binary(compiler: ServiceCompiler, node: ast.BinOp, expected: Type | Non
         operator = {ast.BitAnd: "&", ast.BitOr: "|", ast.BitXor: "^"}[type(node.op)]
         return Expr(f"({left.code}) {operator} ({right.code})", Type("bool"))
     if left.type == right.type and left.type.name == "set" and type(node.op) in set_methods:
+        left, right = compiler.set_operands(node.left, node.right, left, right)
         return compiler.set_operation(left, right, set_methods[type(node.op)])
     if isinstance(node.op, ast.Add) and left.type == right.type == Type("str"):
         concatenated = string_concatenation(compiler, node)
@@ -272,6 +276,18 @@ def emit_binary(compiler: ServiceCompiler, node: ast.BinOp, expected: Type | Non
 
 
 def emit_comparison(compiler: ServiceCompiler, node: ast.Compare) -> Expr:
+    if len(node.ops) == 1 and isinstance(node.ops[0], (ast.In, ast.NotIn)):
+        from .cached_maps import cached_map_handle
+
+        cache = cached_map_handle(compiler, node.comparators[0])
+        if cache is not None:
+            key = compiler.expr(node.left)
+            if key.type == cache.type.args[0]:
+                negate = "!" if isinstance(node.ops[0], ast.NotIn) else ""
+                return Expr(
+                    f"{{ let __key = {key.code}; {negate}({cache.code}).contains_key(&__key)? }}",
+                    Type("bool"),
+                )
     fused = borrowed_string_membership(compiler, node) or key_membership(compiler, node)
     if fused is not None:
         return fused
@@ -281,7 +297,10 @@ def emit_comparison(compiler: ServiceCompiler, node: ast.Compare) -> Expr:
             isinstance(operand, ast.Constant) and operand.value is None for operand in operands
         ):
             first_is_none = isinstance(operands[0], ast.Constant) and operands[0].value is None
-            other = compiler.read_value(operands[1] if first_is_none else operands[0])
+            checked = operands[1] if first_is_none else operands[0]
+            from .optional_views import optional_place
+
+            other = optional_place(compiler, checked) or compiler.read_value(checked)
             from .union_emission import identity
 
             union_identity = identity(compiler, other, node.ops[0])

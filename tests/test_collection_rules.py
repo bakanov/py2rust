@@ -78,3 +78,56 @@ def test_collection_rules_execute(tmp_path: Path, monkeypatch, optimize: bool) -
     )
     assert parity(tmp_path, SOURCE) == "pair evaluated\ncaught call\ncaught index\ncollections passed\n"
     return
+
+
+def test_numeric_index_borrows_a_collection_field(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    source = """from dataclasses import dataclass
+
+@dataclass
+class Table:
+    values: tuple[int, ...]
+    scale: float
+
+    def scaled(self, coordinate: int) -> int:
+        return self.values[int(coordinate / self.scale)]
+
+    def parsed(self, coordinate: str) -> int:
+        return self.values[int(float(coordinate))]
+
+    def read_with_effect(self) -> int:
+        return self.values[int(effectful_index())]
+
+def effectful_index() -> str:
+    print("index evaluated")
+    return "1"
+
+def make_table() -> Table:
+    print("table evaluated")
+    return Table((10, 20, 30), 2.0)
+
+def check() -> None:
+    table = Table((10, 20, 30), 2.0)
+    assert table.scaled(4) == 30
+    assert table.scaled(-2) == 30
+    assert table.parsed("1.9") == 20
+    try:
+        table.parsed("bad coordinate")
+    except Exception:
+        print("caught conversion")
+    try:
+        table.scaled(20)
+    except Exception:
+        print("caught bounds")
+    assert make_table().read_with_effect() == 20
+    assert make_table().values[int(effectful_index())] == 20
+
+if __name__ == "__main__":
+    check()
+"""
+    rust = pipeline.compile_typed({"main": (tmp_path / "main.py", source)})
+    assert rust.count("rt::at(&(self_).values,") == 2
+    assert rust.count("(self_).values.clone()") == 1
+    monkeypatch.setattr(service.ServiceCompiler, "compile", lambda self, text: rust)
+    assert parity(tmp_path, source) == (
+        "caught conversion\ncaught bounds\ntable evaluated\nindex evaluated\ntable evaluated\nindex evaluated\n"
+    )

@@ -47,7 +47,11 @@ def prepare_shared_records(compiler: ServiceCompiler) -> None:
 def record_definition(compiler: ServiceCompiler, name: str) -> str:
     fields = compiler.records[name]
     storage = compiler.shared_records.get(name, name)
+    from .cached_properties import CACHE_FIELD, cache_definition
+
+    cache_declaration, cache_field = cache_definition(compiler, name)
     body = "\n".join("pub " + field + ": " + typ.rust() + "," for field, (typ, _) in fields.items())
+    body += cache_field
     from .values import Type
 
     def dynamic(typ: Type) -> bool:
@@ -83,6 +87,8 @@ def record_definition(compiler: ServiceCompiler, name: str) -> str:
             if storage != name
             else f"pub struct {storage} {{\n{body}\n}}\n"
         )
+        if cache_field:
+            initializers += f", {CACHE_FIELD}: self.{CACHE_FIELD}.clone()"
         definition += f"impl Clone for {storage} {{ fn clone(&self) -> Self {{ Self {{ {initializers} }} }} }}"
 
         def equal(typ: Type, left: str, right: str) -> str:
@@ -126,14 +132,14 @@ def record_definition(compiler: ServiceCompiler, name: str) -> str:
         comparisons = " && ".join(equal(typ, "self." + field, "other." + field) for field, (typ, _) in fields.items())
         definition += f"impl PartialEq for {storage} {{ fn eq(&self, other: &Self) -> bool {{ {comparisons} }} }}"
         if storage == name:
-            return definition
+            return cache_declaration + definition
     else:
         definition = f"#[derive(Clone, PartialEq{traits})]\npub struct {storage} {{\n{body}\n}}"
     if storage == name:
-        return definition
+        return cache_declaration + definition
     # Arc preserves Send/Sync for records passed to native parallel consumers.
     # make_mut detaches only this node; recursive children retain shared storage.
-    return definition + f"""
+    return cache_declaration + definition + f"""
 #[derive(Clone, PartialEq{traits})]
 pub struct {name}(pub std::sync::Arc<{storage}>);
 impl std::ops::Deref for {name} {{

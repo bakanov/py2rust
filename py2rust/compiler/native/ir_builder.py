@@ -4,7 +4,7 @@ Traversal is iterative and all storage is local: helpers do not depend on implic
 mutation of borrowed parameters. Duplicate subtrees need no object identities.
 """
 
-from py2rust.stdlib import Json, json_array, json_bool, json_is_null, json_string
+from py2rust.stdlib import Json, json_array, json_bool, json_is_null, json_keys, json_string
 
 from .ir_schema import node_schema, validate_document
 
@@ -14,6 +14,8 @@ def children(node: Json) -> list[Json]:
     schema: dict[str, str] = node_schema(json_string(node["kind"]))
     for field in schema:  # noqa: PLC0206 - portable subset has no items unpacking
         shape: str = schema[field]
+        if shape == "optional_boolean":
+            continue
         value: Json = node[field]
         if shape.startswith("ref:") or (shape.startswith("optional:") and not json_is_null(value)):
             result.append(value)
@@ -34,6 +36,8 @@ def reference_row(node: Json, references: list[int]) -> Json:
     position: int = 0
     for field in schema:  # noqa: PLC0206 - portable subset has no items unpacking
         shape: str = schema[field]
+        if shape == "optional_boolean" and field not in json_keys(node):
+            continue
         value: Json = node[field]
         if shape.startswith("ref:") or (shape.startswith("optional:") and not json_is_null(value)):
             result[field] = references[position]

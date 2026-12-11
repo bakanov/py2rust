@@ -7,6 +7,7 @@ Never fall back to Any or untyped source for a node whose lowering is missing.
 from __future__ import annotations
 
 import codecs
+from dataclasses import replace
 from typing import NoReturn
 
 from mypy import nodes as n
@@ -435,12 +436,25 @@ class Lowering:
 
     def condition(self, node: n.Expression) -> ir.Expression:
         expression = self.expression(node)
+        lowered = self.condition_expression(expression)
+        if lowered is None:
+            problem = condition_problem(expression.type.name)
+            self.reject(node, f"{problem}; got {expression.type}")
+        return lowered
+
+    def condition_expression(self, expression: ir.Expression) -> ir.Expression | None:
         if expression.operation == "short_circuit":
-            expression = ir.Expression(
+            operands = expression.operands
+            if self.python_scope:
+                left, right = (self.condition_expression(operand) for operand in operands)
+                if left is not None and right is not None:
+                    # Each reached operand needs only a truth test in this context.
+                    operands = left, right
+            return ir.Expression(
                 expression.operation,
                 ir.ValueType("builtins.bool"),
                 expression.source,
-                expression.operands,
+                operands,
                 expression.value,
                 expression.operators,
             )
@@ -471,16 +485,23 @@ class Lowering:
                     (expression, zero),
                     operators=("!=",),
                 )
-            if kind in {
-                "builtins.str",
-                "builtins.bytes",
-                "builtins.bytearray",
-                "builtins.list",
-                "builtins.dict",
-                "builtins.set",
-                "builtins.tuple",
-                "tuple",
-            }:
+            if (
+                kind
+                in {
+                    "builtins.str",
+                    "builtins.bytes",
+                    "builtins.bytearray",
+                    "builtins.list",
+                    "builtins.dict",
+                    "builtins.set",
+                }
+                or kind == "builtins.tuple"
+                and len(expression.type.arguments) == 1
+            ):
+                return ir.Expression(
+                    "call", ir.ValueType("builtins.bool"), expression.source, (expression,), "builtins.bool"
+                )
+            if kind in {"builtins.tuple", "tuple"}:
                 length = ir.Expression(
                     "call",
                     ir.ValueType("builtins.int"),
@@ -559,9 +580,7 @@ class Lowering:
                     (expression, none),
                     operators=("is not",),
                 )
-        if problem:
-            self.reject(node, f"{problem}; got {expression.type}")
-        return expression
+        return None if problem else expression
 
     def expression(
         self, node: n.Expression, *, json_context: bool = False, expected: ir.ValueType | None = None
@@ -1391,6 +1410,21 @@ class Lowering:
                     symbol,
                     operators=tuple(name or "" for name in node.arg_names),
                 )
+            if symbol in {"builtins.any", "builtins.all", "builtins.sum"} and len(node.args) == 1:
+                argument = node.args[0]
+                lazy = isinstance(argument, n.GeneratorExpr)
+                eager_boolean = symbol != "builtins.sum" and isinstance(argument, n.ListComprehension)
+                if lazy or eager_boolean:
+                    generator = argument.generator if isinstance(argument, n.ListComprehension) else argument
+                    comprehension = self.comprehension(generator, source)
+                    return ir.Expression(
+                        "reduce_comprehension",
+                        typ,
+                        source,
+                        (comprehension,),
+                        symbol.removeprefix("builtins."),
+                        ("lazy" if lazy else "eager",),
+                    )
             if symbol == "builtins.next" and len(node.args) == 1 and isinstance(node.args[0], n.NameExpr):
                 source_type = t.get_proper_type(self.program.expression_types.get(node.args[0]))
                 if isinstance(source_type, t.Instance) and source_type.type.fullname == "itertools.count":
@@ -2418,7 +2452,7 @@ class Lowering:
         return ir.Function(
             symbol,
             (
-                *(ir.Parameter(capture.name, value_type(capture.node.type)) for capture in captures),
+                *(ir.Parameter(capture.name, value_type(capture.node.type), captured=True) for capture in captures),
                 *(
                     ir.Parameter(arg.variable.name, value_type(typ))
                     for arg, typ in zip(node.arguments, signature.arg_types)
@@ -2429,7 +2463,30 @@ class Lowering:
             body,
             self.source(node),
             defaults,
+            generator=node.is_generator,
         )
+
+    def record_method(self, member: n.Statement, method: n.FuncDef) -> tuple[ir.Function, ...]:
+        function = self.function(method)
+        if not isinstance(member, n.Decorator) or not any(
+            isinstance(decorator, n.RefExpr) and decorator.fullname == "functools.cached_property"
+            for decorator in member.original_decorators
+        ):
+            return (function,)
+        if len(function.parameters) != 1 or function.defaults or method.is_generator:
+            self.reject(method, "cached_property requires a record receiver and a synchronous value")
+        initializer = replace(function, name=function.name + ".__initialize_cached_property")
+        receiver = function.parameters[0]
+        source = function.source
+        read = ir.Expression(
+            "cached_property",
+            function.result,
+            source,
+            (ir.Expression("name", receiver.type, source, value=receiver.name),),
+            initializer.name,
+        )
+        getter = replace(function, body=(ir.Statement("return", source, (read,)),))
+        return initializer, getter
 
     def cached_mapping(self, node: n.Decorator) -> tuple[ir.Function, ir.Function, ir.Statement]:
         signature = t.get_proper_type(node.func.type)
@@ -2509,9 +2566,10 @@ def lower(
                     records.append(adapter.record(node))
                     if not node.info.is_protocol:
                         functions.extend(
-                            adapter.function(method)
+                            function
                             for member in node.defs.body
                             if (method := user_class_method(node, member)) is not None
+                            for function in adapter.record_method(member, method)
                         )
             elif (
                 isinstance(node, n.Decorator)

@@ -28,6 +28,8 @@ pub fn ord_bytes(value: &[u8]) -> Result<i64> {
     }
     Ok(value[0] as i64)
 }
+mod cached_property;
+pub use cached_property::{CachedMap, CachedProperty};
 mod float_text;
 pub use float_text::float_to_string;
 mod random;
@@ -569,17 +571,17 @@ pub fn math_ldexp(value: f64, exponent: i64) -> Result<f64> {
         .map_err(|_| "floating-point exponent is outside supported range")?;
     finite(finite(value)? * 2.0_f64.powi(exponent))
 }
+#[inline]
 pub fn int_floor_div(left: i64, right: i64) -> Result<i64> {
     if right == 0 {
         return Err("integer division by zero".into());
     }
-    let (left, right) = (left as i128, right as i128);
-    let mut quotient = left / right;
-    let remainder = left % right;
-    if remainder != 0 && (remainder < 0) != (right < 0) {
-        quotient -= 1;
+    if left == i64::MIN && right == -1 {
+        return Err("integer overflow".into());
     }
-    Ok(i64::try_from(quotient).map_err(|_| "integer overflow")?)
+    let quotient = left / right;
+    let remainder = left % right;
+    Ok(quotient - i64::from(remainder != 0 && (remainder < 0) != (right < 0)))
 }
 /// Round the exact signed-i64 ratio once, using binary64 ties-to-even.
 /// Casting both operands to f64 first can double-round values above 2^53.
@@ -630,16 +632,20 @@ pub fn float_true_div(left: f64, right: f64) -> Result<f64> {
     }
     finite(left / right)
 }
+#[inline]
 pub fn int_modulo(left: i64, right: i64) -> Result<i64> {
     if right == 0 {
         return Err("integer modulo by zero".into());
     }
-    let divisor = right as i128;
-    let mut remainder = (left as i128) % divisor;
-    if remainder != 0 && (remainder < 0) != (divisor < 0) {
-        remainder += divisor;
+    if right == -1 {
+        return Ok(0);
     }
-    Ok(i64::try_from(remainder)?)
+    let remainder = left % right;
+    Ok(if remainder != 0 && (remainder < 0) != (right < 0) {
+        remainder + right
+    } else {
+        remainder
+    })
 }
 pub fn limit_address_space(maximum: i64) -> Result<i64> {
     if !(33554432..=17179869184).contains(&maximum) {

@@ -90,13 +90,18 @@ def borrowed_string_membership(compiler: ServiceCompiler, node: ast.Compare) -> 
     if needle is None or needle.type != Type("str"):
         return None
     container = compiler.read_value(container_node)
-    if container.type.name not in {"dict", "set"} or container.type.args[0] != Type("str"):
+    if container.type.name not in {"dict", "set", "list", "tuple_var"} or container.type.args[0] != Type("str"):
         return None
-    method = "contains_key" if container.type.name == "dict" else "contains"
+    method = {
+        "dict": "contains_key(__needle)",
+        "set": "contains(__needle)",
+        "list": "iter().any(|value| value == __needle)",
+        "tuple_var": "iter().any(|value| value == __needle)",
+    }[container.type.name]
     prefix = "!" if isinstance(node.ops[0], ast.NotIn) else ""
     compiler.record_decision(node, "string_membership", "borrow", "stable_string_key_and_container")
     return Expr(
         f"{{ let __needle: &str = AsRef::<str>::as_ref({compiler.reference(needle)}); "
-        f"let __container = {compiler.reference(container)}; {prefix}__container.{method}(__needle) }}",
+        f"let __container = {compiler.reference(container)}; {prefix}__container.{method} }}",
         Type("bool"),
     )

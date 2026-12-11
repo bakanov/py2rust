@@ -178,6 +178,15 @@ def emit_length(compiler: ServiceCompiler, node: ast.Call) -> Expr:
     if id(node) in compiler.field_length_reads:
         return Expr(compiler.field_length_reads[id(node)], Type("int"))
     argument = node.args[0]
+    from .cache_results import shared_result
+    from .cached_maps import cached_map_handle
+
+    cache = cached_map_handle(compiler, argument)
+    if cache is not None:
+        return Expr(f"({cache.code}).len()? as i64", Type("int"))
+    shared = shared_result(compiler, argument)
+    if shared is not None and shared.type.name in {"list", "tuple_var", "bytes"}:
+        return Expr(f"({shared.code}).len() as i64", Type("int"))
     fused = collection_length(compiler, argument) or split_consumer(compiler, argument)
     if fused is not None:
         return fused

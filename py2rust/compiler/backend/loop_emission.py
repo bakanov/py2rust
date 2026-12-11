@@ -16,6 +16,11 @@ from ..rules.iteration import (
     render_range,
     select_iteration,
 )
+from .cache_results import shared_result
+from .enumeration import streaming_enumeration
+from .generator_streams import borrow_stream_target, stream_call, stream_item
+from .result_views import result_view_iteration
+from .scratch_emission import scratch_storage
 from .values import Expr, Type
 from .split_emission import split_iterator, split_operands
 
@@ -48,7 +53,18 @@ def emit_for(compiler: ServiceCompiler, node: ast.For) -> str:
     byte_iteration = False
     split_setup = prepare_scan_caches(compiler, node)
     split = split_operands(compiler, node.iter, snapshot=True) if compiler.optimize_iteration else None
-    if split is not None:
+    region = ast.Module(body=node.body, type_ignores=[])
+    stream = stream_call(compiler, node.iter, region)
+    producer = streaming_enumeration(compiler, node.iter, region)
+    if stream is not None:
+        iterator, typ = stream.code, stream.type
+        item_borrowed = borrow_stream_target(compiler, stream, node.target, region)
+    elif producer is not None:
+        compiler.call_counter += 1
+        storage = f"__loop_enumerated_{compiler.call_counter}"
+        split_setup += producer.setup(storage)
+        iterator, typ = producer.iterator(storage), producer.item
+    elif split is not None:
         source, separator = split
         split_setup += f"let __split_source = {source.code};\n"
         source = Expr("__split_source", Type("str"))
@@ -89,8 +105,13 @@ def emit_for(compiler: ServiceCompiler, node: ast.For) -> str:
         ):
             plan = IterationUse("consume", False, "owned_source_dead_after_loop", node.iter.id)
         place = compiler.local_read(node.iter) if compiler.optimize_iteration and plan.mode == "borrow" else None
-        if place is not None and place.type.name == "tuple":
-            place = None
+        if compiler.optimize_iteration and place is None:
+            place = shared_result(compiler, node.iter) or result_view_iteration(compiler, node)
+            if place is not None:
+                targets = node.target.elts if isinstance(node.target, ast.Tuple) else [node.target]
+                names = {target.id for target in targets}
+                item_writes = binding_write_reasons(ast.Module(body=node.body, type_ignores=[]), names)
+                plan = IterationUse("borrow", not item_writes, "return_view_backed_by_stable_receiver", None)
         value = place if place is not None else compiler.expr(node.iter)
         if value.type.name == "Json" or value.type.name == "optional" and value.type.args[0].name == "Json":
             value = compiler.convert(value, Type("list", (Type("Json"),)), node)
@@ -156,7 +177,10 @@ def emit_for(compiler: ServiceCompiler, node: ast.For) -> str:
         from .lookup_views import integer_lookup_views
 
         split_setup += integer_lookup_views(compiler, node)
-    body = "\n".join(compiler.block(node.body))
+    with scratch_storage(compiler, node) as scratch:
+        body = "\n".join(compiler.block(node.body))
+    if scratch:
+        split_setup += "\n".join(scratch) + "\n"
     compiler.locals = before
     compiler.borrowed_parameters = borrowed_before
     compiler.integer_views = integer_views_before
@@ -182,6 +206,9 @@ def emit_for(compiler: ServiceCompiler, node: ast.For) -> str:
     compiler.map_positions = map_positions_before
     compiler.growing_sets = growing_sets_before
     compiler.borrowed_map_loops = borrowed_map_loops_before
+    if stream is not None:
+        body = f"let {binding} = {stream_item(stream, '__stream_item', item_borrowed)};\n" + body
+        binding = "__stream_item"
     rendered = render_for(binding, iterator, body)
     rendered = "{\n" + split_setup + rendered + "\n}" if split_setup else rendered
     return finish_borrowed_maps(borrowed_maps, rendered)

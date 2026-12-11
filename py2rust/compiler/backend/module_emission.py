@@ -19,7 +19,14 @@ from ..memory import (
 )
 from ..optimization import cached_lengths, string_slice_views, text_accesses
 from ..rules.control_flow import render_function
+from .cache_results import emit_cached_result
+from .cached_properties import emit_cached_property, prepare_cached_properties
 from .declarations import collect_declarations
+from .result_views import emit_result_view
+from .optional_views import optional_view_name, plan_defaults
+from .local_projections import prepare_local_projections
+from .generator_streams import emit_stream, plan_stream
+from .scratch_emission import stack_arenas
 from .values import Type
 
 if TYPE_CHECKING:
@@ -41,6 +48,15 @@ def emit_module(compiler: ServiceCompiler, tree: ast.Module) -> str:
     from .shared_records import prepare_shared_records, record_definition
 
     prepare_shared_records(compiler)
+    prepare_cached_properties(compiler, functions)
+    compiler.result_views = {
+        node.name: (compiler.functions[node.name][0][0], compiler.functions[node.name][1])
+        for node in functions
+        if compiler.optimize and getattr(node, "py2rust_result_view", False)
+    }
+    compiler.memoized_results = frozenset(
+        node.name for node in functions if compiler.optimize and getattr(node, "py2rust_cached_result", False)
+    )
     output = [
         "#![allow(unused_mut, unused_variables, unused_parens, dead_code, non_camel_case_types, non_snake_case)]\nuse py2rust_service_runtime as rt;"
     ]
@@ -69,7 +85,13 @@ def emit_module(compiler: ServiceCompiler, tree: ast.Module) -> str:
         if compiler.optimize
         else {}
     )
-    compiler.mutable_parameter_functions = {node.name: set() for node in functions}
+    compiler.mutable_parameter_functions = {}
+    for node in functions:
+        plan = getattr(node, "py2rust_parameter_plan", None)
+        mutable = {parameter.name for parameter in plan.parameters if parameter.mode == "mutable"} if plan else set()
+        if mutable and plan.callback:
+            compiler.error("a nested function that mutates a capture requires direct calls", node)
+        compiler.mutable_parameter_functions[node.name] = mutable
     compiler.stateful_methods = {
         node.name
         for node in functions
@@ -87,8 +109,44 @@ def emit_module(compiler: ServiceCompiler, tree: ast.Module) -> str:
             for expression in ast.walk(node)
         )
     }
+    compiler.optional_view_functions = {}
+    default_plans = {}
+    for node in functions:
+        plan = getattr(node, "py2rust_parameter_plan", None)
+        if (
+            not compiler.optimize
+            or plan is None
+            or plan.callback
+            or node.name in compiler.cached_properties
+            or node.name in compiler.memoized_results
+            or node.name in compiler.result_views
+        ):
+            continue
+        params = compiler.functions[node.name][0]
+        defaults = plan_defaults(compiler, node)
+        default_plans[node.name] = defaults
+        shadowed = {
+            entry[0]
+            for statement in node.body
+            if isinstance(statement, ast.Assign) and (entry := defaults.get(id(statement))) is not None
+        }
+        views = frozenset(
+            index
+            for index, (parameter, typ) in enumerate(zip(plan.parameters, params))
+            if (parameter.mode == "borrow" or parameter.name in shadowed)
+            and typ.name == "optional"
+            and typ.args[0].name in compiler.records
+        )
+        if views:
+            compiler.optional_view_functions[node.name] = views
+    compiler.stream_producers = (
+        {node.name: stream for node in functions if (stream := plan_stream(compiler, node)) is not None}
+        if compiler.optimize_iteration
+        else {}
+    )
     for node in functions:
         compiler.current_function = node.name
+        compiler.arena_slots = {}
         compiler.mutable_bindings = mutable_bindings(node)
         compiler.ownership_uses = last_uses(node) if compiler.optimize else {}
         types, compiler.result = compiler.functions[node.name]
@@ -100,7 +158,11 @@ def emit_module(compiler: ServiceCompiler, tree: ast.Module) -> str:
             for arg, typ in zip(node.args.args, types)
             if arg.arg in compiler.borrowed_parameters and typ.name == "str"
         }
+        view_slots = compiler.optional_view_functions.get(node.name, frozenset())
+        compiler.optional_view_parameters = {node.args.args[index].arg for index in view_slots}
+        compiler.optional_defaults = default_plans.get(node.name, {})
         compiler.locals = {}
+        compiler.cached_map_bindings = {}
         compiler.defaultdicts.clear()
         compiler.defaultdict_sets.clear()
         compiler.counters.clear()
@@ -175,6 +237,9 @@ def emit_module(compiler: ServiceCompiler, tree: ast.Module) -> str:
                 if typ.name == "callable":
                     rust_type = rust_type.replace("fn", "impl Fn", 1)
                 args.append(f"mut {arg.arg}: {rust_type}")
+        if node.name in compiler.cached_properties:
+            output.append(f"// Python: {node.source_path}:{node.lineno}\n" + emit_cached_property(compiler, node, args))
+            continue
         string_parameters = {arg.arg for arg, typ in zip(node.args.args, types) if typ.name == "str"}
         compiler.indexed_text = (
             text_accesses(node, string_parameters, builtin_ord="ord" not in compiler.functions)
@@ -208,6 +273,12 @@ def emit_module(compiler: ServiceCompiler, tree: ast.Module) -> str:
         compiler.cached_lengths = (
             cached_lengths(node, string_parameters - compiler.indexed_text.keys()) if compiler.optimize else {}
         )
+        shared_inputs = {
+            parameter.arg
+            for parameter, signature in zip(node.args.args, args)
+            if signature.split(": ", 1)[-1].startswith("&") and not signature.split(": ", 1)[-1].startswith("&mut ")
+        }
+        prepare_local_projections(compiler, node, shared_inputs)
         from .record_views import prepare_record_views
 
         prepare_record_views(compiler, node)
@@ -235,7 +306,8 @@ def emit_module(compiler: ServiceCompiler, tree: ast.Module) -> str:
                     compiler.locals[expression.target.id] = typ
                     walrus_declarations.append(f"let mut {expression.target.id}: {typ.rust()};")
         body = (
-            walrus_declarations
+            stack_arenas(compiler, statements)
+            + walrus_declarations
             + [
                 f"let __length_{name}: std::cell::OnceCell<i64> = std::cell::OnceCell::new();"
                 for name in compiler.cached_lengths
@@ -244,24 +316,53 @@ def emit_module(compiler: ServiceCompiler, tree: ast.Module) -> str:
                 f"let __text_{name}: std::cell::OnceCell<rt::{compiler.indexed_text[name].representation}<'_>> = std::cell::OnceCell::new();"
                 for name in compiler.indexed_text
             ]
-            + compiler.block(statements, scoped=False)
         )
+        if node.name in compiler.memoized_results:
+            output.append(
+                f"// Python: {node.source_path}:{node.lineno}\n" + emit_cached_result(compiler, node, args, body)
+            )
+            continue
+        if node.name in compiler.stream_producers:
+            stream = emit_stream(compiler, node.name, compiler.stream_producers[node.name], args)
+            if stream is None:
+                compiler.error("generator stream plan requires a supported iterator source", node)
+            output.append(stream)
+        body += compiler.block(statements, scoped=False)
         from .memoization import wrap_parser
 
         body = wrap_parser(compiler, node, body)
         success = "Ok(())" if compiler.result == Type("None") and not compiler.always_returns(statements) else ""
+        if node.name in compiler.result_views:
+            output.append(emit_result_view(compiler, node))
+        emitted = node.name
+        if view_slots:
+            emitted = optional_view_name(node.name)
+            original = ", ".join(args)
+            forward = ", ".join(
+                f"{arg.arg}.as_ref()" if index in view_slots else arg.arg for index, arg in enumerate(node.args.args)
+            )
+            output.append(
+                f"fn {node.name}({original}) -> rt::Result<{compiler.result.rust()}> {{ {emitted}({forward}) }}"
+            )
+            for index in view_slots:
+                args[index] = f"{node.args.args[index].arg}: Option<&{types[index].args[0].rust()}>"
         output.append(
             ("\n".join("/// " + line for line in documentation.splitlines()) + "\n" if documentation else "")
             + (f"// Python: {node.source_path}:{node.lineno}\n" if hasattr(node, "source_path") else "")
             + str(
                 render_function(
-                    f"fn {node.name}({', '.join(args)}) -> rt::Result<{compiler.result.rust()}>",
+                    f"fn {emitted}({', '.join(args)}) -> rt::Result<{compiler.result.rust()}>",
                     body,
                     return_success=success,
                 )
             )
         )
     compiler.current_function = None
+    compiler.cached_map_bindings = {}
+    compiler.optional_view_parameters = set()
+    compiler.optional_defaults = {}
+    compiler.local_projections = set()
+    compiler.arena_slots = {}
     compiler.locals, compiler.result = {}, Type("None")
     compiler.defaultdicts.clear()
     compiler.defaultdict_sets.clear()

@@ -31,8 +31,12 @@ def select_iteration(container: str, borrowed_source: bool, scalar_item: bool, b
         if container == "dict":
             return IterationRule("dictionary.owned_keys", "keys", False)
         return IterationRule("collection.owned_items", "owned", False)
-    if container == "tuple" and not borrowed_source:
-        return IterationRule("tuple.owned_items", "tuple_array", False)
+    if container == "tuple":
+        if borrowed_source and borrow_item and not scalar_item:
+            return IterationRule("tuple.borrow_items", "tuple_references", True)
+        if borrowed_source and not scalar_item:
+            return IterationRule("tuple.clone_items", "tuple_clones", False)
+        return IterationRule("tuple.stack_items", "tuple_array", False)
     return IterationRule("", "", False)
 
 
@@ -57,10 +61,12 @@ def render_iteration(rule: IterationRule, container: str, source: str, tuple_siz
         return "(" + source + ").into_keys()"
     if rule.form == "owned":
         return source
-    if rule.form == "tuple_array":
+    if rule.form == "tuple_array" or rule.form == "tuple_references" or rule.form == "tuple_clones":
+        prefix = "&" if rule.form == "tuple_references" else ""
+        suffix = ".clone()" if rule.form == "tuple_clones" else ""
         fields: list[str] = []
         for index in range(tuple_size):
-            fields.append("__tuple_items." + str(index))
+            fields.append(prefix + "__tuple_items." + str(index) + suffix)
         return "{ let __tuple_items = " + source + "; [" + ", ".join(fields) + "] }"
     return ""
 

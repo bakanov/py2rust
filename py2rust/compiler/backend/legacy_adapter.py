@@ -9,11 +9,14 @@ from __future__ import annotations
 
 import ast
 
+from ..map_update_policy import entry_updates
 from .. import ir
 from ..binding_policy import IterationDecision
 from ..effect_policy import EffectPlan
 from ..efficiency_policy import FunctionEfficiency, StringAppendDecision
 from ..exception_policy import StatementFlow
+from ..scratch_policy import scratch_declarations
+from ..arena_policy import arena_declarations
 from ..liveness import FunctionLiveness
 from ..memory import IterationUse, OwnershipUse
 from ..memory_oracle import EvaluationProof
@@ -128,6 +131,9 @@ def expression(
         node = ast.Constant(value=value.value)
     elif operation in {"name", "cached_mapping"}:
         node = ast.Name(id=name(str(value.value)), ctx=ast.Load())
+    elif operation == "cached_property":
+        node = ast.Call(func=ast.Name(id="__cached_property", ctx=ast.Load()), args=operands, keywords=[])
+        node.py2rust_property_initializer = name(str(value.value))
     elif operation == "method_call":
         node = ast.Call(
             func=ast.Attribute(value=operands[0], attr=str(value.value), ctx=ast.Load()),
@@ -147,6 +153,9 @@ def expression(
             args=operands,
             keywords=[],
         )
+    elif operation == "reduce_comprehension":
+        node = operands[0]
+        node.py2rust_reduction = (str(value.value), value.operators[0] == "lazy")
     elif operation == "comprehend":
         node = ast.Call(
             func=ast.Name(id="__comprehend", ctx=ast.Load()),
@@ -350,6 +359,7 @@ class BlockAdapter:
         evaluation_facts: dict[ir.Expression, EvaluationProof] | None,
         append_facts: dict[ir.Statement, StringAppendDecision | None] | None = None,
         iteration_facts: dict[ir.Statement, IterationDecision] | None = None,
+        arena_slots: dict[ir.Statement, int] | None = None,
     ) -> None:
         self.locals = locals
         self.exception_facts = exception_facts
@@ -357,10 +367,18 @@ class BlockAdapter:
         self.evaluation_facts = evaluation_facts
         self.append_facts = append_facts
         self.iteration_facts = iteration_facts
+        self.arena_slots = arena_slots or {}
 
     def block(self, body: tuple[ir.Statement, ...], *, scoped: bool = True) -> list[ast.stmt]:
         before = self.locals.copy()
         output = [self.statement(item) for item in body]
+        for start, end in reversed(entry_updates(body)):
+            declaration = output[start]
+            if not isinstance(declaration, ast.AnnAssign):
+                continue
+            region = ast.If(test=ast.Constant(value=True), body=output[start : end + 1], orelse=[])
+            region.py2rust_entry_update = True
+            output[start : end + 1] = [locate(region, body[start].source)]
         if scoped:
             self.locals = before
         return output
@@ -528,6 +546,13 @@ class BlockAdapter:
             raise AdapterError(f"unsupported IR statement {operation} at {item.source}")
         node.py2rust_flow = self.exception_facts[item]
         node.py2rust_tail_return = item in self.tail_returns
+        if isinstance(node, ast.AnnAssign) and item in self.arena_slots:
+            node.py2rust_arena_size = self.arena_slots[item]
+        if operation in {"for", "while"}:
+            scratch = {name(binding) for binding in scratch_declarations(item)}
+            for declaration in node.body:
+                if isinstance(declaration, ast.AnnAssign) and declaration.target.id in scratch:
+                    declaration.py2rust_scratch_buffer = True
         return locate(node, item.source)
 
 
@@ -549,6 +574,8 @@ def linked_tree(
     iteration_facts: dict[ir.Statement, IterationDecision] | None = None,
     binding_plans: tuple[tuple[str, frozenset[str]], ...] = (),
     entry_bindings: frozenset[str] | None = None,
+    result_views: frozenset[str] = frozenset(),
+    cached_results: frozenset[str] = frozenset(),
 ) -> ast.Module:
     prepared_bindings = dict(binding_plans)
     prepared_efficiency = {plan.function: plan for plan in efficiency_plans} if efficiency_plans is not None else None
@@ -622,6 +649,13 @@ def linked_tree(
             )
         )
     for module in modules:
+        captured_bindings: dict[str, set[str]] = {}
+        for nested in module.functions:
+            captured = {parameter.name for parameter in nested.parameters if parameter.captured}
+            parent = nested.name.rpartition(".")[0]
+            while captured and parent != module.name and parent:
+                captured_bindings.setdefault(parent, set()).update(captured)
+                parent = parent.rpartition(".")[0]
         for function in module.functions:
             args = ast.arguments(
                 posonlyargs=[],
@@ -637,6 +671,7 @@ def linked_tree(
                 evaluation_facts,
                 append_facts,
                 iteration_facts,
+                arena_declarations(function, captured_bindings.get(function.name, set())),
             ).block(function.body, scoped=False)
             definitions.append(
                 locate(
@@ -650,6 +685,12 @@ def linked_tree(
                     function.source,
                 )
             )
+            if function.name in cached_results:
+                definitions[-1].py2rust_cached_result = True
+            if function.generator:
+                definitions[-1].py2rust_generator = True
+            if function.name in result_views:
+                definitions[-1].py2rust_result_view = True
             if function.name in prepared_bindings:
                 definitions[-1].py2rust_mutable_bindings = frozenset(name(n) for n in prepared_bindings[function.name])
             if prepared_efficiency is not None:
@@ -710,6 +751,11 @@ def linked_tree(
                     uses[key] = decision
             mapped = {}
             for node in ast.walk(function):
+                comprehension = getattr(node, "py2rust_comprehension", None)
+                if comprehension is not None:
+                    # Only the outer source can transfer ownership. It is
+                    # evaluated once and is stored outside the synthetic args.
+                    node = comprehension[2][0]
                 if isinstance(node, ast.Name):
                     key = (getattr(node, "source_path", None), node.lineno, node.col_offset, node.id)
                     if key in uses:

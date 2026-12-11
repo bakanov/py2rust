@@ -144,3 +144,60 @@ def analyze_function(function: ir.Function, stable_expressions: frozenset[ir.Exp
 
 def analyze(modules: tuple[ir.Module, ...], stable_expressions: frozenset[ir.Expression]) -> tuple[FunctionViews, ...]:
     return tuple(analyze_function(function, stable_expressions) for module in modules for function in module.functions)
+
+
+def result_views(modules: tuple[ir.Module, ...]) -> frozenset[str]:
+    """Prove single-receiver results backed by fields of that receiver."""
+    records = {
+        record.name: {field.name: field.type for field in record.fields}
+        for module in modules
+        for record in module.records
+    }
+    collections = {
+        "builtins.str",
+        "builtins.bytes",
+        "builtins.list",
+        "builtins.tuple",
+        "builtins.dict",
+        "builtins.set",
+        "tuple",
+    }
+    functions = [function for module in modules for function in module.functions]
+
+    def backing(value: ir.Expression, receiver: ir.Parameter) -> bool:
+        if value.operation == "name":
+            return value.value == receiver.name and value.type == receiver.type
+        if value.operation != "field" or len(value.operands) != 1:
+            return False
+        parent = value.operands[0]
+        if records.get(parent.type.name, {}).get(str(value.value)) != value.type:
+            return False
+        return backing(parent, receiver)
+
+    proven: set[str] = set()
+    changed = True
+    while changed:
+        changed = False
+        for function in functions:
+            if (
+                function.name in proven
+                or len(function.parameters) != 1
+                or len(function.body) != 1
+                or function.body[0].operation != "return"
+                or not function.body[0].expressions
+                or function.result.name not in collections | records.keys()
+            ):
+                continue
+            receiver = function.parameters[0]
+            value = function.body[0].expressions[0]
+            if receiver.type.name not in records or value.type != function.result:
+                continue
+            if (value.operation == "field" and backing(value, receiver)) or (
+                value.operation == "call"
+                and value.value in proven
+                and len(value.operands) == 1
+                and backing(value.operands[0], receiver)
+            ):
+                proven.add(function.name)
+                changed = True
+    return frozenset(proven)

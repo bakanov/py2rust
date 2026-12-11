@@ -7685,6 +7685,7 @@ fn python_world(value: &serde_json::Value) -> Result<openciv3_engine::py__openci
     let tiles = python_field(fields, "tiles")?.as_array().ok_or_else(|| SaveError("Invalid world tiles".into()))?
         .iter().map(python_tile).collect::<Result<Vec<_>, _>>()?;
     Ok(openciv3_engine::py__openciv3__world__WorldMap(std::sync::Arc::new(openciv3_engine::WorldMapStorage {
+        __py2rust_cache: Default::default(),
         width: python_int(fields, "width")?, height: python_int(fields, "height")?,
         wrap_x: python_bool(fields, "wrap_x")?, wrap_y: python_bool(fields, "wrap_y")?,
         polar_ice: python_bool(fields, "polar_ice")?, seed: python_int(fields, "seed")?,
@@ -8713,7 +8714,9 @@ def _rule_catalog_deserialization(code: str) -> str:
         match = types[name]
         if match[2] == "struct":
             tag = "RuleCatalog" if name == "RuleCatalogStorage" else name.rsplit("__", 1)[-1]
-            names = ", ".join(f'"{field}"' for field in re.findall(r"\bpub (\w+):", match[4]))
+            names = ", ".join(
+                f'"{field}"' for field in re.findall(r"\bpub (\w+):", match[4]) if field != "__py2rust_cache"
+            )
             fields.append(f'("{tag}", &[{names}])')
 
     def derive(match: re.Match[str]) -> str:
@@ -8728,6 +8731,7 @@ def _rule_catalog_deserialization(code: str) -> str:
                 )
         else:
             attributes = "#[serde(deny_unknown_fields)]"
+            body = body.replace("pub __py2rust_cache:", "#[serde(skip)] pub __py2rust_cache:")
         return f"#[derive({traits}, serde::Deserialize)]\n{attributes}\npub {kind} {name} {{{body}}}"
 
     schema = ',\n'.join(fields)

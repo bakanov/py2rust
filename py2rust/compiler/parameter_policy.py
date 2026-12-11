@@ -87,7 +87,10 @@ def statement_targets(statement: ir.Statement) -> tuple[str, ...]:
 
 
 def write_reasons(
-    function: ir.Function, candidates: set[str], initializations: frozenset[ir.Statement] = frozenset()
+    function: ir.Function,
+    candidates: set[str],
+    initializations: frozenset[ir.Statement] = frozenset(),
+    mutable_callees: dict[str, frozenset[int]] | None = None,
 ) -> dict[str, str]:
     reasons: dict[str, str] = {}
 
@@ -105,6 +108,10 @@ def write_reasons(
             write(place_root(value.operands[1]), "shuffle_mutates_parameter")
         elif value.operation == "next_counter":
             write(str(value.value), "counter_mutates_parameter")
+        if value.operation == "call" and mutable_callees:
+            for index in mutable_callees.get(str(value.value), ()):
+                if index < len(value.operands):
+                    write(place_root(value.operands[index]), "callee_mutates_capture")
         for operand in value.operands:
             expression(operand)
         return  # noqa: PLR1711 - explicit return required by repository guidelines
@@ -133,31 +140,66 @@ def write_reasons(
     return reasons
 
 
+def capture_writes(functions: list[ir.Function]) -> dict[str, frozenset[int]]:
+    """Propagate pointee writes through direct calls between lifted functions."""
+    captures = {
+        function.name: {index: param.name for index, param in enumerate(function.parameters) if param.captured}
+        for function in functions
+        if any(param.captured for param in function.parameters)
+    }
+    mutable: dict[str, frozenset[int]] = {}
+    changed = True
+    while changed:
+        changed = False
+        for function in functions:
+            places = captures.get(function.name)
+            if not places:
+                continue
+            reasons = write_reasons(function, set(places.values()), mutable_callees=mutable)
+            indices = frozenset(index for index, binding in places.items() if binding in reasons)
+            if indices and indices != mutable.get(function.name):
+                mutable[function.name] = indices
+                changed = True
+    return mutable
+
+
 def analyze(modules: tuple[ir.Module, ...], expressions: Iterable[ir.Expression]) -> tuple[FunctionParameters, ...]:
     functions = [function for module in modules for function in module.functions]
     names = {function.name for function in functions}
     callbacks = {expr.value for expr in expressions if expr.operation == "name" and expr.value in names}
     records = {record.name for module in modules for record in module.records}
     plans = []
+    mutable = capture_writes(functions)
     for function in functions:
         candidates = {param.name for param in function.parameters if param.type.name in BORROWABLE_TYPES | records}
-        reasons = write_reasons(function, candidates)
+        reasons = write_reasons(function, candidates, mutable_callees=mutable)
+        written = mutable.get(function.name, frozenset())
         callback = function.name in callbacks
         parameters = tuple(
             ParameterDecision(
                 param.name,
-                "borrow" if param.name in candidates and param.name not in reasons and not callback else "owned",
                 (
-                    "callback_owned_abi"
-                    if callback
-                    else reasons.get(
-                        param.name,
-                        "readonly_value_parameter" if param.name in candidates else "unchanged_parameter_abi",
+                    "mutable"
+                    if index in written
+                    else (
+                        "borrow" if param.name in candidates and param.name not in reasons and not callback else "owned"
+                    )
+                ),
+                (
+                    "written_lexical_capture"
+                    if index in written
+                    else (
+                        "callback_owned_abi"
+                        if callback
+                        else reasons.get(
+                            param.name,
+                            "readonly_value_parameter" if param.name in candidates else "unchanged_parameter_abi",
+                        )
                     )
                 ),
                 function.source.line,
             )
-            for param in function.parameters
+            for index, param in enumerate(function.parameters)
         )
         plans.append(FunctionParameters(function.name, callback, parameters))
     return tuple(plans)

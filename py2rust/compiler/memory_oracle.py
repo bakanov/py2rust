@@ -1,14 +1,15 @@
 """Conservative typed-IR proofs for borrowing across application calls.
 
 Failure and allocation are allowed: this plan never permits reordering. The proof
-excludes resources, callbacks, native calls and mutation. It does not establish
-returned-alias, exclusive-access or ownership-transfer contracts.
+excludes resources, callbacks, native calls and mutation. Result views identify
+read-only accessors backed by caller storage.
 """
 
 from dataclasses import dataclass
 
 from . import ir
 from .binding_policy import IterationDecision, iterations
+from .cache_result_policy import memoized_results
 from .libraries.method_effects import stable_string_method
 from .library_contracts import RUNTIME_VALUE_READERS
 from .liveness import FunctionLiveness
@@ -16,9 +17,9 @@ from .liveness import analyze as liveness_plan
 from .move_safety import MoveSafetyPlan
 from .move_safety import analyze as move_safety_plan
 from .mutation_policy import CollectionMutation, direct_mutation
-from .parameter_policy import FunctionParameters
+from .parameter_policy import FunctionParameters, capture_writes
 from .parameter_policy import analyze as parameter_plan
-from .view_policy import FunctionViews
+from .view_policy import FunctionViews, result_views
 from .view_policy import analyze as view_plan
 
 
@@ -42,6 +43,7 @@ class EvaluationProof:
     stable: bool
     blocker: ProofBlocker | None = None
     mutations: tuple[CollectionMutation, ...] = ()
+    bindings: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -53,6 +55,8 @@ class MemoryPlan:
     move_safety: MoveSafetyPlan | None = None
     views: tuple[FunctionViews, ...] = ()
     iterations: tuple[tuple[ir.Statement, IterationDecision], ...] = ()
+    results: frozenset[str] = frozenset()
+    cached_results: frozenset[str] = frozenset()
 
     def evaluation_facts(self) -> dict[ir.Expression, EvaluationProof]:
         return dict(self.evaluations)
@@ -89,6 +93,22 @@ def value_type(
     } and all(value_type(argument, records, seen) for argument in typ.arguments)
 
 
+def stable_builtin_call(expression: ir.Expression, records: dict[str, tuple[ir.ValueType, ...]] | None) -> bool:
+    """Recognize checked builtins that cannot mutate or retain their argument."""
+    if len(expression.operands) != 1:
+        return False
+    argument = expression.operands[0].type
+    if expression.value in {"builtins.len", "builtins.bool"}:
+        return value_type(argument, records)
+    if expression.value in {"builtins.abs", "builtins.int", "builtins.float"}:
+        if argument.name in {"builtins.int", "builtins.float"}:
+            return True
+        if expression.value == "builtins.int" and argument.name == "builtins.bool":
+            return True
+        return expression.value != "builtins.abs" and argument.name == "builtins.str"
+    return False
+
+
 def expression_blocker(
     expression: ir.Expression, known: set[str], records: dict[str, tuple[ir.ValueType, ...]] | None = None
 ) -> ProofBlocker | None:
@@ -102,8 +122,8 @@ def expression_blocker(
         return None
     if expression.operation == "runtime_call" and expression.value in RUNTIME_VALUE_READERS:
         return None
-    if expression.operation == "call":
-        if expression.value in known or expression.value in {"builtins.len", "builtins.abs"}:
+    if expression.operation in {"call", "cached_property"}:
+        if expression.value in known or stable_builtin_call(expression, records):
             return None
         return ProofBlocker("unproven_callee", expression.source, str(expression.value))
     if expression.operation not in {
@@ -202,19 +222,7 @@ def evaluation_facts(
         if expression.operation == "runtime_call":
             supported = expression.value in RUNTIME_VALUE_READERS
         if expression.operation == "call":
-            supported = (
-                expression.value in known
-                or (
-                    expression.value == "builtins.len"
-                    and len(expression.operands) == 1
-                    and value_type(expression.operands[0].type, records)
-                )
-                or (
-                    expression.value == "builtins.abs"
-                    and len(expression.operands) == 1
-                    and expression.operands[0].type.name in {"builtins.int", "builtins.float"}
-                )
-            )
+            supported = expression.value in known or stable_builtin_call(expression, records)
         if blocker is None and not supported:
             blocker = ProofBlocker(
                 "unproven_argument_evaluation", expression.source, str(expression.value or expression.operation)
@@ -223,7 +231,12 @@ def evaluation_facts(
         mutations = ((direct,) if direct is not None else ()) + tuple(
             mutation for proof in operands for mutation in proof.mutations
         )
-        result = EvaluationProof(blocker is None, blocker, mutations)
+        bindings = frozenset().union(*(proof.bindings for proof in operands))
+        if expression.operation in {"name", "assign_expr", "next_counter"}:
+            bindings = bindings | {str(expression.value)}
+        if expression.operation == "shuffle":
+            bindings = bindings | {str(expression.value)}
+        result = EvaluationProof(blocker is None, blocker, mutations, bindings)
         facts[expression] = result
         return result
 
@@ -281,5 +294,7 @@ def analyze(modules: tuple[ir.Module, ...]) -> MemoryPlan:
         liveness_plan(modules),
         move_safety_plan(modules),
         view_plan(modules, frozenset(expr for expr, proof in evaluations if proof.stable)),
-        iterations(modules),
+        iterations(modules, capture_writes(functions)),
+        result_views(modules),
+        memoized_results(modules),
     )

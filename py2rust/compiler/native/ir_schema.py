@@ -46,7 +46,7 @@ def node_schema(kind: str) -> dict[str, str]:
             "declaration": "boolean",
         }
     if kind == "Parameter":
-        return {"name": "text", "type": "ref:ValueType"}
+        return {"name": "text", "type": "ref:ValueType", "captured": "optional_boolean"}
     if kind == "Function":
         return {
             "name": "text",
@@ -55,6 +55,7 @@ def node_schema(kind: str) -> dict[str, str]:
             "body": "list:Statement",
             "source": "ref:Source",
             "defaults": "list:Expression",
+            "generator": "optional_boolean",
         }
     if kind == "Field":
         return {"name": "text", "type": "ref:ValueType", "source": "ref:Source", "default": "optional:Expression"}
@@ -88,7 +89,7 @@ def check_field(value: Json, shape: str, kinds: list[str]) -> None:
     elif shape == "integer":
         number: int = json_int(value)
         assert number >= 0, "negative source position"
-    elif shape == "boolean":
+    elif shape == "boolean" or shape == "optional_boolean":
         json_bool(value)
     elif shape == "texts":
         for item in json_array(value):
@@ -153,10 +154,14 @@ def validate_document(document: Json) -> list[str]:
         kind: str = json_string(node["kind"])
         schema: dict[str, str] = node_schema(kind)
         fields: list[str] = json_keys(node)
-        assert len(fields) == len(schema) + 1, "invalid IR node fields"
+        present: int = 1
         for field in schema:
+            if field not in fields and schema[field] == "optional_boolean":
+                continue
             assert field in fields, "missing IR field"
             check_field(node[field], schema[field], kinds)
+            present = present + 1
+        assert len(fields) == present, "invalid IR node fields"
         kinds.append(kind)
     modules: list[str] = []
     for root in json_array(document["modules"]):

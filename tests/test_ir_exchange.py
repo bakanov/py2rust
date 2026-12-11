@@ -10,6 +10,7 @@ import pytest
 from py2rust.compiler import ir, pipeline, service
 from py2rust.compiler.ir_exchange import from_document, to_document
 from py2rust.compiler.native import ir_schema
+from py2rust.compiler.native.emitter import emit_document
 
 from .test_services import program
 
@@ -31,7 +32,8 @@ def fixture_module() -> ir.Module:
         (ir.Handler("Exception", "error", (ir.Statement("pass", source),), source),),
         True,
     )
-    function = ir.Function("main.f", (ir.Parameter("arg", integer),), integer, (statement,), source)
+    parameters = (ir.Parameter("arg", integer), ir.Parameter("captured", integer, captured=True))
+    function = ir.Function("main.f", parameters, integer, (statement,), source)
     field = ir.Field("value", integer, source, expressions[2])
     return ir.Module(
         "main",
@@ -52,12 +54,34 @@ def test_every_ir_field_round_trips() -> None:
     return
 
 
+def test_native_emitter_rejects_closure_captures() -> None:
+    module = replace(fixture_module(), records=(), enums=())
+    with pytest.raises(AssertionError, match="native emitter does not support closure captures"):
+        emit_document(to_document((module,), "main"))
+    return
+
+
 def test_prepared_program_emission_survives_ir_transport(tmp_path: Path) -> None:
-    source = "def twice(value: int) -> int:\n    return value * 2\n\nif __name__ == '__main__':\n    print(twice(21))\n"
+    source = """from typing import Iterator
+
+def twice(values: list[int]) -> Iterator[int]:
+    for value in values:
+        yield value * 2
+
+def run() -> None:
+    values: list[int] = [21]
+    for doubled in twice(values):
+        print(doubled)
+
+if __name__ == "__main__":
+    run()
+"""
     prepared = pipeline.prepare_typed({"main": (tmp_path / "main.py", source)})
     modules, entry = from_document(to_document(prepared.modules, prepared.entry))
     restored = replace(prepared, modules=modules, entry=entry)
-    assert pipeline.emit_program(restored).code == pipeline.emit_program(prepared).code
+    expected = pipeline.emit_program(prepared).code
+    assert "__py2rust_stream_py__main__twice" in expected
+    assert pipeline.emit_program(restored).code == expected
     return
 
 

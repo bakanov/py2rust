@@ -492,7 +492,7 @@ def emit_call(compiler: ServiceCompiler, node: ast.Call, expected: Type | None =
             Type("None"),
         )
     if name == "__optional_len":
-        value = compiler.expr(node.args[0])
+        value = compiler.read_value(node.args[0])
         return Expr(
             f"match ({value.code}).as_ref() {{ Some(value) => value.len() as i64, None => 0 }}",
             Type("int"),
@@ -506,6 +506,10 @@ def emit_call(compiler: ServiceCompiler, node: ast.Call, expected: Type | None =
         record, labels = node.py2rust_replace
         source = compiler.expr(node.args[0], Type(record))
         setup = [f"let mut __replacement = ({source.code}).clone();"]
+        if record in compiler.record_caches:
+            from .cached_properties import CACHE_FIELD
+
+            setup.append(f"__replacement.{CACHE_FIELD} = Default::default();")
         for label, argument in zip(labels, node.args[1:]):
             field = compiler.records.get(record, {}).get(label)
             if field is None:
@@ -596,29 +600,13 @@ def emit_call(compiler: ServiceCompiler, node: ast.Call, expected: Type | None =
             Type("list", (Type("int"),)),
         )
     if name == "enumerate" and len(node.args) in {1, 2}:
-        source = compiler.expr(node.args[0])
-        if source.type.name == "optional" and source.type.args[0].name in {"list", "set", "tuple", "tuple_var"}:
-            source = compiler.convert(source, source.type.args[0], node)
-        if (
-            source.type.name == "tuple"
-            and source.type.args
-            and all(item == source.type.args[0] for item in source.type.args)
-        ):
-            source = compiler.convert(source, Type("tuple_var", (source.type.args[0],)), node)
-        if source.type.name not in {"list", "set", "tuple_var", "bytes", "bytearray", "str"}:
-            compiler.error(f"enumerate requires a typed in-memory iterable, got {source.type}", node)
-        start = compiler.expr(node.args[1], Type("int")) if len(node.args) == 2 else Expr("0i64", Type("int"))
-        element_type = (
-            Type("int")
-            if source.type.name in {"bytes", "bytearray"}
-            else Type("str") if source.type.name == "str" else source.type.args[0]
-        )
-        item_type = Type("tuple", (Type("int"), element_type))
-        iterator = ".chars()" if source.type.name == "str" else ".into_iter()"
+        from .enumeration import enumerate_call
+
+        producer = enumerate_call(compiler, node)
+        storage = "__enumerated"
         return Expr(
-            f"({source.code}){iterator}.enumerate().map(|(__index, __value)| "
-            f"(__index as i64 + {start.code}, __value{' as i64' if source.type.name in {'bytes', 'bytearray'} else '.to_string()' if source.type.name == 'str' else ''})).collect::<Vec<_>>()",
-            Type("list", (item_type,)),
+            f"{{ {producer.setup(storage)}{producer.iterator(storage)}.collect::<Vec<_>>() }}",
+            Type("list", (producer.item,)),
         )
     if name == "next" and len(node.args) in {1, 2}:
         source = compiler.read_value(node.args[0])
@@ -708,9 +696,16 @@ def emit_call(compiler: ServiceCompiler, node: ast.Call, expected: Type | None =
     if name == "len" and len(node.args) == 1:
         return emit_length(compiler, node)
     if name == "bool" and len(node.args) == 1:
-        value = compiler.expr(node.args[0])
+        from .cached_maps import cached_map_handle
+
+        cache = cached_map_handle(compiler, node.args[0])
+        if cache is not None:
+            return Expr(f"!({cache.code}).is_empty()?", Type("bool"))
+        value = compiler.read_value(node.args[0])
         if value.type.name == "optional":
             return compiler.convert(value, Type("bool"), node.args[0])
+        if value.borrowed and value.type.name in {"bool", "int", "float"}:
+            value = Expr(f"*({value.code})", value.type)
         expressions = {
             "bool": value.code,
             "int": f"({value.code}) != 0",

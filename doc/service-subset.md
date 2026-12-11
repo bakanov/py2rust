@@ -1557,13 +1557,51 @@ and write it back into the parent. The
 pattern while keeping its Python reference behavior consistent. Deep cloning and
 recursive calls cost memory and stack space; applications must bound their trees.
 
-The subset does not implement methods, inheritance, decorator arguments, mutable
+The subset does not implement inheritance, arbitrary decorators, mutable
 defaults, `field`/`default_factory`, `__post_init__`, arbitrary forward types,
 reflection, automatic JSON serialization or record equality/ordering/membership.
 Compare fields explicitly; dictionary-key membership is supported when values are
 records. Names must satisfy the compiler's identifier restrictions, including Rust
 reserved words. Project imports support record and decorator aliases, with local
 `dataclasses.py`/`.rs`/package modules taking precedence over the standard fallback.
+
+In the typed host compiler, `functools.cached_property` initializes checked
+dataclass values on first access. Failed initialization can be retried.
+A new constructor or `dataclasses.replace` starts with fresh cache storage.
+The cache itself is omitted from record comparison and saved fields.
+
+Cached dictionaries support local aliases, item reads and writes, deletion,
+`get`, `pop`, `setdefault` and `clear`. Ordinary dictionary parameters and
+returns still use the owned-value ABI. The memory oracle can borrow an accessor
+result backed by a caller's record and share a cached sequence across read-only
+iteration. Callers that need an owned result receive a copy.
+
+Direct calls to nested functions preserve writes to captured containers. The
+compiler tracks those writes through calls to other nested functions. Mutable
+captures require direct calls within the typed project.
+
+The typed host compiler can hold an optional record as a borrowed reference,
+borrow read-only fields from shared inputs, and borrow a dictionary entry
+through a confined update. Immediate iteration, comprehensions, and reductions
+can consume `enumerate` without building an intermediate list.
+
+Read-only record and collection projections can remain borrowed through local
+aliases. A read-only optional record parameter can use a reference to its
+payload, with a locally owned fallback constructed only when it is absent.
+
+For direct consumers, the typed compiler can stream a generator with a single
+outer loop and a tail `yield`, including conditional yields. It defers the
+producer body until iteration and stops advancing it when the consumer stops.
+Read-only consumers can borrow records yielded directly from shared storage.
+Calls outside the proven streaming cases use the subset's materialized
+generator representation.
+
+The typed compiler can place small read-only lists in a function-local stack
+arena. It proves an upper bound from a list literal or a single-loop
+comprehension over a fixed tuple or list literal. Eligible lists hold copyable
+scalar values, optional scalars, or small scalar tuples. Lists of the same
+element type share one stack array through disjoint slices. Each slot holds
+up to 16 elements, with up to 64 elements reserved across the function.
 
 `float(value)` accepts an `int`, `float` or decimal `str`. Integer conversion uses
 the same signed-i64-to-f64 conversion as a float annotation. String inputs contain

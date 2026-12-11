@@ -127,6 +127,8 @@ def emit_program(
         iteration_facts=dict(program.memory.iterations),
         binding_plans=program.readability.bindings,
         entry_bindings=program.readability.entry_bindings,
+        result_views=program.memory.results,
+        cached_results=program.memory.cached_results,
     )
     compiler = ServiceCompiler({function.binding: function.signature for function in program.native_functions})
     compiler.requested_shared_records = set(shared_record_names)

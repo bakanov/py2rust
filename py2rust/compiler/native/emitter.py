@@ -4,7 +4,7 @@ This module is compiled from Python during bootstrap. It never imports Python
 ASTs or executes source text. Unsupported nodes fail with original locations.
 """
 
-from py2rust.stdlib import Json, json_array, json_int, json_is_null, json_string
+from py2rust.stdlib import Json, json_array, json_bool, json_int, json_is_null, json_keys, json_string
 
 from ..rules.access import (
     index_rule,
@@ -632,6 +632,8 @@ def emit_document(document: Json) -> str:
         parameter_names: list[str] = []
         for parameter in json_array(declaration["parameters"]):
             row: Json = nodes[json_int(parameter)]
+            if "captured" in json_keys(row):
+                assert not json_bool(row["captured"]), "native emitter does not support closure captures"
             parameter_names.append(json_string(row["name"]))
             parameter_type: str = rust_type(nodes, json_int(row["type"]), definitions)
             qualifier: str = "mut "

@@ -80,6 +80,8 @@ def to_document(modules: tuple[ir.Module, ...], entry: str) -> Json:
         row: Json = {"kind": kind}
         for name, shape in schema.items():
             value = getattr(node, name)
+            if shape == "optional_boolean" and not value:
+                continue
             if shape.startswith(("ref:", "optional:")):
                 row[name] = None if value is None else visit(value)
             elif shape.startswith("list:"):
@@ -111,6 +113,8 @@ def from_document(document: Json) -> tuple[tuple[ir.Module, ...], str]:
         kind = row["kind"]
         values = {}
         for name, shape in node_schema(kind).items():
+            if shape == "optional_boolean" and name not in row:
+                continue
             value = row[name]
             if shape.startswith(("ref:", "optional:")):
                 values[name] = None if value is None else nodes[value]

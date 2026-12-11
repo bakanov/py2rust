@@ -196,3 +196,26 @@ def test_integer_division_result_requires_float_annotation() -> None:
         )
     assert error.value.lineno == 2
     return  # noqa: PLR1711
+
+
+def test_integer_floor_and_modulo_boundaries(tmp_path: Path) -> None:
+    source = """def check() -> None:
+    minimum: int = -9223372036854775808
+    for left in (minimum, -7, 0, 7, 9223372036854775807):
+        for right in (-9223372036854775808, -3, 1, 3):
+            print(left // right, left % right)
+    print(minimum % -1)
+
+if __name__ == "__main__":
+    check()
+"""
+    parity(tmp_path, source)
+    overflow = """def check() -> None:
+    print(-9223372036854775808 // -1)
+
+if __name__ == "__main__":
+    check()
+"""
+    result = run(tmp_path, overflow, "rust", name="overflow")
+    assert result.returncode != 0
+    assert "integer overflow" in result.stderr

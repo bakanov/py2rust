@@ -1,15 +1,106 @@
-"""Stable entry positions for append-only dictionaries in repeated JSON scans."""
+"""Reuse dictionary lookups across presence checks and reads."""
 
 from __future__ import annotations
 
 import ast
-from typing import TYPE_CHECKING
+from contextlib import contextmanager
+from typing import TYPE_CHECKING, Iterator
 
 from ..memory import binding_write_reasons
 from .values import Expr, Type
 
 if TYPE_CHECKING:
     from ..service import ServiceCompiler
+
+
+def first_value(value: ast.expr | None) -> ast.expr | None:
+    """Follow evaluation steps that reach the first operand before any effects."""
+    while True:
+        if isinstance(value, ast.Attribute):
+            value = value.value
+        elif isinstance(value, (ast.List, ast.Tuple)) and value.elts:
+            value = value.elts[0]
+        elif (
+            isinstance(value, ast.Call)
+            and isinstance(value.func, ast.Name)
+            and len(value.args) == 1
+            and not value.keywords
+        ):
+            value = value.args[0]
+        else:
+            return value
+
+
+def branch_value(node: ast.If | ast.IfExp) -> ast.expr | None:
+    if isinstance(node, ast.IfExp):
+        return node.body
+    if node.body and isinstance(node.body[0], (ast.Return, ast.Assign, ast.AnnAssign)):
+        return node.body[0].value
+    return None
+
+
+def stable_place(node: ast.expr) -> bool:
+    while isinstance(node, ast.Attribute):
+        node = node.value
+    return isinstance(node, ast.Name)
+
+
+@contextmanager
+def guarded_map_read(compiler: ServiceCompiler, node: ast.If | ast.IfExp) -> Iterator[str | None]:
+    plan = guarded_map_plan(compiler, node)
+    if plan is None:
+        yield None
+        return
+    read, lookup, value_type = plan
+    compiler.call_counter += 1
+    entry = f"__entry_{compiler.call_counter}"
+    compiler.record_decision(node.test, "dictionary_lookup", "guarded_entry", "first_read_after_presence_check")
+    compiler.guarded_map_values[id(read)] = Expr(entry, value_type, borrowed=True)
+    try:
+        yield f"let Some({entry}) = {lookup}"
+    finally:
+        del compiler.guarded_map_values[id(read)]
+    return
+
+
+def guarded_map_plan(compiler: ServiceCompiler, node: ast.If | ast.IfExp) -> tuple[ast.Subscript, str, Type] | None:
+    test = node.test
+    if not (
+        compiler.optimize_idioms
+        and isinstance(test, ast.Compare)
+        and len(test.ops) == 1
+        and isinstance(test.ops[0], ast.In)
+        and id(test) not in compiler.map_positions
+    ):
+        return None
+    read = first_value(branch_value(node))
+    if not isinstance(read, ast.Subscript) or not isinstance(read.ctx, ast.Load):
+        return None
+    key, container = test.left, test.comparators[0]
+    if not stable_place(container) or not (stable_place(key) or isinstance(key, ast.Constant)):
+        return None
+    if ast.dump(container) != ast.dump(read.value) or ast.dump(key) != ast.dump(read.slice):
+        return None
+    if isinstance(container, ast.Name) and (
+        container.id not in compiler.locals
+        or container.id in compiler.counters
+        or container.id in compiler.defaultdicts
+        or container.id in compiler.defaultdict_sets
+    ):
+        return None
+    mapping = compiler.local_read(container)
+    if mapping is None or mapping.type.name != "dict":
+        return None
+    argument = compiler.argument_place(key)
+    if argument is None and isinstance(key, ast.Constant):
+        argument = compiler.expr(key)
+    if argument is None or argument.type != mapping.type.args[0]:
+        return None
+    # Membership evaluates the key first. Lookup once and bind the actual entry,
+    # even when its value is Optional and currently contains None.
+    ref = compiler.reference(argument)
+    lookup = f"{{ let __key = {ref}; ({mapping.code}).get(__key) }}"
+    return read, lookup, mapping.type.args[1]
 
 
 def append_only(region: ast.AST, name: str) -> bool:

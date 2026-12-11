@@ -74,6 +74,12 @@ class ServiceCompiler:
         self.current_function: str | None = None
         self.comprehension_depth = 0
         self.mutable_parameters: set[str] = set()
+        self.optional_view_parameters: set[str] = set()
+        self.optional_defaults: dict[int, tuple[str, ast.expr]] = {}
+        self.stream_producers = {}
+        self.stream_return: tuple[Type, bool] | None = None
+        self.local_projections: set[int] = set()
+        self.optional_view_functions: dict[str, frozenset[int]] = {}
         self.mutable_parameter_functions: dict[str, set[str]] = {}
         self.stateful_methods: set[str] = set()
         self.python_scope = False
@@ -93,7 +99,15 @@ class ServiceCompiler:
         self.projected_strings: dict = {}
         self.projection_caches: dict = {}
         self.scan_caches: dict = {}
+        self.cached_properties: dict = {}
+        self.result_views: dict[str, tuple[Type, Type]] = {}
+        self.memoized_results: frozenset[str] = frozenset()
+        self.record_caches: dict = {}
+        self.cached_map_bindings: dict[str, Type] = {}
         self.map_positions: dict = {}
+        self.guarded_map_values: dict[int, Expr] = {}
+        self.scratch_buffers: dict[int, str] = {}
+        self.arena_slots: dict[int, str] = {}
         self.growing_sets: dict = {}
         self.borrowed_maps: dict = {}
         self.borrowed_map_loops: set[int] = set()
@@ -589,7 +603,9 @@ class ServiceCompiler:
         use = self.ownership_uses.get(id(node))
         views = (self.slice_views, self.array_views, self.sequence_views, self.json_text_views)
         return MoveContext(
-            local=node.id in self.locals,
+            local=node.id in self.locals
+            and node.id not in self.scratch_buffers.values()
+            and node.id not in self.cached_map_bindings,
             last_use=use is not None and use.mode == "move",
             borrowed=node.id in self.borrowed_parameters,
             is_view=any(node.id in mapping for mapping in views),
@@ -643,6 +659,11 @@ class ServiceCompiler:
     def borrowed_optional(self, node: ast.AST, expected: Type) -> Expr | None:
         if expected.name not in self.records:
             return None
+        from .backend.optional_views import optional_place
+
+        place = optional_place(self, node)
+        if place is not None and place.type.args[0] == expected:
+            return Expr(f'{place.code}.ok_or("expected a value")?', expected, borrowed=True)
         value = self.expr(node)
         if value.type.name != "optional" or value.type.args[0] != expected:
             return None
@@ -702,12 +723,24 @@ class ServiceCompiler:
         )
         return render_reference(value.code, style)
 
-    def local_read(self, node: ast.AST) -> Expr | None:
+    def local_read(self, node: ast.AST, *, for_mutation: bool = False) -> Expr | None:
         """A reference can escape this expression only when rooted in a live local."""
         if isinstance(node, ast.Name) and node.id in self.constant_nodes and node.id not in self.locals:
             return self.materialize_constant(node.id, borrow=True)
+        if isinstance(node, ast.Name) and (
+            node.id in self.cached_map_bindings or node.id in self.optional_view_parameters
+        ):
+            return None
+        entry = self.guarded_map_values.get(id(node))
+        if entry is not None:
+            return entry
+        from .backend.cached_properties import borrowed_property
         from .backend.projected_strings import projected_string
+        from .backend.result_views import borrowed_result
 
+        cached = None if for_mutation else borrowed_property(self, node) or borrowed_result(self, node)
+        if cached is not None:
+            return cached
         projected = projected_string(self, node)
         if projected is not None:
             return projected
@@ -738,7 +771,16 @@ class ServiceCompiler:
                 or node.id in self.sequence_views,
             )
         if isinstance(node, ast.Attribute):
-            parent = self.local_read(node.value)
+            from .backend.optional_views import optional_place
+
+            parent = self.local_read(node.value, for_mutation=for_mutation)
+            nullable = (
+                optional_place(self, node.value)
+                if not for_mutation and (parent is None or parent.type.name == "optional")
+                else None
+            )
+            if nullable is not None and nullable.type.args[0].name in self.records:
+                parent = Expr(f'{nullable.code}.ok_or("expected a value")?', nullable.type.args[0], borrowed=True)
             if self.optimize and parent is not None and borrowed_runtime_field(parent.type.name, node.attr):
                 return Expr(
                     f"&({parent.code}).{node.attr}",
@@ -760,7 +802,7 @@ class ServiceCompiler:
             use = runtime_argument_use(RuntimeParameter("bytes", "shared"), [node], 0)
             if use.mode != "borrow":
                 return None
-            parent = self.local_read(node.value)
+            parent = self.local_read(node.value, for_mutation=for_mutation)
             if projection("slice", parent.type.value_type() if parent else None, options=options, stable=True):
                 if node.slice.step is not None:
                     self.error("slice steps are unsupported", node)
@@ -768,7 +810,7 @@ class ServiceCompiler:
                 end = self.expr(node.slice.upper, Type("int")).code if node.slice.upper else "i64::MAX"
                 return Expr(f"rt::slice_view({self.reference(parent)}, {start}, {end})", parent.type, borrowed=True)
         if isinstance(node, ast.Subscript) and not isinstance(node.slice, ast.Slice):
-            parent = self.local_read(node.value)
+            parent = self.local_read(node.value, for_mutation=for_mutation)
             kind = projection(
                 "index",
                 parent.type.value_type() if parent else None,
@@ -919,9 +961,7 @@ class ServiceCompiler:
             container = right.type.args[0]
             if self.optimize and container.name != "tuple" and (right.borrowed or right.code.isidentifier()):
                 self.record_decision(right_node, "optional_projection", "borrow", "membership_reads_collection")
-                right = Expr(
-                    f'({self.reference(right)}).as_ref().ok_or("expected a value")?', container, borrowed=True
-                )
+                right = Expr(f'({self.reference(right)}).as_ref().ok_or("expected a value")?', container, borrowed=True)
             else:
                 right = self.convert(right, container, node)
         if membership and right.type.name == "tuple" and any(item != right.type.args[0] for item in right.type.args):
@@ -1258,12 +1298,24 @@ class ServiceCompiler:
     def contains_record(self, typ: Type) -> bool:
         return typ.name in self.records or any(self.contains_record(item) for item in typ.args)
 
+    def set_operands(self, left_node: ast.expr, right_node: ast.expr, left: Expr, right: Expr) -> tuple[Expr, Expr]:
+        if not self.optimize:
+            return left, right
+        if runtime_argument_use(RuntimeParameter("*", "shared"), [left_node, right_node], 0).mode == "borrow":
+            place = self.local_read(left_node)
+            if place is not None and place.type == left.type:
+                left = place
+        place = self.local_read(right_node)
+        if place is not None and place.type == right.type:
+            right = place
+        return left, right
+
     def set_operation(self, left: Expr, right: Expr, operation: str) -> Expr:
-        """Evaluate both owned operands once, then construct an independent set."""
+        """Evaluate both operands once, then construct an independent set."""
         return Expr(
-            f"{{ let __set_left = {left.code}; let __set_right = {right.code}; "
+            f"{{ let __set_left = {self.reference(left)}; let __set_right = {self.reference(right)}; "
             f"let mut __result = std::collections::BTreeSet::new(); "
-            f"for __item in __set_left.{operation}(&__set_right) {{ __result.insert(__item.clone()); }} __result }}",
+            f"for __item in __set_left.{operation}(__set_right) {{ __result.insert(__item.clone()); }} __result }}",
             left.type,
         )
 
@@ -1306,10 +1358,7 @@ class ServiceCompiler:
                 if default is not None:
                     expanded = f"if {offset} < {temporary}.len() {{ {expanded} }} else {{ {default.code} }}"
                 values[field] = expanded
-            storage = self.shared_records.get(name, name)
-            value = storage + " { " + ", ".join(field + ": " + value for field, value in values.items()) + " }"
-            if storage != name:
-                value = f"{name}(std::sync::Arc::new({value}))"
+            value = self.record_literal(name, values)
             return Expr("{ " + " ".join(setup) + " " + self.finish_record(name, value) + " }", Type(name))
         if len(node.args) > len(fields):
             self.error("invalid positional dataclass arguments", node)
@@ -1326,11 +1375,16 @@ class ServiceCompiler:
                     self.error(f"missing required dataclass argument: {name}.{field}", node)
                 values[field] = default.code
         # Rust evaluates field initializers in this supplied order, including reordered keywords.
+        return Expr(self.finish_record(name, self.record_literal(name, values)), Type(name))
+
+    def record_literal(self, name: str, values: dict[str, str]) -> str:
+        from .backend.cached_properties import CACHE_FIELD
+
+        if name in self.record_caches:
+            values[CACHE_FIELD] = "Default::default()"
         storage = self.shared_records.get(name, name)
         value = storage + " { " + ", ".join(field + ": " + value for field, value in values.items()) + " }"
-        if storage != name:
-            value = f"{name}(std::sync::Arc::new({value}))"
-        return Expr(self.finish_record(name, value), Type(name))
+        return f"{name}(std::sync::Arc::new({value}))" if storage != name else value
 
     def record_definition(self, node: ast.ClassDef) -> None:
         if (
@@ -1570,6 +1624,11 @@ class ServiceCompiler:
         )
 
     def method(self, node: ast.Call) -> Expr:
+        from .backend.cached_maps import cached_map_method
+
+        cached = cached_map_method(self, node)
+        if cached is not None:
+            return cached
         entry_methods = {"append": ("list", "push"), "extend": ("list", "extend"), "add": ("set", "insert")}
         if (
             node.func.attr in entry_methods
@@ -1665,7 +1724,9 @@ class ServiceCompiler:
             or any(isinstance(part, ast.Subscript) for part in ast.walk(node.func.value))
         )
         place = (
-            self.local_read(node.func.value) if node.func.attr in mutating_methods and not borrowed_mutation else None
+            self.local_read(node.func.value, for_mutation=True)
+            if node.func.attr in mutating_methods and not borrowed_mutation
+            else None
         )
         if place is not None and place.code.startswith("&("):
             place = Expr(place.code[1:], place.type)
@@ -1687,6 +1748,7 @@ class ServiceCompiler:
             if len(node.args) != 1:
                 self.error("set algebra methods require one typed set operand", node)
             other = self.expr(node.args[0], obj.type)
+            obj, other = self.set_operands(node.func.value, node.args[0], obj, other)
             return self.set_operation(obj, other, name)
         if (
             obj.type.name == "list"
@@ -1847,9 +1909,25 @@ class ServiceCompiler:
             )
         if obj.type.name == "dict" and name in {"values", "keys", "items"} and not node.args:
             item_type = obj.type.args[1] if name == "values" else obj.type.args[0]
-            method = "iter" if name == "items" else name
             if name == "items":
                 item_type = Type("tuple", obj.type.args)
+            if self.optimize_iteration:
+                receiver = node.func.value
+                place = self.local_read(receiver)
+                last_use = (
+                    self.comprehension_depth == 0
+                    and isinstance(receiver, ast.Name)
+                    and receiver.id not in self.mutable_parameters
+                    and self.can_move_local(receiver, obj.type)
+                )
+                if not obj.borrowed and (place is None or last_use) and self.move_safe_type(obj.type):
+                    method = {"items": "into_iter", "keys": "into_keys", "values": "into_values"}[name]
+                    self.record_decision(node, "dictionary_projection", "consume", "owned_source_can_transfer_entries")
+                    return Expr(f"({obj.code}).{method}().collect::<Vec<_>>()", Type("list", (item_type,)))
+                if place is not None and place.type == obj.type:
+                    obj = place
+            method = "iter" if name == "items" else name
+            if name == "items":
                 from .backend.union_emission import clone_dynamic
 
                 value = clone_dynamic(Expr("__value", obj.type.args[1]))
@@ -1965,6 +2043,9 @@ class ServiceCompiler:
 
     def block(self, statements: list, scoped: bool = True) -> list[str]:
         before = self.locals.copy()
+        borrowed_before = self.borrowed_parameters.copy()
+        strings_before = self.borrowed_str_parameters.copy()
+        caches_before = self.cached_map_bindings.copy()
         output = [
             self.statement(
                 stmt,
@@ -1975,6 +2056,9 @@ class ServiceCompiler:
         ]
         if scoped:
             self.locals = before
+            self.borrowed_parameters = borrowed_before
+            self.borrowed_str_parameters = strings_before
+            self.cached_map_bindings = caches_before
         return output
 
     always_returns = staticmethod(always_returns)
@@ -2037,6 +2121,16 @@ class ServiceCompiler:
         if isinstance(node, ast.Expr):
             return self.expr(node.value).code + ";"
         if isinstance(node, ast.Return):
+            if self.stream_return is not None:
+                typ, borrowed = self.stream_return
+                if borrowed:
+                    place = self.local_read(node.value)
+                    if place is None or place.type != typ:
+                        self.error("expected a borrowed generator item", node)
+                    value = self.reference(place)
+                else:
+                    value = self.expr(node.value, typ).code
+                return f"return Ok(Some({value}));"
             expression = None if node.value is None else self.expr(node.value, self.result)
             self.record_owned_boundary(node.value)
             value = "()" if expression is None else expression.code
@@ -2064,18 +2158,26 @@ class ServiceCompiler:
         if isinstance(node, ast.Assert):
             message = self.expr(node.msg, Type("str")).code if node.msg else '"".to_string()'
             return render_assert(self.expr(node.test, Type("bool")).code, message)
+        if isinstance(node, ast.If) and getattr(node, "py2rust_entry_update", False):
+            from .backend.map_updates import emit_entry_update
+
+            return emit_entry_update(self, node)
         if isinstance(node, ast.If) and getattr(node, "py2rust_group", False):
             return "\n".join(self.block(node.body, scoped=False))
         if isinstance(node, ast.If):
-            return str(
-                render_if(
-                    self.expr(node.test, Type("bool")).code,
-                    self.block(node.body),
-                    self.block(node.orelse),
-                )
-            )
+            from .backend.map_positions import guarded_map_read
+
+            with guarded_map_read(self, node) as guard:
+                condition = guard if guard is not None else self.expr(node.test, Type("bool")).code
+                body = self.block(node.body)
+            return render_if(condition, body, self.block(node.orelse))
         if isinstance(node, ast.While) and not node.orelse:
-            return str(render_while(self.expr(node.test, Type("bool")).code, self.block(node.body)))
+            from .backend.scratch_emission import scratch_storage
+
+            condition = self.expr(node.test, Type("bool")).code
+            with scratch_storage(self, node) as scratch:
+                body = render_while(condition, self.block(node.body))
+            return "{\n" + "\n".join([*scratch, body]) + "\n}" if scratch else body
         if isinstance(node, ast.For) and isinstance(node.target, ast.Name) and not node.orelse:
             return emit_for(self, node)
         if isinstance(node, (ast.Break, ast.Continue, ast.Pass)):

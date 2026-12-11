@@ -52,6 +52,7 @@ class Statement:
 class Parameter:
     name: str
     type: ValueType
+    captured: bool = False
 
 
 @dataclass(frozen=True)
@@ -62,6 +63,7 @@ class Function:
     body: tuple[Statement, ...]
     source: Source
     defaults: tuple[Expression, ...] = ()
+    generator: bool = False
 
 
 @dataclass(frozen=True)

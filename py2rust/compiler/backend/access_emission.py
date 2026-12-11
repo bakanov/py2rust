@@ -44,6 +44,21 @@ def emit_attribute(compiler: ServiceCompiler, node: ast.Attribute) -> Expr:
                 f"{value!r}f64" if isinstance(value, float) else f"{value}i64",
                 Type("float" if isinstance(value, float) else "int"),
             )
+    from .optional_views import optional_place
+
+    nullable = optional_place(compiler, node.value) if compiler.optimize else None
+    if nullable is not None and nullable.type.args[0].name in compiler.records:
+        typ = compiler.records[nullable.type.args[0].name].get(node.attr)
+        if typ is not None:
+            receiver = f'({nullable.code}.ok_or("expected a value")?)'
+            from .union_emission import clone_dynamic
+
+            field = Expr(f"{receiver}.{node.attr}", typ[0])
+            dynamic = clone_dynamic(field)
+            if dynamic is not None:
+                return dynamic
+            suffix = "" if typ[0].name in {"int", "float", "bool", "None"} else ".clone()"
+            return Expr(field.code + suffix, typ[0])
     obj = compiler.expr(node.value)
     if obj.type.name == "WebRequest":
         field_type = runtime_field_type(obj.type.name, node.attr)
@@ -109,6 +124,19 @@ def emit_attribute(compiler: ServiceCompiler, node: ast.Attribute) -> Expr:
 
 
 def emit_subscript(compiler: ServiceCompiler, node: ast.Subscript) -> Expr:
+    from .cached_maps import cached_map_subscript
+
+    cached_map = cached_map_subscript(compiler, node)
+    if cached_map is not None:
+        return cached_map
+    entry = compiler.guarded_map_values.get(id(node))
+    if entry is not None:
+        from .union_emission import clone_dynamic
+
+        owned = f"(*{entry.code})"
+        if entry.type.name in {"int", "float", "bool", "None"}:
+            return Expr(owned, entry.type)
+        return clone_dynamic(Expr(owned, entry.type)) or Expr(f"{owned}.clone()", entry.type)
     if (
         isinstance(node.value, ast.Name)
         and node.value.id in compiler.counters

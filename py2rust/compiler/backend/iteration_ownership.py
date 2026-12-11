@@ -23,6 +23,17 @@ def dynamic_type(typ: Type) -> bool:
     return typ.name == "union" or any(dynamic_type(argument) for argument in typ.args)
 
 
+def transferred_source(compiler: ServiceCompiler, node: ast.AST) -> Expr | None:
+    if not compiler.optimize_iteration or not isinstance(node, ast.Name) or node.id in compiler.mutable_parameters:
+        return None
+    typ = compiler.locals.get(node.id)
+    if typ is None or typ.name not in {"list", "set", "dict", "tuple", "tuple_var"}:
+        return None
+    if not compiler.can_move_local(node, typ):
+        return None
+    return Expr(node.id, typ)
+
+
 def borrowed_source(
     compiler: ServiceCompiler,
     source_node: ast.AST,
@@ -32,7 +43,16 @@ def borrowed_source(
 ) -> BorrowedSource | None:
     if not compiler.optimize_iteration:
         return None
-    root_node = source_node
+    from .cache_results import shared_result
+    from .result_views import result_receiver
+
+    shared = shared_result(compiler, source_node)
+    if shared is not None:
+        names = {node.id for node in ast.walk(ast.parse(target, mode="eval").body) if isinstance(node, ast.Name)}
+        body = ast.Module(body=[ast.Expr(expr) for expr in [value_node, *conditions]], type_ignores=[])
+        return BorrowedSource(shared, not binding_write_reasons(body, names))
+
+    root_node = result_receiver(compiler, source_node) or source_node
     while isinstance(root_node, ast.Attribute):
         root_node = root_node.value
     if not isinstance(root_node, ast.Name):

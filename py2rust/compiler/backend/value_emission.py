@@ -57,6 +57,10 @@ def emit_name(compiler: ServiceCompiler, node: ast.Name) -> Expr:
             f"undefined variable: {node.id} at {getattr(node, 'source_path', '<unknown>')}:{node.lineno}", node
         )
     typ = compiler.locals[node.id]
+    if node.id in compiler.optional_view_parameters:
+        return Expr(f"{node.id}.cloned()", typ)
+    if node.id in compiler.cached_map_bindings:
+        return Expr(f"{node.id}.snapshot()?", typ)
     if node.id in compiler.mutable_parameters:
         return Expr(f"(*{node.id}).clone()", typ)
     if compiler.comprehension_depth == 0 and compiler.can_move_local(node, typ):
